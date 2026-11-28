@@ -219,15 +219,25 @@ namespace AICompanion.Tests.EditMode
         [Test]
         public void NativeLoad_ListsEditorAndPlayerPluginFolders()
         {
+            // JUH-245: compare full paths. On Windows Path.GetDirectoryName turns "/proj" into
+            // "\proj", so a raw string compare failed there while it passed on Linux CI.
             var assets = Path.Combine("/proj", "Assets");
-            var editor = WhisperNativeLoad.CandidateDirectories(assets);
-            CollectionAssert.Contains(editor, Path.Combine("/proj", "Packages", "com.whisper.unity", "Plugins", "Windows"));
-            CollectionAssert.Contains(editor, Path.Combine(assets, "Plugins", "x86_64"));
+            var editor = Full(WhisperNativeLoad.CandidateDirectories(assets));
+            CollectionAssert.Contains(editor, Path.GetFullPath(Path.Combine("/proj", "Packages", "com.whisper.unity", "Plugins", "Windows")));
+            CollectionAssert.Contains(editor, Path.GetFullPath(Path.Combine(assets, "Plugins", "x86_64")));
 
             var data = Path.Combine("/proj", "AICompanion_Data");
-            var player = WhisperNativeLoad.CandidateDirectories(data);
-            CollectionAssert.Contains(player, Path.Combine(data, "Plugins", "x86_64"));
+            var player = Full(WhisperNativeLoad.CandidateDirectories(data));
+            CollectionAssert.Contains(player, Path.GetFullPath(Path.Combine(data, "Plugins", "x86_64")));
             Assert.AreEqual(0, WhisperNativeLoad.CandidateDirectories(null).Length);
+        }
+
+        static string[] Full(string[] paths)
+        {
+            var full = new string[paths.Length];
+            for (var i = 0; i < paths.Length; i++)
+                full[i] = Path.GetFullPath(paths[i]);
+            return full;
         }
 
         [Test]
