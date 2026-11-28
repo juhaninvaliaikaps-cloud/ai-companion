@@ -38,8 +38,9 @@ namespace AICompanion.Core
     }
 
     /// <summary>
-    /// JUH-231: the activity spots in the v1 room. The pose points are first values from the
-    /// art catalogue's anchors; phase 2b lines the poses up on the furniture by eye.
+    /// JUH-231: the activity spots in the v1 room. The pose points started as the art catalogue's
+    /// anchors; JUH-252 lined them up on the furniture by eye (room pixels on the 1024 px shell,
+    /// where a pose frame is drawn 1:1 with its feet 16 px above its bottom edge).
     /// </summary>
     public sealed class RoomSlots
     {
@@ -63,15 +64,20 @@ namespace AICompanion.Core
             {
                 Slot(RoomActivity.Sit, new RoomTile(6, 4), RoomFacing.Down, layout.FeetOf(6f, 4f), "sit", "room_rug", 20f, 45f, true),
                 Slot(RoomActivity.Read, new RoomTile(8, 4), RoomFacing.Up, Px(686f, 525f), "read", "room_pouf", 40f, 90f, true),
-                Slot(RoomActivity.UsePc, new RoomTile(9, 2), RoomFacing.Up, Px(756f, 410f), "use_pc", "room_desk_chair", 40f, 90f, true),
+                // JUH-252: up 10 px, so she sits on the seat at the desk.
+                Slot(RoomActivity.UsePc, new RoomTile(9, 2), RoomFacing.Up, Px(756f, 400f), "use_pc", "room_desk_chair", 40f, 90f, true),
                 Slot(RoomActivity.LookWindow, new RoomTile(6, 0), RoomFacing.Up, layout.FeetOf(6f, 0f), "look_window", string.Empty, 12f, 25f, false),
-                Slot(RoomActivity.Wardrobe, new RoomTile(2, 5), RoomFacing.Left, layout.FeetOf(2f, 5f), "wardrobe", "room_wardrobe", 6f, 10f, false),
+                // JUH-252: at the doors, by the handles (the tile centre left her reaching into the air beside it).
+                Slot(RoomActivity.Wardrobe, new RoomTile(2, 5), RoomFacing.Left, Px(249f, 734f), "wardrobe", "room_wardrobe", 6f, 10f, false),
                 piano
-                    ? Slot(RoomActivity.Hobby, new RoomTile(8, 7), RoomFacing.Right, Px(795f, 805f), hobbyPose, RoomHobbies.PieceId(hobby), 30f, 70f, false)
+                    // JUH-252: right 9 px, so her hands reach the keys and she still sits on the bench.
+                    ? Slot(RoomActivity.Hobby, new RoomTile(8, 7), RoomFacing.Right, Px(804f, 805f), hobbyPose, RoomHobbies.PieceId(hobby), 30f, 70f, false)
                     : Slot(RoomActivity.Hobby, new RoomTile(9, 6), RoomFacing.Right,
-                        hobby == RoomHobby.SquatRack ? Px(880f, 830f) : layout.FeetOf(9f, 6f),
+                        // JUH-252: inside the rack, between the uprights.
+                        hobby == RoomHobby.SquatRack ? Px(899f, 826f) : layout.FeetOf(9f, 6f),
                         hobbyPose, RoomHobbies.PieceId(hobby), 30f, 70f, false),
-                Slot(RoomActivity.Sleep, RoomWander.BedSide, RoomFacing.Up, Px(202f, 430f), "sleep", "room_bed", 0f, 0f, false),
+                // JUH-252: up 107 px, so her head lies on the pillow (it lay mid-bed).
+                Slot(RoomActivity.Sleep, RoomWander.BedSide, RoomFacing.Up, Px(202f, 323f), "sleep", "room_bed", 0f, 0f, false),
             };
             return new RoomSlots(hobby, slots.ToArray());
         }
