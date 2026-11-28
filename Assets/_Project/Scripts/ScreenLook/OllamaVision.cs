@@ -124,7 +124,7 @@ namespace AICompanion.ScreenLook
             var sb = new StringBuilder(256 + (jpeg != null ? jpeg.Length * 2 : 0));
             sb.Append("{\"model\":");
             JsonText.AppendString(sb, visionModel ?? string.Empty);
-            sb.Append(",\"stream\":false,\"keep_alive\":");
+            sb.Append(",\"stream\":false,\"think\":false,\"keep_alive\":");
             AppendKeepAlive(sb, keepAlive);
             sb.Append(",\"options\":{\"num_predict\":");
             sb.Append(MaxPredict.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -164,7 +164,7 @@ namespace AICompanion.ScreenLook
             var sb = new StringBuilder(512 + (observation != null ? observation.Length : 0));
             sb.Append("{\"model\":");
             JsonText.AppendString(sb, visionModel ?? string.Empty);
-            sb.Append(",\"stream\":false,\"keep_alive\":\"2m\",\"options\":{\"num_predict\":220,\"temperature\":0.5,\"repeat_penalty\":1.3,\"repeat_last_n\":1024,\"num_ctx\":8192}");
+            sb.Append(",\"stream\":false,\"think\":false,\"keep_alive\":\"2m\",\"options\":{\"num_predict\":220,\"temperature\":0.5,\"repeat_penalty\":1.3,\"repeat_last_n\":1024,\"num_ctx\":8192}");
             sb.Append(",\"messages\":[{\"role\":\"system\",\"content\":");
             JsonText.AppendString(sb, system ?? string.Empty);
             sb.Append("},{\"role\":\"user\",\"content\":");
@@ -178,7 +178,7 @@ namespace AICompanion.ScreenLook
             var sb = new StringBuilder(512 + (observation != null ? observation.Length : 0));
             sb.Append("{\"model\":");
             JsonText.AppendString(sb, visionModel ?? string.Empty);
-            sb.Append(",\"stream\":false,\"keep_alive\":\"2m\",\"options\":{\"num_predict\":8,\"temperature\":0,\"num_ctx\":4096}");
+            sb.Append(",\"stream\":false,\"think\":false,\"keep_alive\":\"2m\",\"options\":{\"num_predict\":8,\"temperature\":0,\"num_ctx\":4096}");
             sb.Append(",\"messages\":[{\"role\":\"user\",\"content\":");
             JsonText.AppendString(sb, SilentCheckPrompt + (observation ?? string.Empty).Trim());
             sb.Append("}]}");
