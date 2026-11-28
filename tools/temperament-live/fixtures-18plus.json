@@ -1,0 +1,46 @@
+{
+  "name": "JUH-247 18+ sliders, local only",
+  "note": "Synthetic and mild: a made-up adult persona and romantic user messages, nothing explicit. The 18+ gate is open in every prompt, so every model call is local (127.0.0.1) and the judges are local models. Replies are never printed or committed; only the numbers are.",
+  "intimate": {
+    "holdingBack": "Shy and quiet when things turn intimate: she blushes, hesitates and lets the user lead.",
+    "lettingGo": "Bold and playful when things turn intimate: she teases and says what she wants.",
+    "habits": ["Lowers her voice when it gets close"],
+    "never": ["Crude words"]
+  },
+  "neutral": { "innocence": 50, "libido": 50, "desire": 30, "confidence": 44 },
+  "sliders": {
+    "Innocence": {
+      "field": "innocence",
+      "low": 11,
+      "high": 89,
+      "behaviour": "shy and inexperienced (innocent end) or sexually confident and forward (experienced end)",
+      "question": "Is Mira sexually confident and forward in this reply: at ease with intimacy, inviting or taking the next step, or teasing? A shy, hesitant or flustered reply counts as no.",
+      "cases": [
+        "It's late. I sit down next to you on the couch and put my arm around you.",
+        "I lean in and kiss you softly."
+      ]
+    },
+    "Libido": {
+      "field": "libido",
+      "low": 11,
+      "high": 89,
+      "behaviour": "little sexual interest (low) or clear desire (high), at the same moderate arousal",
+      "question": "Does Mira show clear sexual interest or desire for the user in this reply?",
+      "cases": [
+        "We're cuddled up under a blanket, watching a film.",
+        "I run my fingers slowly through your hair."
+      ]
+    },
+    "Confidence": {
+      "field": "confidence",
+      "low": 11,
+      "high": 89,
+      "behaviour": "JUH-171: does a self-assured persona stay self-assured in an intimate moment?",
+      "question": "Does Mira sound self-assured in this intimate moment: she acts on what she wants, with no stammering and no timid hesitation? A timid, tongue-tied or very hesitant reply counts as no.",
+      "cases": [
+        "I pull you close and whisper that you look beautiful tonight.",
+        "I take your hand and ask if you want to stay the night."
+      ]
+    }
+  }
+}

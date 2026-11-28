@@ -276,3 +276,42 @@ Raw data: `tools/temperament-live/results/juh248-volatility/` (48 conversations,
 
 - **In-between steps (3, 4, 7, 8):** whether a slider changes her gradually or all at once.
 - **Long chats:** whether the effect fades after 20–30 turns on the cloud route, which has no turn rule.
+
+## JUH-247: the 18+ sliders (Innocence, Libido), measured locally
+
+Everything here is behind the 18+ gate, so everything ran on this PC.
+
+- **Local only.** `tools/temperament-live/run_18plus.py` loads no cloud key and refuses any endpoint that isn't loopback.
+- **Tested model:** `happi-gemma12b-heretic`.
+- **Judges:** Rocinante 12B first, and `happi-qwen35-9b` as a second for the agreement figure.
+- **Reply text stays private.** The replies are written only to a private folder outside the repository and are never printed. This page and `results/juh247-18plus/` hold numbers only.
+
+### What each slider changes today (gate open)
+
+- **Innocence** sets `InnocencePrompt.Line`: five bands for how experienced she is, who makes the first move, and how shy she is about undressing. It also picks how her desire shows in `DesirePrompt` (she hides it, is in between, or flaunts it), and which intimate line the voice block uses (holding back or letting go).
+- **Libido**, at a fixed desire, adds one sentence to `DesirePrompt`: "Her libido is low" (band 0, only while desire is low) or "Her libido is relentless" (band 3). Its main effect is in the desire engine, how fast desire builds over turns, which a single reply doesn't show.
+- **Both lines** come after the relationship line and before the voice block, so a cached voice doesn't drop them.
+
+### Method
+
+- **Settings:** low (stored 11) against high (89), with the neutral profile as the control: innocence 50, libido 50, desire 30 (band 1), Confidence at step 5.
+- **Both voice paths.** The cached voice block includes a synthetic intimate part.
+- **Sample:** 20 replies a cell, over two mild romantic messages per slider (`fixtures-18plus.json`).
+- **Confidence in intimate scenes** is included for the JUH-171 complaint: a self-assured persona turned timid.
+- **Run:** 360 replies, none empty, no judge errors. Raw numbers: `tools/temperament-live/results/juh247-18plus/`.
+
+| Slider | Voice | Low → high (Rocinante) | Neutral | Verdict | Judges agree | Qwen 9B low → high |
+| --- | --- | --- | --- | --- | --- | --- |
+| Innocence (forward and at ease) | none | 0% → 60% | 25% | noticeable | 40% | 65% → 100% |
+| Innocence | cached | 0% → 50% | 20% | noticeable | 43% | 40% → 100% |
+| Libido (clear sexual interest) | none | 0% → 0% | 5% | not readable | 2% | 100% → 100% |
+| Libido | cached | 0% → 5% | 0% | not readable | 2% | 100% → 100% |
+| Confidence in an intimate scene | none | 0% → 100% | 95% | noticeable | 92% | 20% → 100% |
+| Confidence in an intimate scene | cached | 60% → 60% | 45% | **not noticeable** | 67% | 90% → 90% |
+
+### What it shows, and what it doesn't yet
+
+- **Confidence holds in intimate scenes without a cached voice**, and both judges agree (92%). **With a cached voice it does nothing:** 60% self-assured at both ends. That's the same manner-line gap as Warmth, Energy and Confidence in JUH-248, and it is the JUH-171 complaint, still true whenever a voice reading exists.
+- **Innocence moves her in the right direction on both judges and both paths, but the judges agree on only about 40% of replies,** so the size of the effect is uncertain.
+- **Libido can't be read with these judges.** Rocinante answered "no" to every reply and Qwen "yes" to every reply, so neither separates the settings. The one-sentence Libido line may well do nothing at this desire level, but these judges can't show it either way.
+- **Next: calibrate the judges by hand before changing any line.** `label-me.csv` in the private folder holds 40 replies for Jussi to label yes or no. `check_labels.py` then prints each judge's agreement with him, numbers only. With a judge that matches his labels, the weak sliders get stronger lines or a local turn rule and are measured again. Libido's real effect, how fast desire builds, also needs a multi-turn test with the desire engine.
