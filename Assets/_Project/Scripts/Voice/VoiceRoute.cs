@@ -12,6 +12,13 @@ namespace AICompanion.Voice
     {
         public const string Cloud = "xai";
         public const string Local = PiperTtsProvider.Id;
+        public const string Off = "off";
+
+        /// <summary>True when the user chose not to run any speech engine.</summary>
+        public static bool IsOff(string providerId)
+        {
+            return string.Equals((providerId ?? string.Empty).Trim(), Off, StringComparison.OrdinalIgnoreCase);
+        }
 
         public static string ProviderFor(bool privateMode, string chatProviderId, string baseUrl = null)
         {

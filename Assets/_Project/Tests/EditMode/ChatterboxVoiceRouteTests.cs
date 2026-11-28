@@ -160,5 +160,53 @@ namespace AICompanion.Tests.EditMode
                 UnityEngine.Object.DestroyImmediate(voice);
             }
         }
+
+        [Test]
+        public void Decide_OffDoesNotFallBackToPiper()
+        {
+            IntimateExpressions.Reset();
+            var voice = ScriptableObject.CreateInstance<VoiceSettings>();
+            try
+            {
+                voice.provider = VoiceRoute.Off;
+                voice.enabled = true;
+
+                var plan = VoiceUtterance.Decide(new SpeechOrigin
+                {
+                    ChatProviderId = ChatDefaults.GrokId,
+                    Model = "deepseek-chat",
+                    Private = false,
+                    BaseUrl = "https://api.deepseek.com/v1"
+                }, voice, _ => false);
+
+                Assert.IsTrue(plan.Off);
+                Assert.AreEqual(VoiceRoute.Off, plan.EngineId);
+                Assert.AreEqual("Off", plan.Engine);
+                Assert.AreEqual(string.Empty, plan.Voice);
+                Assert.IsFalse(plan.UsesCloudTts);
+                Assert.IsFalse(VoiceRoute.IsLocalEngine(VoiceRoute.Off));
+            }
+            finally
+            {
+                IntimateExpressions.Reset();
+                UnityEngine.Object.DestroyImmediate(voice);
+            }
+        }
+
+        [Test]
+        public void SpeechPolicy_OffStaysQuiet()
+        {
+            var voice = ScriptableObject.CreateInstance<VoiceSettings>();
+            try
+            {
+                voice.enabled = true;
+                voice.provider = VoiceRoute.Off;
+                Assert.IsFalse(SpeechPolicy.ShouldSpeak(null, voice, false, false));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(voice);
+            }
+        }
     }
 }
