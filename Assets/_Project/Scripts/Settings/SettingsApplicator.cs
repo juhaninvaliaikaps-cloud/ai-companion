@@ -50,7 +50,11 @@ namespace AICompanion.Settings
                     // The chat base URL is required: omitting it is treated as xAI, so a
                     // DeepSeek, OpenRouter, or Groq setup would be written back to xAI TTS.
                     var route = VoiceRoute.ProviderFor(settings.PrivateMode, settings.ProviderId, settings.BaseUrl);
-                    if (string.Equals(settings.TtsProvider, PiperTtsProvider.Id, StringComparison.OrdinalIgnoreCase) ||
+                    if (VoiceRoute.IsOff(settings.TtsProvider))
+                    {
+                        route = VoiceRoute.Off;
+                    }
+                    else if (string.Equals(settings.TtsProvider, PiperTtsProvider.Id, StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(settings.TtsProvider, KokoroTtsProvider.Id, StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(settings.TtsProvider, ChatterboxTtsProvider.Id, StringComparison.OrdinalIgnoreCase))
                     {
@@ -62,7 +66,7 @@ namespace AICompanion.Settings
                     }
 
                     settings.TtsProvider = route;
-                    voice.enabled = settings.TtsEnabled;
+                    voice.enabled = settings.TtsEnabled && !VoiceRoute.IsOff(route);
                     voice.voiceId = settings.VoiceId;
                     voice.language = settings.TtsLanguage;
                     voice.provider = route;

@@ -21,7 +21,7 @@ namespace AICompanion.Voice
         /// </summary>
         public static bool ShouldSpeak(ChatSettings chat, VoiceSettings voice, bool muted, bool privateMode)
         {
-            if (voice == null || !voice.enabled || muted)
+            if (voice == null || !voice.enabled || muted || VoiceRoute.IsOff(voice.provider))
                 return false;
 
             // The offline Piper voice never leaves the machine, so the cloud rules below do

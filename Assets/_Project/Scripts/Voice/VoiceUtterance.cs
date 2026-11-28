@@ -15,6 +15,7 @@ namespace AICompanion.Voice
 
         public bool Local;
         public bool Private;
+        public bool Off;
         public string ProviderLabel;
         public string Model;
         public string Engine;
@@ -24,7 +25,7 @@ namespace AICompanion.Voice
 
         public bool UsesCloudTts
         {
-            get { return !Local; }
+            get { return !Off && !Local; }
         }
 
         public string LogLine()
@@ -56,6 +57,16 @@ namespace AICompanion.Voice
                 Engine = local ? "Piper" : "xAI",
                 EngineId = local ? VoiceRoute.Local : VoiceRoute.Cloud
             };
+
+            // Off is not a fallback engine: no provider is built and no sentence is sent.
+            if (voice != null && VoiceRoute.IsOff(voice.provider))
+            {
+                plan.Off = true;
+                plan.Engine = "Off";
+                plan.EngineId = VoiceRoute.Off;
+                plan.Voice = string.Empty;
+                return plan;
+            }
 
             if (!local)
             {

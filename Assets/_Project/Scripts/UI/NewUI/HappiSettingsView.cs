@@ -1436,15 +1436,18 @@ namespace AICompanion.NewUI
             var piper = string.Equals(S.TtsProvider, "piper", StringComparison.OrdinalIgnoreCase);
             var kokoro = string.Equals(S.TtsProvider, "kokoro", StringComparison.OrdinalIgnoreCase);
             var chatterbox = string.Equals(S.TtsProvider, "chatterbox", StringComparison.OrdinalIgnoreCase);
+            var off = VoiceRoute.IsOff(S.TtsProvider);
+            var automatic = !off && !piper && !kokoro && !chatterbox;
             Section("Voice engine");
             Label("Active engine: " + VoiceEngineLabel(ActiveSettings.TtsProvider));
             var test = Button("Test active voice", PlayVoiceSample);
-            test.Interactable = S.TtsEnabled && !S.Muted;
-            Note("Explicit engine choices use local speech. Automatic uses xAI when the chat route supports it, with local fallback.");
+            test.Interactable = S.TtsEnabled && !S.Muted && !off;
+            Note("Explicit engine choices use local speech. Automatic uses xAI when the chat route supports it, with local fallback. Off unloads the engine until you choose another one.");
             Choice("Piper", piper, () => Change(s => s.TtsProvider = "piper"));
             Choice("Kokoro", kokoro, () => Change(s => s.TtsProvider = "kokoro"));
             Choice("Chatterbox", chatterbox, () => Change(s => s.TtsProvider = "chatterbox"));
-            Choice("Automatic", !piper && !kokoro && !chatterbox, () => Change(s => s.TtsProvider = "xai"));
+            Choice("Automatic", automatic, () => Change(s => s.TtsProvider = "xai"));
+            Choice("Off", off, () => Change(s => s.TtsProvider = VoiceRoute.Off));
 
             if (kokoro)
             {
@@ -1595,6 +1598,7 @@ namespace AICompanion.NewUI
             "kokoro" => "Kokoro",
             "chatterbox" => "Chatterbox",
             "xai" => "xAI",
+            "off" => "Off",
             _ => engine,
         };
 

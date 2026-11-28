@@ -39,6 +39,10 @@ Before a sentence is sent, markdown, emoji, and `*asterisk actions*` are removed
 
 Create the asset from **AI Companion > Voice Settings** if it is missing. The scene references the one in `Settings`. This asset stores no API key.
 
+## Engine choices
+
+**Settings → Voice → Engine** offers **Piper**, **Kokoro**, **Chatterbox**, **Automatic** and **Off**. Choosing a different engine rebuilds the speech provider. **Off** disposes the active provider and leaves no TTS process or prewarm running, so its GPU/CPU memory is returned to the app; no sentence is sent until another engine is chosen. **Speak replies** off and **Muted** stop synthesis but keep the selected engine loaded, so they do not free its memory.
+
 ## Key
 
 Speech uses the same key as chat. `EnvironmentApiKeySource` checks `XAI_API_KEY`, then `%APPDATA%\ProjectLeia\secrets.json` (DPAPI on Windows), then `Application.persistentDataPath/ProjectLeia/secrets.json`. Set it with **AI Companion > Set xAI API Key** or the password row on the chat panel. The key is an `Authorization: Bearer` header. It is not written into the JSON body, the Console, or the transcript. See [CHAT_PROVIDERS.md](CHAT_PROVIDERS.md).

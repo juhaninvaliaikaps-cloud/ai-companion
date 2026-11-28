@@ -223,6 +223,9 @@ namespace AICompanion.Voice
             _kokoroLimited = false;
             _kokoroLimitCheckAt = 0f;
             var mode = voiceSettings != null ? voiceSettings.provider : null;
+            if (VoiceRoute.IsOff(mode))
+                return null;
+
             if (string.Equals(mode, PiperTtsProvider.Id, System.StringComparison.OrdinalIgnoreCase))
             {
                 return new PiperTtsProvider(
