@@ -62,6 +62,14 @@ namespace AICompanion.Core
 
         public ChatMemorySources(string store) => _store = store;
         public int Count => _items.Count;
+        public static bool TraceEnabled { get; } = Array.IndexOf(Environment.GetCommandLineArgs(), "--trace-memory-links") >= 0;
+
+        static string TraceId(string id)
+        {
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            var digest = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(id));
+            return BitConverter.ToString(digest, 0, 8).Replace("-", "");
+        }
 
         public string Add(string id, string text, bool timeline, bool privateEntry)
         {
@@ -75,13 +83,27 @@ namespace AICompanion.Core
             => Verify(reply, first, second, null);
 
         public ChatMemoryLink[] Verify(string reply, string first, string second, string userText)
+            => Verify(reply, first, second, userText, null);
+
+        public ChatMemoryLink[] Verify(string reply, string first, string second, string userText, Action<string> trace)
         {
+            if (trace != null)
+            {
+                for (var i = 0; i < _items.Count; i++)
+                {
+                    var target = _items[i].Target;
+                    trace($"offered r{i + 1}, {(target.timeline ? "timeline" : "fact")}, token {TraceId(target.id)}");
+                }
+            }
             if (string.IsNullOrWhiteSpace(reply))
+            {
+                trace?.Invoke("empty reply");
                 return null;
-            var a = VerifyOne(reply, first);
-            var b = VerifyOne(reply, second);
+            }
+            var a = VerifyOne(reply, first, "first", trace);
+            var b = VerifyOne(reply, second, "second", trace);
             if (a == null)
-                return b == null ? FindUnmarkedLink(reply, userText) : new[] { b };
+                return b == null ? FindUnmarkedLink(reply, userText, trace) : new[] { b };
             if (b == null || (a.id == b.id && a.timeline == b.timeline))
                 return new[] { a };
             var aStart = ChatMemoryLink.UniquePosition(reply, a.phrase);
@@ -91,34 +113,59 @@ namespace AICompanion.Core
             return new[] { a, b };
         }
 
-        ChatMemoryLink VerifyOne(string reply, string marker)
+        ChatMemoryLink VerifyOne(string reply, string marker, string slot, Action<string> trace)
         {
-            if (string.IsNullOrEmpty(marker) || marker[0] != 'r' || marker.Length > ChatMemoryLink.MaxPhraseLength + 5)
+            if (string.IsNullOrEmpty(marker))
+            {
+                trace?.Invoke(slot + " marker absent");
                 return null;
+            }
+            if (marker[0] != 'r' || marker.Length > ChatMemoryLink.MaxPhraseLength + 5)
+            {
+                trace?.Invoke(slot + " marker syntax or length rejected");
+                return null;
+            }
             var split = marker.IndexOf('|');
             if (split < 2 || !int.TryParse(marker.Substring(1, split - 1),
                 System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var index)
                 || index < 1 || index > _items.Count)
+            {
+                trace?.Invoke(slot + " marker alias invalid for this turn");
                 return null;
+            }
             var phrase = marker.Substring(split + 1).Trim();
             var source = _items[index - 1];
-            if (ChatMemoryLink.UniquePosition(reply, phrase) < 0 || !SharesDetail(source.Text, phrase))
+            var inReply = ChatMemoryLink.UniquePosition(reply, phrase) >= 0;
+            var inSource = inReply && SharesDetail(source.Text, phrase);
+            if (!inSource)
+            {
                 phrase = FindSharedPhrase(reply, source.Text, null);
+                trace?.Invoke($"{slot} marker r{index}: {(inReply ? "no grounded detail" : "phrase absent, invalid or repeated")}, recovery {(phrase == null ? "failed" : "accepted")}");
+            }
+            else
+                trace?.Invoke($"{slot} marker r{index} accepted");
             return phrase == null ? null : CreateLink(source.Target, phrase);
         }
 
-        ChatMemoryLink[] FindUnmarkedLink(string reply, string userText)
+        ChatMemoryLink[] FindUnmarkedLink(string reply, string userText, Action<string> trace)
         {
             ChatMemoryLink match = null;
-            foreach (var source in _items)
+            var firstMatch = 0;
+            for (var i = 0; i < _items.Count; i++)
             {
+                var source = _items[i];
                 var phrase = FindSharedPhrase(reply, source.Text, userText);
                 if (phrase == null)
                     continue;
                 if (match != null)
+                {
+                    trace?.Invoke($"fallback ambiguous: at least r{firstMatch} and r{i + 1}");
                     return null;
+                }
                 match = CreateLink(source.Target, phrase);
+                firstMatch = i + 1;
             }
+            trace?.Invoke(match == null ? "fallback found no distinctive match" : $"fallback accepted r{firstMatch}");
             return match == null ? null : new[] { match };
         }
 

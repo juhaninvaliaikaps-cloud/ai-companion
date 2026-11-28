@@ -787,7 +787,10 @@ namespace AICompanion.UI
                     LastCueTag = _filter.RawTag;
                     LastCueStatus = _filter.Status;
                     CueSerial++;
-                    var links = _memorySources?.Verify(visible, LastCue.Memory, LastCue.Memory2, _memoryUserText);
+                    Action<string> trace = ChatMemorySources.TraceEnabled
+                        ? message => UnityEngine.Debug.Log($"Memory trace turn {_generation}: {message}")
+                        : null;
+                    var links = _memorySources?.Verify(visible, LastCue.Memory, LastCue.Memory2, _memoryUserText, trace);
                     if (_memorySources != null)
                         UnityEngine.Debug.Log($"Memory links: {_memorySources.Count} offered, {links?.Length ?? 0} verified.");
                     if (clash != null)
@@ -801,7 +804,8 @@ namespace AICompanion.UI
                             TemperamentClashHistory.MarkShown(ClashPersonaId, clash.clashId, ClashTurn);
                     }
 
-                    _conversation.ReplaceStreamingAssistant(_generation, visible, links);
+                    var attached = _conversation.ReplaceStreamingAssistant(_generation, visible, links);
+                    trace?.Invoke($"transcript attachment {(attached ? "accepted" : "rejected")}, {links?.Length ?? 0} links");
                     result = ChatResult.Success(visible);
                 }
             }
