@@ -765,18 +765,20 @@ namespace AICompanion.UI
                     var visible = TemperamentClashMarkup.Strip(_filter.Text, out var clash);
                     if (clash != null && !string.Equals(clash.clashId, ClashAllowedId, StringComparison.Ordinal))
                         clash = null;
-                    var spokenTail = TemperamentClashMarkup.Strip(tail, out _);
-                    if (tail.Length > 0)
-                        _conversation.PushDelta(_generation, spokenTail);
+                    // JUH-246: flush the held clash text through the same filter, including a
+                    // marker that was split between the streamed pieces and the cue tail.
+                    var rest = _clashFilter.Push(tail) + _clashFilter.Flush();
+                    if (rest.Length > 0)
+                        _conversation.PushDelta(_generation, rest);
 
                     if (!_sawPiece)
                     {
                         if (visible.Length > 0)
                             Speak(visible);
                     }
-                    else if (spokenTail.Length > 0)
+                    else if (rest.Length > 0)
                     {
-                        Speak(spokenTail);
+                        Speak(rest);
                     }
 
                     LastCue = _filter.Cue;
