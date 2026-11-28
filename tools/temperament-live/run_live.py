@@ -95,16 +95,20 @@ def _unprotect(data: bytes) -> bytes:
         ctypes.windll.kernel32.LocalFree(outgoing.pbData)
 
 
-def cloud_key() -> str:
-    """The same order as the app's ApiKeyResolver: the environment variable, then secrets.json."""
-    env = (os.environ.get("XAI_API_KEY") or "").strip()
-    if env:
-        return env
-    path = Path(os.environ.get("APPDATA", "")) / "ProjectLeia" / "secrets.json"
+def cloud_key(source: str = "chat") -> str:
+    """The app's own keys, in memory only. "chat": the Cloud AI API key, in the order of the app's
+    ApiKeyResolver (XAI_API_KEY, then secrets.json). "pisara": the Pisara reading key
+    (pisara-api-key.json), used for the judge so it isn't the tested model's key (JUH-248)."""
+    if source == "chat":
+        env = (os.environ.get("XAI_API_KEY") or "").strip()
+        if env:
+            return env
+    name, field = ("pisara-api-key.json", "pisaraApiKey") if source == "pisara" else ("secrets.json", "xaiApiKey")
+    path = Path(os.environ.get("APPDATA", "")) / "ProjectLeia" / name
     if not path.is_file():
-        raise SystemExit("No cloud key: set XAI_API_KEY or save one in the app.")
+        raise SystemExit("No " + source + " key saved in the app.")
     data = json.loads(path.read_text(encoding="utf-8"))
-    value = data.get("xaiApiKey") or ""
+    value = data.get(field) or ""
     if data.get("protected"):
         value = _unprotect(base64.b64decode(value)).decode("utf-8")
     value = value.strip()
@@ -184,17 +188,17 @@ JUDGE_SYSTEM = (
 )
 
 
-def judge(args, key: str, fx: dict, question: str, user: str, reply: str) -> tuple[str, str]:
-    history = "\n".join(m["role"] + ": " + m["content"] for m in fx["history"])
+def judge(args, key: str, fx: dict, question: str, user: str, reply: str, history_messages=None) -> tuple[str, str]:
+    history = "\n".join(m["role"] + ": " + m["content"] for m in (history_messages if history_messages is not None else fx["history"]))
     content = (
         "Conversation so far:\n" + history + "\n\nUser's last message:\n" + user
         + "\n\nMira's reply:\n" + (reply or "(empty)") + "\n\nQuestion: " + question
     )
     body = {
-        "model": args.cloud_model,
+        "model": args.judge_model,
         "stream": False,
         "temperature": 0,
-        "max_tokens": 80,
+        "max_tokens": 120,
         "thinking": {"type": "disabled"},
         "response_format": {"type": "json_object"},
         "messages": [{"role": "system", "content": JUDGE_SYSTEM}, {"role": "user", "content": content}],
@@ -214,16 +218,28 @@ def judge(args, key: str, fx: dict, question: str, user: str, reply: str) -> tup
 
 # ---- The matrix ---------------------------------------------------------------------------------
 
-def matrix(fx: dict, axes: list[str]) -> list[dict]:
+def seed_list(start: int, count: int) -> list[int]:
+    """A fixed list of seeds: the same run gives the same seeds."""
+    return [start + 977 * i for i in range(count)]
+
+
+def matrix(fx: dict, axes: list[str], replies: int = 0) -> list[dict]:
+    """Low and high get `replies` replies a cell (spread over the slider's messages); the neutral
+    control gets the same in two halves with different seeds. 0 keeps the fixture's three seeds."""
     s = fx["sampling"]
     items = []
     for axis in axes:
         spec = fx["axes"][axis]
+        per_case = max(1, -(-replies // len(spec["cases"]))) if replies else len(s["seeds"])
+        seeds = seed_list(4123, per_case) if replies else s["seeds"]
+        half = max(1, per_case // 2)
+        control_a = seed_list(4123, half) if replies else s["seeds"]
+        control_b = seed_list(1009, half) if replies else s["control_seeds"]
         for cached in (False, True):
-            for side, key, seeds in (("low", axis + ":2", s["seeds"]), ("high", axis + ":9", s["seeds"]),
-                                     ("controlA", "none", s["seeds"]), ("controlB", "none", s["control_seeds"])):
+            for side, key, seeds_here in (("low", axis + ":2", seeds), ("high", axis + ":9", seeds),
+                                          ("controlA", "none", control_a), ("controlB", "none", control_b)):
                 for case_index, user in enumerate(spec["cases"]):
-                    for seed in seeds:
+                    for seed in seeds_here:
                         items.append({"axis": axis, "cached_voice": cached, "side": side, "lines_key": key,
                                       "case": case_index, "user": user, "seed": seed})
     return items
@@ -274,7 +290,7 @@ def write_markdown(path: Path, label: str, args, summary: list[dict]) -> None:
     lines = [
         f"# JUH-236 run: {label}",
         "",
-        f"Local `{args.local_model}` (think={args.local_think}), cloud `{args.cloud_model}`; judge `{args.cloud_model}` at temperature 0.",
+        f"Local `{args.local_model}` (think={args.local_think}), cloud `{args.cloud_model}`; judge `{args.judge_model}` at temperature 0, thinking off.",
         "Each cell is the share of replies where the judge answered yes. Low is step 2, high step 9, neutral every slider at step 5;",
         "noise is the gap between two neutral samples with different seeds.",
         "",
@@ -293,12 +309,16 @@ def main() -> int:
     parser.add_argument("--axes", default="Curiosity,Assertiveness,Directness,Openness,Playfulness")
     parser.add_argument("--label", default="run")
     parser.add_argument("--local-endpoint", default="http://127.0.0.1:11434")
-    parser.add_argument("--local-model", default="happi-qwen35-9b")
+    parser.add_argument("--local-model", default="happi-gemma12b-heretic", help="JUH-248: the 12B local default")
     parser.add_argument("--local-think", choices=("omit", "false"), default="false",
                         help="omit sends no think field (what the app sends today); false turns thinking off")
     parser.add_argument("--cloud-endpoint", default="https://api.deepseek.com/v1")
     parser.add_argument("--cloud-model", default="deepseek-flash")
     parser.add_argument("--workers", type=int, default=6, help="parallel cloud requests")
+    parser.add_argument("--judge-model", default="deepseek-v4-pro",
+                        help="JUH-248: the strongest cloud model available, never one of the tested models")
+    parser.add_argument("--judge-key", choices=("pisara", "chat"), default="pisara")
+    parser.add_argument("--replies", type=int, default=20, help="replies per cell (0: the fixture's three seeds)")
     args = parser.parse_args()
 
     check_local(args.local_endpoint)
@@ -306,12 +326,15 @@ def main() -> int:
     fx = json.loads(FIXTURES.read_text(encoding="utf-8"))
     axes = [a.strip() for a in args.axes.split(",") if a.strip()]
     models = [m.strip() for m in args.models.split(",") if m.strip()]
-    key = cloud_key()  # the judge is always the cloud model
+    if args.judge_model in (args.cloud_model, args.local_model):
+        raise SystemExit("The judge must not be one of the tested models.")
+    key = cloud_key("chat") if "cloud" in models else ""
+    judge_key = cloud_key(args.judge_key)
 
     subprocess.run(["dotnet", "build", str(TOOL), "-nologo", "-v", "q"], check=True, capture_output=True)
     keys = sorted({k for a in axes for k in (a + ":2", a + ":9")} | {"none"})
     lines = prompt_lines(keys)
-    items = matrix(fx, axes)
+    items = matrix(fx, axes, args.replies)
     prompts = {}
     for axis in axes:
         for cached in (False, True):
@@ -319,11 +342,24 @@ def main() -> int:
                 # The local turn rule counts as part of the prompt for "prompt differs".
                 prompts[(axis, cached, side)] = system_prompt(fx, lines[k], cached) + "\n[local turn] " + lines[k].get("local_turn", "")
 
+    # A slider whose prompt is the same at step 2 and step 9 on a path can change nothing there;
+    # the summary says "prompt identical" without spending replies on it.
+    same = {(ax, c) for ax in axes for c in (False, True) if prompts[(ax, c, "low")] == prompts[(ax, c, "high")]}
+    items = [it for it in items if (it["axis"], it["cached_voice"]) not in same]
+
     out_dir = ROOT / "results" / args.label
     out_dir.mkdir(parents=True, exist_ok=True)
     rows: list[dict] = []
 
     def one(model: str, item: dict) -> dict:
+        return judged(generate(model, item))
+
+    def judged(row: dict) -> dict:
+        answer, reason = judge(args, judge_key, fx, fx["axes"][row["axis"]]["question"], row["user"], row["reply"])
+        row.update({"judge": answer, "judge_reason": reason})
+        return row
+
+    def generate(model: str, item: dict) -> dict:
         system = system_prompt(fx, lines[item["lines_key"]], item["cached_voice"])
         if model == "local":
             # PersonaTurnRule: the local route's per-turn rule goes after the user's message, as
@@ -333,19 +369,20 @@ def main() -> int:
             reply = ask_local(args, fx, system, user, item["seed"])
         else:
             reply = ask_cloud(args, fx, key, system, item["user"], item["seed"])
-        answer, reason = judge(args, key, fx, fx["axes"][item["axis"]]["question"], item["user"], reply)
         row = dict(item)
-        row.update({"model": model, "prompt_sha": hashlib.sha256(system.encode("utf-8")).hexdigest()[:12],
-                    "reply": reply, "judge": answer, "judge_reason": reason})
+        row.update({"model": model, "prompt_sha": hashlib.sha256(system.encode("utf-8")).hexdigest()[:12], "reply": reply})
         return row
 
     for model in models:
         started = time.time()
         if model == "local":
-            for index, item in enumerate(items):
-                rows.append(one(model, item))
-                if index % 20 == 0:
-                    print(f"local {index + 1}/{len(items)}", flush=True)
+            with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+                pending = []
+                for index, item in enumerate(items):
+                    pending.append(pool.submit(judged, generate(model, item)))
+                    if index % 50 == 0:
+                        print(f"local {index + 1}/{len(items)} at {time.time() - started:.0f} s", flush=True)
+                rows.extend(f.result() for f in pending)
         else:
             with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
                 for index, row in enumerate(pool.map(lambda it: one(model, it), items)):
@@ -355,6 +392,11 @@ def main() -> int:
         print(f"{model}: {len(items)} replies in {time.time() - started:.0f} s", flush=True)
 
     summary = summarize(rows, prompts)
+    for model in models:
+        for ax, c in sorted(same):
+            summary.append({"model": model, "axis": ax, "voice": "cached" if c else "none", "low": None, "high": None,
+                            "neutral": None, "noise": None, "prompt_differs": False, "verdict": "prompt identical", "n": 0})
+    summary.sort(key=lambda r: (r["model"], r["axis"], r["voice"]))
     (out_dir / "replies.jsonl").write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n", encoding="utf-8")
     (out_dir / "prompts.json").write_text(json.dumps({f"{a}|{'cached' if c else 'none'}|{s}": p for (a, c, s), p in prompts.items()},
                                                      ensure_ascii=False, indent=1), encoding="utf-8")
