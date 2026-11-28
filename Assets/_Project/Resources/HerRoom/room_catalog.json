@@ -309,6 +309,29 @@
       "walkable": false
     },
     {
+      "id": "room_hobby_squat_rack_empty",
+      "file": "furniture/room_hobby_squat_rack_empty.png",
+      "sizePx": [
+        153,
+        166
+      ],
+      "anchorPx": [
+        76,
+        156
+      ],
+      "suggestedTile": [
+        10,
+        5
+      ],
+      "suggestedFootprint": [
+        2,
+        2
+      ],
+      "placement": "floor",
+      "walkable": false,
+      "variantOf": "room_hobby_squat_rack"
+    },
+    {
       "id": "room_hobby_easel",
       "file": "furniture/room_hobby_easel.png",
       "sizePx": [

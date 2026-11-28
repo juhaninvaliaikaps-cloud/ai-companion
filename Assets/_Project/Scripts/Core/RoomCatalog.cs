@@ -92,6 +92,29 @@ namespace AICompanion.Core
         public const string PianoId = "room_hobby_piano";
         public const string BenchId = "room_piano_bench";
 
+        public const string WardrobeId = "room_wardrobe";
+        public const string WardrobeOpenId = "room_wardrobe_open";
+        public const string SquatRackId = "room_hobby_squat_rack";
+        public const string SquatRackEmptyId = "room_hobby_squat_rack_empty";
+
+        /// <summary>
+        /// The picture a piece swaps to while she uses it, or empty: the open wardrobe while she is
+        /// at it, and (JUH-252) the empty squat rack while her squat pose is drawn, because the pose
+        /// frames already hold the bar.
+        /// </summary>
+        public static string InUseVariant(string pieceId)
+        {
+            switch (pieceId)
+            {
+                case WardrobeId:
+                    return WardrobeOpenId;
+                case SquatRackId:
+                    return SquatRackEmptyId;
+                default:
+                    return string.Empty;
+            }
+        }
+
         /// <summary>The piece with this id, or null.</summary>
         public RoomPiece Find(string id)
         {

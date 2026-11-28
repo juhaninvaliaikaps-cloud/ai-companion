@@ -140,6 +140,7 @@ The player can sit on the rug, the pouf and the desk chair (he has a sit pose). 
 - While she does an activity, the two-frame pose (`happi_<pose>_0/1`, 2 fps) is drawn at the slot's pose point, in front of the piece it uses (`RoomDepth.Pose`).
 - An activity without a pose (the hobbies other than piano and squat rack) shows her standing and facing it.
 - **The wardrobe:** `room_wardrobe_open` replaces the wardrobe while she uses it, on the same spot (`RoomCatalog.VariantAt`).
+- **The squat rack (JUH-253):** `room_hobby_squat_rack_empty` replaces the rack while her squat pose is drawn: she is at the rack, not walking, and the pose has pictures. The pose frames hold the bar, so the full rack would show two. `RoomCatalog.InUseVariant` names the picture each piece swaps to, and the view's `PieceSwap` does both swaps.
 
 **Her hobby piece**
 - `RoomCatalog.RoomFor(hobby)` puts her hobby piece on the piano's spot, and keeps the bench only with the piano.
@@ -173,6 +174,8 @@ Clicking the floor or an arrow key ends his use. The bed is left out for him unt
 **Her walk at real size (JUH-252).** At the default room size (720 px; a frame is drawn at 180 px and she's about 90 px tall), her walk toward you or away from you reads as a glide: only 25–30% of her leg pixels change from one step to the next, against 81–84% for her side walk and 54–58% for the player's front and back walk. The frames do alternate; the steps are just small. That's an art change (clearer leg swing in `happi_walk_down_*` and `happi_walk_up_*`), not code.
 
 **Needs a look on Windows:** the poses in the running app. In JUH-252 they were lined up on an offline drawing made with the view's own numbers; the overlay's door glyph didn't open the room from a synthetic click, so no in-app screenshots were taken.
+
+**Synthetic clicks on the door (JUH-253).** A click from computer use, and also a press held for 0.3 s with `SendInput` (which `GetAsyncKeyState` saw as held), did not open the room from the Ribbon's door glyph, though the glyph's tooltip showed on hover. So the input reaches the app and the door's hit test misses. The overlay reported its Unity screen as 2960 by 1076 on a 2560 by 1440 monitor, so the likely cause is the cursor mapping in `RibbonMenu.ReadPointer` or `_roomBounds` under display scaling or a multi-monitor layout. If the door opens for Jussi by hand, the cause is something else. It's worth its own bug issue.
 
 ## Talking in the room (JUH-239)
 
