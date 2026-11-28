@@ -73,7 +73,7 @@ namespace AICompanion.NewUI
                 if (links[index].clash)
                     output.Append("<color=#f5c542>");
                 else
-                    output.Append("<color=#8eeaff><u>");
+                    output.Append("<color=").Append(ChatLineColors.Gold).Append("><u>");
                 output.Append(HappiUiKit.Literal(phrase));
                 output.Append(links[index].clash ? "</color></link>" : "</u></color></link>");
                 atEnd = at + phrase.Length;

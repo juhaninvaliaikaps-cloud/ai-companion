@@ -61,7 +61,7 @@ namespace AICompanion.Tests.EditMode
             _store.AddFact("Prefers private almond milk", privateMode: true);
             var inner = new FakeProvider(ChatDefaults.GrokId)
             {
-                Deltas = new[] { "I picked up oat milk.", "\n<anim", "ation emotion=\"happy\" memory=\"r1|oat milk\" memory2=\"r2|private almond milk\"/>" }
+                Deltas = new[] { "<anim", "ation emotion=\"happy\" memory=\"r1|oat milk\" memory2=\"r2|private almond milk\"/>", "\nI picked up oat milk." }
             };
             var provider = new MemoryChatProvider(inner, _store);
             var conversation = new ChatConversation();
@@ -73,6 +73,9 @@ namespace AICompanion.Tests.EditMode
 
             Assert.IsTrue(result.Ok);
             StringAssert.Contains("[r1] Likes coffee with oat milk", inner.LastRequest.SystemPrompt);
+            StringAssert.Contains("to your opening animation tag", inner.LastRequest.SystemPrompt);
+            StringAssert.Contains("the opening tag's memory attribute", inner.LastRequest.Messages[0].Content);
+            Assert.AreEqual("coffee milk?", conversation.Lines[0].Text);
             StringAssert.DoesNotContain("private almond milk", inner.LastRequest.SystemPrompt);
             Assert.AreEqual("I picked up oat milk.", result.Text);
             Assert.AreEqual(result.Text, spoken.Trim());

@@ -10,8 +10,8 @@ namespace AICompanion.Memory
 {
     /// <summary>
     /// Adds remembered facts to the system prompt of any provider, and keeps
-    /// private-mode memories away from the cloud. The inner provider is untouched;
-    /// only the <see cref="ChatRequest.SystemPrompt"/> grows.
+    /// private-mode memories away from the cloud. Ribbon requests with retrieved
+    /// sources also get a reminder on the outgoing user message.
     /// </summary>
     public sealed class MemoryChatProvider : IChatProvider
     {
@@ -172,18 +172,20 @@ namespace AICompanion.Memory
                 builder.Append(timelineBlock);
             }
 
+            var messages = request.Messages;
             if (sources != null && sources.Count > 0)
             {
                 request.MemorySources(sources);
-                builder.Append("\n\nIf your reply actually uses a numbered recollection above, add memory=\"r1|exact short phrase from your reply\" ")
-                    .Append("to the final animation tag, substituting the matching reference and verbatim reply phrase. ")
-                    .Append("Use memory2 for a second recollection. Keep aliases out of your dialogue and leave these attributes out when no recollection was used.");
+                builder.Append("\n\nIf you use a numbered recollection above, add memory=\"rN|exact short phrase\" to your opening animation tag. ")
+                    .Append("Replace rN with that recollection's alias, without brackets. Put the exact same phrase in your dialogue. ")
+                    .Append("Use memory2 for a second recollection. Omit both attributes when you use no recollection.");
+                messages = WithMemoryCueReminder(messages);
             }
 
             return new ChatRequest
             {
                 SystemPrompt = builder.ToString(),
-                Messages = request.Messages,
+                Messages = messages,
                 Model = request.Model,
                 Temperature = request.Temperature,
                 MaxTokens = request.MaxTokens,
@@ -194,6 +196,23 @@ namespace AICompanion.Memory
                 Roleplay = request.Roleplay,
                 MemoryQuery = request.MemoryQuery,
             };
+        }
+
+        static List<ChatMessage> WithMemoryCueReminder(List<ChatMessage> messages)
+        {
+            const string reminder = "(If you use a numbered recollection, put its actual alias and the exact short phrase in the opening tag's memory attribute.)";
+            if (messages == null)
+                return null;
+            for (var i = messages.Count - 1; i >= 0; i--)
+            {
+                var message = messages[i];
+                if (message.Role != ChatRole.User)
+                    continue;
+                var outgoing = new List<ChatMessage>(messages);
+                outgoing[i] = new ChatMessage(ChatRole.User, message.Content + "\n\n" + reminder);
+                return outgoing;
+            }
+            return messages;
         }
 
         /// <summary>The user message before the latest one, or empty.</summary>
