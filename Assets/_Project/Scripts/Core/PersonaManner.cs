@@ -202,6 +202,13 @@ namespace AICompanion.Core
         static string _conversation = string.Empty;
         static string _localTurn = string.Empty;
         static string _clashes = string.Empty;
+        static TemperamentAxes _axes;
+
+        /// <summary>The sliders last published by the mood keeper; null before the first set.</summary>
+        public static TemperamentAxes Axes
+        {
+            get { return _axes; }
+        }
 
         /// <summary>JUH-236: <see cref="PersonaTurnRule.ForLocal"/> for her current sliders.</summary>
         public static string LocalTurnRule
@@ -216,6 +223,7 @@ namespace AICompanion.Core
 
         public static void Set(TemperamentAxes axes)
         {
+            _axes = axes;
             _line = PersonaManner.Line(axes);
             _conversation = PersonaManner.ConversationLine(axes);
             _localTurn = PersonaTurnRule.ForLocal(axes);
@@ -236,6 +244,7 @@ namespace AICompanion.Core
 
         public static void Reset()
         {
+            _axes = null;
             _line = string.Empty;
             _conversation = string.Empty;
             _localTurn = string.Empty;

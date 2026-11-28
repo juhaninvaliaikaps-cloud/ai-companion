@@ -347,6 +347,9 @@ namespace AICompanion.Memory
 
         static string _personaId = string.Empty;
 
+        /// <summary>The persona whose memory store is active; empty before the first switch.</summary>
+        public static string PersonaId => _personaId;
+
         /// <summary>Drops the in-memory stores so the next use reads the folder again.</summary>
         public static void Discard()
         {

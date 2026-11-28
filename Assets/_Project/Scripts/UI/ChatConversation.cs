@@ -611,6 +611,11 @@ namespace AICompanion.UI
         /// </summary>
         public string TurnReminder;
         public bool IncludeMemoryLinks;
+
+        /// <summary>JUH-246: persona and message turn for an optional gold clash line.</summary>
+        public string ClashPersonaId = string.Empty;
+        public string ClashAllowedId = string.Empty;
+        public int ClashTurn;
         ChatMemorySources _memorySources;
 
         CueStreamFilter _filter;
@@ -746,28 +751,46 @@ namespace AICompanion.UI
                 }
 
                 var tail = _filter.Flush();
-                if (tail.Length > 0)
+                if (tail.Length > 0 && !result.Ok)
                     _conversation.PushDelta(_generation, tail);
 
                 if (result.Ok)
                 {
+                    var visible = TemperamentClashMarkup.Strip(_filter.Text, out var clash);
+                    if (clash != null && !string.Equals(clash.clashId, ClashAllowedId, StringComparison.Ordinal))
+                        clash = null;
+                    var spokenTail = TemperamentClashMarkup.Strip(tail, out _);
+                    if (tail.Length > 0)
+                        _conversation.PushDelta(_generation, spokenTail);
+
                     if (!_sawPiece)
                     {
-                        if (_filter.Text.Length > 0)
-                            Speak(_filter.Text);
+                        if (visible.Length > 0)
+                            Speak(visible);
                     }
-                    else if (tail.Length > 0)
+                    else if (spokenTail.Length > 0)
                     {
-                        Speak(tail);
+                        Speak(spokenTail);
                     }
 
                     LastCue = _filter.Cue;
                     LastCueTag = _filter.RawTag;
                     LastCueStatus = _filter.Status;
                     CueSerial++;
-                    var links = _memorySources?.Verify(_filter.Text, LastCue.Memory, LastCue.Memory2);
-                    _conversation.ReplaceStreamingAssistant(_generation, _filter.Text, links);
-                    result = ChatResult.Success(_filter.Text);
+                    var links = _memorySources?.Verify(visible, LastCue.Memory, LastCue.Memory2);
+                    if (clash != null)
+                    {
+                        var all = links == null
+                            ? new List<ChatMemoryLink>()
+                            : new List<ChatMemoryLink>(links);
+                        all.Add(clash);
+                        links = all.ToArray();
+                        if (!string.IsNullOrEmpty(ClashPersonaId))
+                            TemperamentClashHistory.MarkShown(ClashPersonaId, clash.clashId, ClashTurn);
+                    }
+
+                    _conversation.ReplaceStreamingAssistant(_generation, visible, links);
+                    result = ChatResult.Success(visible);
                 }
             }
 

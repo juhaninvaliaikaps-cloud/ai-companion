@@ -1,0 +1,87 @@
+using AICompanion.Core;
+using NUnit.Framework;
+
+namespace AICompanion.Tests.EditMode
+{
+    /// <summary>JUH-246: marker parsing, per-persona cooldown and discovered clashes.</summary>
+    public sealed class TemperamentClashGoldTests
+    {
+        [SetUp]
+        public void SetUp()
+        {
+            TemperamentClashHistory.ClearForTests();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            TemperamentClashHistory.ClearForTests();
+        }
+
+        [Test]
+        public void Strip_ReturnsTheGoldPhraseAndCodeWrittenHover()
+        {
+            var clean = TemperamentClashMarkup.Strip(
+                "I'm not saying we have to. [[clash:hints-not-demands]]Part of me wants to say it.[[/clash]]",
+                out var link);
+
+            Assert.AreEqual("I'm not saying we have to. Part of me wants to say it.", clean);
+            Assert.IsNotNull(link);
+            Assert.IsTrue(link.clash);
+            Assert.AreEqual("hints-not-demands", link.clashId);
+            Assert.AreEqual("Hints, but wants her way", link.hover);
+            Assert.AreEqual("Part of me wants to say it.", link.phrase);
+        }
+
+        [Test]
+        public void Strip_NoMarkerMeansNoGold()
+        {
+            var clean = TemperamentClashMarkup.Strip("Just a normal line.", out var link);
+            Assert.AreEqual("Just a normal line.", clean);
+            Assert.IsNull(link);
+        }
+
+        [Test]
+        public void Strip_InvalidIdIsRemovedButNeverGuessed()
+        {
+            var clean = TemperamentClashMarkup.Strip(
+                "Before [[clash:not-a-pair]]a phrase[[/clash]] after", out var link);
+            Assert.AreEqual("Before a phrase after", clean);
+            Assert.IsNull(link);
+        }
+
+        [Test]
+        public void History_ShowsOnePairPerCooldownAndRemembersDiscovery()
+        {
+            var axes = TemperamentAxes.Neutral();
+            axes.Set(TemperamentAxes.Directness, 0);
+            axes.Set(TemperamentAxes.Assertiveness, 100);
+            var persona = "gold-test";
+
+            var turn = TemperamentClashHistory.NextTurn(persona);
+            var first = TemperamentClashTurn.Choose(axes, persona, turn);
+            Assert.IsNotNull(first);
+            Assert.AreEqual("hints-not-demands", first.Id);
+            TemperamentClashHistory.MarkShown(persona, first.Id, turn);
+
+            Assert.IsFalse(TemperamentClashHistory.CanShow(persona, first.Id, turn + 16));
+            Assert.IsFalse(TemperamentClashHistory.CanShow(persona, first.Id, turn + 15));
+            Assert.IsNull(TemperamentClashTurn.Choose(axes, persona, turn + 15));
+            Assert.IsTrue(TemperamentClashHistory.CanShow(persona, first.Id, turn + 17));
+            Assert.IsNotNull(TemperamentClashTurn.Choose(axes, persona, turn + 17));
+
+            var discovered = TemperamentClashHistory.Discovered(persona);
+            Assert.AreEqual(1, discovered.Count);
+            Assert.AreEqual("hints-not-demands", discovered[0]);
+        }
+
+        [Test]
+        public void Instruction_NamesOnlyTheAllowedPair()
+        {
+            var text = TemperamentClashTurn.Instruction("hints-not-demands");
+            StringAssert.Contains("[[clash:hints-not-demands]]", text);
+            StringAssert.Contains("[[/clash]]", text);
+            Assert.AreEqual(string.Empty, TemperamentClashTurn.Instruction(string.Empty));
+        }
+    }
+}
