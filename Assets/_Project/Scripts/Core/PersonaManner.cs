@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -129,20 +130,50 @@ namespace AICompanion.Core
         {
             if (axes == null)
                 return string.Empty;
-            var parts = new List<string>(5);
-            if (axes.Value(TemperamentAxes.Openness) <= PersonaManner.Low)
-                parts.Add(NothingAboutHerself);
-            if (axes.Value(TemperamentAxes.Playfulness) <= PersonaManner.Low)
-                parts.Add(NoJokes);
-            if (TemperamentSteps.DisplayStep(axes.Value(TemperamentAxes.Curiosity)) <= 3)
-                parts.Add(NoQuestion);
-            if (axes.Value(TemperamentAxes.Directness) <= PersonaManner.Low)
-                parts.Add(ObservationFirst);
-            if (axes.Value(TemperamentAxes.Assertiveness) <= PersonaManner.Low)
-                parts.Add(NoNextStep);
+            var parts = new List<Part>(5);
+            Add(parts, axes.Value(TemperamentAxes.Openness) <= PersonaManner.Low,
+                NothingAboutHerself, TemperamentAxes.Middle - axes.Value(TemperamentAxes.Openness));
+            Add(parts, axes.Value(TemperamentAxes.Playfulness) <= PersonaManner.Low,
+                NoJokes, TemperamentAxes.Middle - axes.Value(TemperamentAxes.Playfulness));
+            Add(parts, TemperamentSteps.DisplayStep(axes.Value(TemperamentAxes.Curiosity)) <= 3,
+                NoQuestion, TemperamentAxes.Middle - axes.Value(TemperamentAxes.Curiosity));
+            Add(parts, axes.Value(TemperamentAxes.Directness) <= PersonaManner.Low,
+                ObservationFirst, TemperamentAxes.Middle - axes.Value(TemperamentAxes.Directness));
+            Add(parts, axes.Value(TemperamentAxes.Assertiveness) <= PersonaManner.Low,
+                NoNextStep, TemperamentAxes.Middle - axes.Value(TemperamentAxes.Assertiveness));
             if (parts.Count == 0)
                 return string.Empty;
-            return "(For this reply: " + string.Join("; ", parts) + ".)";
+
+            // JUH-246: at most three rules, strongest first, so the local reminder stays short.
+            parts.Sort((a, b) =>
+            {
+                var byStrength = b.Strength.CompareTo(a.Strength);
+                return byStrength != 0 ? byStrength : a.Order.CompareTo(b.Order);
+            });
+            var count = Math.Min(3, parts.Count);
+            var text = new StringBuilder(count * 48);
+            for (var i = 0; i < count; i++)
+            {
+                if (i > 0)
+                    text.Append("; ");
+                text.Append(parts[i].Text);
+            }
+
+            return "(For this reply: " + text + ".)";
+        }
+
+        struct Part
+        {
+            public string Text;
+            public int Strength;
+            public int Order;
+        }
+
+        static void Add(List<Part> parts, bool active, string text, int strength)
+        {
+            if (!active)
+                return;
+            parts.Add(new Part { Text = text, Strength = Math.Max(0, strength), Order = parts.Count });
         }
 
         /// <summary>
@@ -170,6 +201,7 @@ namespace AICompanion.Core
         static string _line = string.Empty;
         static string _conversation = string.Empty;
         static string _localTurn = string.Empty;
+        static string _clashes = string.Empty;
 
         /// <summary>JUH-236: <see cref="PersonaTurnRule.ForLocal"/> for her current sliders.</summary>
         public static string LocalTurnRule
@@ -187,15 +219,19 @@ namespace AICompanion.Core
             _line = PersonaManner.Line(axes);
             _conversation = PersonaManner.ConversationLine(axes);
             _localTurn = PersonaTurnRule.ForLocal(axes);
+            _clashes = TemperamentClashes.PromptBlock(axes);
         }
 
         /// <summary>The prompt with her manner after it, or unchanged when there is none.</summary>
         public static string Append(string prompt)
         {
             var body = prompt == null ? string.Empty : prompt.TrimEnd();
-            if (_line.Length == 0)
+            if (_line.Length == 0 && _clashes.Length == 0)
                 return body;
-            return body.Length == 0 ? _line : body + "\n" + _line;
+            var tail = _line;
+            if (_clashes.Length > 0)
+                tail = tail.Length == 0 ? _clashes : tail + "\n" + _clashes;
+            return body.Length == 0 ? tail : body + "\n" + tail;
         }
 
         public static void Reset()
@@ -203,13 +239,17 @@ namespace AICompanion.Core
             _line = string.Empty;
             _conversation = string.Empty;
             _localTurn = string.Empty;
+            _clashes = string.Empty;
         }
 
         public static string AppendConversation(string prompt)
         {
-            if (_conversation.Length == 0)
+            var tail = _conversation;
+            if (_clashes.Length > 0)
+                tail = tail.Length == 0 ? _clashes : tail + "\n" + _clashes;
+            if (tail.Length == 0)
                 return prompt;
-            return string.IsNullOrEmpty(prompt) ? _conversation : prompt + "\n\n" + _conversation;
+            return string.IsNullOrEmpty(prompt) ? tail : prompt + "\n\n" + tail;
         }
     }
 }

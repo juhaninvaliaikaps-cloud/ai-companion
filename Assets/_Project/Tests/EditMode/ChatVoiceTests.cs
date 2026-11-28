@@ -284,8 +284,8 @@ namespace AICompanion.Tests.EditMode
 
             axes.Set(TemperamentAxes.Playfulness, TemperamentSteps.ValueForStep(3));
             axes.Set(TemperamentAxes.Curiosity, TemperamentSteps.ValueForStep(2));
-            Assert.AreEqual("(For this reply: " + PersonaTurnRule.NothingAboutHerself + "; " + PersonaTurnRule.NoJokes + "; "
-                + PersonaTurnRule.NoQuestion + ".)", PersonaTurnRule.ForLocal(axes), "one instruction");
+            Assert.AreEqual("(For this reply: " + PersonaTurnRule.NothingAboutHerself + "; "
+                + PersonaTurnRule.NoQuestion + "; " + PersonaTurnRule.NoJokes + ".)", PersonaTurnRule.ForLocal(axes), "one instruction");
 
             axes.Set(TemperamentAxes.Openness, TemperamentSteps.ValueForStep(4));
             axes.Set(TemperamentAxes.Playfulness, TemperamentSteps.ValueForStep(4));
