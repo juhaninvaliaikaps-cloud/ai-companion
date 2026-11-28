@@ -92,6 +92,10 @@ namespace AICompanion.AI
 
         // Latest user message before request-only cue instructions are appended.
         public string MemoryQuery;
+
+        // JUH-221: memory links saved on earlier assistant replies, keyed by the reply text. The
+        // memory layer marks those phrases again when the same entry is offered in this turn.
+        public List<KeyValuePair<string, IReadOnlyList<AICompanion.Core.ChatMemoryLink>>> HistoryMemoryLinks;
     }
 
     /// <summary>

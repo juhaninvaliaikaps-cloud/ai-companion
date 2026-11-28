@@ -57,7 +57,7 @@ namespace AICompanion.Core
             "together", "tomorrow", "tonight", "tuesday", "wednesday", "week", "weekend", "yesterday",
             "ensi", "lauantai", "maanantai", "perjantai", "sunnuntai", "tiistai", "torstai", "keskiviikko"
         };
-        readonly List<(ChatMemoryLink Target, string Text)> _items = new List<(ChatMemoryLink, string)>();
+        readonly List<(ChatMemoryLink Target, string Text, bool SavedThisSession)> _items = new List<(ChatMemoryLink, string, bool)>();
         readonly string _store;
 
         public ChatMemorySources(string store) => _store = store;
@@ -72,11 +72,30 @@ namespace AICompanion.Core
         }
 
         public string Add(string id, string text, bool timeline, bool privateEntry)
+            => Add(id, text, timeline, privateEntry, false);
+
+        /// <param name="savedThisSession">The entry was saved or changed since the app started, so it may
+        /// hold what the user said in this chat. Only such entries are checked against the user's words.</param>
+        public string Add(string id, string text, bool timeline, bool privateEntry, bool savedThisSession)
         {
             if (string.IsNullOrEmpty(_store) || string.IsNullOrEmpty(id) || string.IsNullOrWhiteSpace(text))
                 return string.Empty;
-            _items.Add((new ChatMemoryLink { store = _store, id = id, timeline = timeline, privateEntry = privateEntry }, text));
+            _items.Add((new ChatMemoryLink { store = _store, id = id, timeline = timeline, privateEntry = privateEntry }, text, savedThisSession));
             return "[r" + _items.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + "] ";
+        }
+
+        /// <summary>This turn's alias number for a saved link's entry, or 0 when it was not offered.</summary>
+        public int AliasOf(ChatMemoryLink link)
+        {
+            if (link == null)
+                return 0;
+            for (var i = 0; i < _items.Count; i++)
+            {
+                var target = _items[i].Target;
+                if (target.id == link.id && target.timeline == link.timeline && target.store == link.store)
+                    return i + 1;
+            }
+            return 0;
         }
 
         static ChatMemoryLink CreateLink(ChatMemoryLink target, string phrase)
@@ -90,8 +109,9 @@ namespace AICompanion.Core
 
         /// <summary>
         /// JUH-221: links for inline [[mem:rN]]phrase[[/mem]] citations. A span counts only when its
-        /// phrase is unique in the reply and holds a distinctive word that the cited entry has, that
-        /// no user message in this session said, and that no other offered entry matches as well.
+        /// phrase is unique in the reply and holds a distinctive word that the cited entry has and
+        /// that no other offered entry matches as well. For an entry saved this session, the word
+        /// must also not come from the user's messages in this session: that is hearing, not recall.
         /// </summary>
         public ChatMemoryLink[] Verify(string reply, IReadOnlyList<MemoryCiteSpan> spans,
             IReadOnlyList<string> userTexts, Action<string> trace)
@@ -101,7 +121,7 @@ namespace AICompanion.Core
                 for (var i = 0; i < _items.Count; i++)
                 {
                     var target = _items[i].Target;
-                    trace($"offered r{i + 1}, {(target.timeline ? "timeline" : "fact")}, token {TraceId(target.id)}");
+                    trace($"offered r{i + 1}, {(target.timeline ? "timeline" : "fact")}{(_items[i].SavedThisSession ? ", saved this session" : "")}, token {TraceId(target.id)}");
                 }
             }
             if (spans == null || spans.Count == 0)
@@ -130,6 +150,7 @@ namespace AICompanion.Core
                     continue;
                 }
                 var cited = Stems(_items[span.Alias - 1].Text);
+                var savedThisSession = _items[span.Alias - 1].SavedThisSession;
                 var details = new List<string>();
                 var heard = 0;
                 foreach (Match match in Words.Matches(phrase))
@@ -137,7 +158,7 @@ namespace AICompanion.Core
                     var stem = Stem(match.Value);
                     if (stem == null || !cited.Contains(stem))
                         continue;
-                    if (spoken.Contains(stem))
+                    if (savedThisSession && spoken.Contains(stem))
                         heard++;
                     else if (!details.Contains(stem))
                         details.Add(stem);

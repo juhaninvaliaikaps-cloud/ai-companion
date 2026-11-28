@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using AICompanion.AI;
 using AICompanion.Core;
+using AICompanion.Memory;
 using NUnit.Framework;
 
 namespace AICompanion.Tests.EditMode
@@ -81,13 +83,61 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
-        public void Verify_RejectsWhatTheUserSaidThisSession()
+        public void Verify_RejectsAnEntrySavedThisSessionFromWhatTheUserSaid()
         {
-            var sources = Sources("The neighbour restores a teal Vespa.");
+            var sources = new ChatMemorySources("memory-happi.json");
+            sources.Add("id1", "The user bought a teal Vespa.", false, false, savedThisSession: true);
             var spans = new List<MemoryCiteSpan> { new MemoryCiteSpan { Alias = 1, Phrase = "your teal Vespa" } };
 
             Assert.IsNull(sources.Verify("How is your teal Vespa?", spans,
                 new[] { "I bought a teal Vespa today.", "Guess what I rode?" }, null));
+        }
+
+        [Test]
+        public void Verify_AcceptsAnOlderEntryEvenWhenTheUserNamedIt()
+        {
+            var sources = Sources("The neighbour restores a teal Vespa.");
+            var spans = new List<MemoryCiteSpan> { new MemoryCiteSpan { Alias = 1, Phrase = "your teal Vespa" } };
+
+            var links = sources.Verify("How is your teal Vespa?", spans, new[] { "Remember the teal Vespa?" }, null);
+
+            Assert.AreEqual("id1", links[0].id);
+        }
+
+        [Test]
+        public void SavedSince_TreatsChangedOrUnreadableStampsAsNew()
+        {
+            var start = new System.DateTime(2026, 11, 28, 20, 0, 0, System.DateTimeKind.Utc);
+            Assert.IsFalse(MemoryChatProvider.SavedSince(start, "2026-11-24T18:00:00Z", ""));
+            Assert.IsTrue(MemoryChatProvider.SavedSince(start, "2026-11-24T18:00:00Z", "2026-11-28T21:00:00.0000000Z"));
+            Assert.IsTrue(MemoryChatProvider.SavedSince(start, "not a date"));
+            Assert.IsFalse(MemoryChatProvider.SavedSince(start));
+        }
+
+        [Test]
+        public void HistoryCitations_UseThisTurnsAliasAndSkipEntriesNotOffered()
+        {
+            var sources = new ChatMemorySources("memory.json");
+            sources.Add("oat", "Likes oat milk.", false, false);
+            sources.Add("vespa", "The neighbour restores a teal Vespa.", false, false);
+            var vespa = new ChatMemoryLink { store = "memory.json", id = "vespa", phrase = "teal Vespa" };
+            var museum = new ChatMemoryLink { store = "memory.json", id = "museum", phrase = "the museum" };
+            var messages = new List<ChatMessage>
+            {
+                new ChatMessage(ChatRole.User, "Hi"),
+                new ChatMessage(ChatRole.Assistant, "Your teal Vespa and the museum!"),
+                new ChatMessage(ChatRole.User, "Again?"),
+            };
+            var history = new List<KeyValuePair<string, IReadOnlyList<ChatMemoryLink>>>
+            {
+                new KeyValuePair<string, IReadOnlyList<ChatMemoryLink>>("Your teal Vespa and the museum!", new[] { vespa, museum }),
+            };
+
+            var outgoing = MemoryChatProvider.WithHistoryCitations(messages, history, sources);
+
+            Assert.AreEqual("Your [[mem:r2]]teal Vespa[[/mem]] and the museum!", outgoing[1].Content);
+            Assert.AreEqual("Your teal Vespa and the museum!", messages[1].Content);
+            Assert.AreSame(messages, MemoryChatProvider.WithHistoryCitations(messages, history, new ChatMemorySources("memory.json")));
         }
 
         [Test]

@@ -54,6 +54,39 @@ namespace AICompanion.Memory
             get { return _inner.IsConfigured; }
         }
 
+        /// <summary>
+        /// JUH-221: when this app session began. An entry saved or changed after it may hold what
+        /// the user said in this chat, so its citations are checked against the user's words.
+        /// </summary>
+        public DateTime SessionStartUtc { get; set; } = AppStartUtc();
+
+        static DateTime AppStartUtc()
+        {
+            try
+            {
+                return System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime();
+            }
+            catch (Exception)
+            {
+                return DateTime.UtcNow;
+            }
+        }
+
+        /// <summary>True when any stamp is at or after <paramref name="sessionStartUtc"/>. Unreadable stamps count as new; empty ones as old.</summary>
+        public static bool SavedSince(DateTime sessionStartUtc, params string[] stamps)
+        {
+            foreach (var stamp in stamps)
+            {
+                if (string.IsNullOrWhiteSpace(stamp))
+                    continue;
+                if (!DateTime.TryParse(stamp, System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var when)
+                    || when >= sessionStartUtc)
+                    return true;
+            }
+            return false;
+        }
+
         public bool IsLocal
         {
             get { return string.Equals(_inner.ProviderId, ChatDefaults.LocalId, StringComparison.OrdinalIgnoreCase); }
@@ -133,9 +166,11 @@ namespace AICompanion.Memory
             var sources = request.MemorySources != null && !extraction && store != null
                 ? new AICompanion.Core.ChatMemorySources(System.IO.Path.GetFileName(store.Path)) : null;
             Func<MemoryEntry, string> memoryRef = sources == null ? null
-                : entry => sources.Add(entry.id, entry.text, false, entry.isPrivate);
+                : entry => sources.Add(entry.id, entry.text, false, entry.isPrivate,
+                    SavedSince(SessionStartUtc, entry.createdAtUtc, entry.updatedAtUtc));
             Func<TimelineEntry, string> timelineRef = sources == null ? null
-                : entry => sources.Add(entry.id, entry.summary, true, entry.isPrivate);
+                : entry => sources.Add(entry.id, entry.summary, true, entry.isPrivate,
+                    SavedSince(SessionStartUtc, entry.createdAtUtc, entry.updatedAtUtc, entry.lastSeenAtUtc));
             var memoryBlock = MemoryPrompt.Build(memories, DateTime.UtcNow, memoryRef);
             var timelineBlock = MemoryPrompt.BuildTimeline(timelineHits, DateTime.UtcNow, timelineRef);
             if (memoryBlock.Length > 0 && !extraction)
@@ -181,6 +216,7 @@ namespace AICompanion.Memory
                 // Local models follow the newest turn more than the system prompt (JUH-122).
                 if (IsLocal)
                     messages = WithReminder(messages, InlineCiteReminder);
+                messages = WithHistoryCitations(messages, request.HistoryMemoryLinks, sources);
             }
 
             return new ChatRequest
@@ -196,6 +232,7 @@ namespace AICompanion.Memory
                 NoMemory = request.NoMemory,
                 Roleplay = request.Roleplay,
                 MemoryQuery = request.MemoryQuery,
+                HistoryMemoryLinks = request.HistoryMemoryLinks,
             };
         }
 
@@ -207,6 +244,53 @@ namespace AICompanion.Memory
         /// <summary>The short line on the newest user message, local route only, when recollections were offered.</summary>
         public const string InlineCiteReminder =
             "(If you recall one of the numbered recollections, wrap those words like [[mem:r1]]the words[[/mem]].)";
+
+        /// <summary>
+        /// JUH-221: earlier replies keep their citations in the request, renumbered to this turn's
+        /// aliases, so the model sees itself citing. A link whose entry is not offered now stays plain.
+        /// </summary>
+        public static List<ChatMessage> WithHistoryCitations(List<ChatMessage> messages,
+            List<KeyValuePair<string, IReadOnlyList<AICompanion.Core.ChatMemoryLink>>> history,
+            AICompanion.Core.ChatMemorySources sources)
+        {
+            if (messages == null || history == null || history.Count == 0 || sources == null || sources.Count == 0)
+                return messages;
+            List<ChatMessage> outgoing = null;
+            for (var i = 0; i < messages.Count; i++)
+            {
+                var message = messages[i];
+                if (message.Role != ChatRole.Assistant)
+                    continue;
+                var marked = Mark(message.Content, history, sources);
+                if (ReferenceEquals(marked, message.Content))
+                    continue;
+                outgoing ??= new List<ChatMessage>(messages);
+                outgoing[i] = new ChatMessage(ChatRole.Assistant, marked);
+            }
+            return outgoing ?? messages;
+        }
+
+        static string Mark(string content, List<KeyValuePair<string, IReadOnlyList<AICompanion.Core.ChatMemoryLink>>> history,
+            AICompanion.Core.ChatMemorySources sources)
+        {
+            foreach (var pair in history)
+            {
+                if (!string.Equals(pair.Key, content, StringComparison.Ordinal) || pair.Value == null)
+                    continue;
+                var text = content;
+                foreach (var link in pair.Value)
+                {
+                    var alias = sources.AliasOf(link);
+                    var at = alias > 0 ? AICompanion.Core.ChatMemoryLink.UniquePosition(text, link.phrase) : -1;
+                    if (at < 0)
+                        continue;
+                    text = text.Substring(0, at) + AICompanion.Core.MemoryCiteMarkup.Open + "r" + alias + "]]" + link.phrase
+                        + AICompanion.Core.MemoryCiteMarkup.Close + text.Substring(at + link.phrase.Length);
+                }
+                return string.Equals(text, content, StringComparison.Ordinal) ? content : text;
+            }
+            return content;
+        }
 
         static List<ChatMessage> WithReminder(List<ChatMessage> messages, string reminder)
         {

@@ -375,6 +375,7 @@ namespace AICompanion.UI
         public ChatRequest BuildRequest(string systemPrompt, float temperature, int maxTokens, bool includeLocalOnly)
         {
             var messages = new List<ChatMessage>();
+            List<KeyValuePair<string, IReadOnlyList<ChatMemoryLink>>> links = null;
             var first = Math.Max(0, HistoryStart);
             for (var i = first; i < _lines.Count; i++)
             {
@@ -386,6 +387,11 @@ namespace AICompanion.UI
 
                 var role = line.Kind == ChatLineKind.Assistant ? ChatRole.Assistant : ChatRole.User;
                 messages.Add(new ChatMessage(role, line.Text));
+                if (role == ChatRole.Assistant && line.MemoryLinks != null && line.MemoryLinks.Count > 0)
+                {
+                    links ??= new List<KeyValuePair<string, IReadOnlyList<ChatMemoryLink>>>();
+                    links.Add(new KeyValuePair<string, IReadOnlyList<ChatMemoryLink>>(line.Text, line.MemoryLinks));
+                }
             }
 
             while (messages.Count > _maxMessages || (messages.Count > 1 && Count(messages) > _maxCharacters))
@@ -398,6 +404,7 @@ namespace AICompanion.UI
                 MaxTokens = maxTokens,
                 Messages = messages,
                 Roleplay = true,
+                HistoryMemoryLinks = links,
             };
             return request;
         }
