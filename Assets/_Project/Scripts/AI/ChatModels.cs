@@ -89,6 +89,9 @@ namespace AICompanion.AI
 
         // Local handoff from the memory decorator to this exchange. Providers serialize only chat fields.
         public System.Action<AICompanion.Core.ChatMemorySources> MemorySources;
+
+        // Latest user message before request-only cue instructions are appended.
+        public string MemoryQuery;
     }
 
     /// <summary>
