@@ -611,9 +611,15 @@ namespace AICompanion.UI
         /// </summary>
         public string TurnReminder;
         public bool IncludeMemoryLinks;
+
+        /// <summary>JUH-246: persona and message turn for an optional gold clash line.</summary>
+        public string ClashPersonaId = string.Empty;
+        public string ClashAllowedId = string.Empty;
+        public int ClashTurn;
         ChatMemorySources _memorySources;
 
         CueStreamFilter _filter;
+        TemperamentClashStreamFilter _clashFilter;
         int _generation;
         bool _sawPiece;
 
@@ -654,6 +660,7 @@ namespace AICompanion.UI
                         _memorySources = sources;
                 };
             _filter = new CueStreamFilter();
+            _clashFilter = new TemperamentClashStreamFilter();
             _sawPiece = false;
             LastCue = AnimationCueParser.NeutralCue;
             LastCueTag = string.Empty;
@@ -674,8 +681,12 @@ namespace AICompanion.UI
                     if (shown.Length == 0)
                         return;
 
-                    _conversation.PushDelta(generation, shown);
-                    Speak(shown);
+                    // JUH-246: hide clash markers before either the transcript or TTS sees them.
+                    var visible = _clashFilter.Push(shown);
+                    if (visible.Length == 0)
+                        return;
+                    _conversation.PushDelta(generation, visible);
+                    Speak(visible);
                 }, token);
             }
             catch (Exception)
@@ -746,28 +757,48 @@ namespace AICompanion.UI
                 }
 
                 var tail = _filter.Flush();
-                if (tail.Length > 0)
+                if (tail.Length > 0 && !result.Ok)
                     _conversation.PushDelta(_generation, tail);
 
                 if (result.Ok)
                 {
+                    var visible = TemperamentClashMarkup.Strip(_filter.Text, out var clash);
+                    if (clash != null && !string.Equals(clash.clashId, ClashAllowedId, StringComparison.Ordinal))
+                        clash = null;
+                    // JUH-246: flush the held clash text through the same filter, including a
+                    // marker that was split between the streamed pieces and the cue tail.
+                    var rest = _clashFilter.Push(tail) + _clashFilter.Flush();
+                    if (rest.Length > 0)
+                        _conversation.PushDelta(_generation, rest);
+
                     if (!_sawPiece)
                     {
-                        if (_filter.Text.Length > 0)
-                            Speak(_filter.Text);
+                        if (visible.Length > 0)
+                            Speak(visible);
                     }
-                    else if (tail.Length > 0)
+                    else if (rest.Length > 0)
                     {
-                        Speak(tail);
+                        Speak(rest);
                     }
 
                     LastCue = _filter.Cue;
                     LastCueTag = _filter.RawTag;
                     LastCueStatus = _filter.Status;
                     CueSerial++;
-                    var links = _memorySources?.Verify(_filter.Text, LastCue.Memory, LastCue.Memory2);
-                    _conversation.ReplaceStreamingAssistant(_generation, _filter.Text, links);
-                    result = ChatResult.Success(_filter.Text);
+                    var links = _memorySources?.Verify(visible, LastCue.Memory, LastCue.Memory2);
+                    if (clash != null)
+                    {
+                        var all = links == null
+                            ? new List<ChatMemoryLink>()
+                            : new List<ChatMemoryLink>(links);
+                        all.Add(clash);
+                        links = all.ToArray();
+                        if (!string.IsNullOrEmpty(ClashPersonaId))
+                            TemperamentClashHistory.MarkShown(ClashPersonaId, clash.clashId, ClashTurn);
+                    }
+
+                    _conversation.ReplaceStreamingAssistant(_generation, visible, links);
+                    result = ChatResult.Success(visible);
                 }
             }
 

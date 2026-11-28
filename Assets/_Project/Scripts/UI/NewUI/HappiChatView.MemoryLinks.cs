@@ -41,7 +41,7 @@ namespace AICompanion.NewUI
             {
                 var link = links[i];
                 var at = ChatMemoryLink.UniquePosition(part, link.phrase);
-                if (at < 0 || MemoryRuntime.ResolveLink(link, _memoryPrivate) == null)
+                if (at < 0 || (!link.clash && MemoryRuntime.ResolveLink(link, _memoryPrivate) == null))
                     continue;
                 if (first < 0 || at < ChatMemoryLink.UniquePosition(part, links[first].phrase))
                 {
@@ -69,8 +69,13 @@ namespace AICompanion.NewUI
                 if (at < atEnd)
                     return;
                 output.Append(HappiUiKit.Literal(part.Substring(atEnd, at - atEnd)));
-                output.Append("<link=\"").Append(index).Append("\"><color=#8eeaff><u>")
-                    .Append(HappiUiKit.Literal(phrase)).Append("</u></color></link>");
+                output.Append("<link=\"").Append(index).Append("\">");
+                if (links[index].clash)
+                    output.Append("<color=#f5c542>");
+                else
+                    output.Append("<color=#8eeaff><u>");
+                output.Append(HappiUiKit.Literal(phrase));
+                output.Append(links[index].clash ? "</color></link>" : "</u></color></link>");
                 atEnd = at + phrase.Length;
             }
         }
@@ -88,7 +93,9 @@ namespace AICompanion.NewUI
 
         internal void ShowMemoryPreview(HappiMemoryLinkInput owner, ChatMemoryLink link)
         {
-            var value = MemoryRuntime.ResolveLink(link, _chat.PrivateNow);
+            var value = link != null && link.clash
+                ? link.hover
+                : MemoryRuntime.ResolveLink(link, _chat.PrivateNow);
             if (string.IsNullOrWhiteSpace(value))
             {
                 HideMemoryPreview(owner);
@@ -142,6 +149,8 @@ namespace AICompanion.NewUI
         internal void OpenMemoryLink(HappiMemoryLinkInput owner, ChatMemoryLink link)
         {
             HideMemoryPreview(owner);
+            if (link != null && link.clash)
+                return;
             var value = MemoryRuntime.ResolveLink(link, _chat.PrivateNow);
             if (!string.IsNullOrWhiteSpace(value))
                 GetComponent<HappiWheelHost>()?.OpenProfileFromRibbon(ProfilePanel.Tab.Memories,

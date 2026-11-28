@@ -13,6 +13,11 @@ namespace AICompanion.Core
         public bool privateEntry;
         public string phrase;
 
+        /// <summary>JUH-246: a gold temperament-clash line, not a recalled memory.</summary>
+        public bool clash;
+        public string clashId;
+        public string hover;
+
         public const int MaxPhraseLength = 80;
 
         public static int UniquePosition(string text, string phrase)

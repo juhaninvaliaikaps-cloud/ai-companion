@@ -31,6 +31,7 @@ namespace AICompanion.NewUI.Wheel
         public string LinkedMemory;
         public readonly List<string> Memories = new List<string>();
         public int MemoryCount;
+        public readonly List<string> DiscoveredClashes = new List<string>();
         public readonly List<ProfileTimelineRow> Timeline = new List<ProfileTimelineRow>();
         public int TimelineCount;
     }
@@ -510,6 +511,15 @@ namespace AICompanion.NewUI.Wheel
             }
             else
                 BuildClassicTemperament(p, box);
+
+            if (_data.DiscoveredClashes.Count > 0)
+            {
+                var found = Begin();
+                Heading("Traits you've discovered");
+                for (var i = 0; i < _data.DiscoveredClashes.Count; i++)
+                    Paragraph("• " + _data.DiscoveredClashes[i], false);
+                End(found);
+            }
 
             BuildSecrets(_data.Secrets);
 

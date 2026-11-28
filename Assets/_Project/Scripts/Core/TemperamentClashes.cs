@@ -75,17 +75,17 @@ namespace AICompanion.Core
                 TemperamentAxes.Openness, TemperamentAxes.Warmth),
             new Rule(
                 "sharp-tongue-playful-eyes",
-                "Teases with a dry, sharp edge; her affection hides inside the banter.",
+                "She jokes with a dry, pointed edge and rarely softens it; when she's fond of you, it shows in the teasing.",
                 "Sharp tongue, playful eyes",
                 TemperamentAxes.Warmth, TemperamentAxes.Playfulness),
             new Rule(
                 "fire-steady-core",
-                "Flares up fast and proudly, cools just as fast, and never doubts herself.",
+                "Her reactions can shift quickly, and she owns what she feels in the moment.",
                 "Fire with a steady core",
                 TemperamentAxes.Volatility, TemperamentAxes.Confidence, true),
             new Rule(
                 "bold-step-nervous-glance",
-                "Takes the lead, then checks that you're all right with it.",
+                "She takes the initiative, then briefly second-guesses whether she read the situation right.",
                 "Bold step, nervous glance",
                 TemperamentAxes.Confidence, TemperamentAxes.Assertiveness),
             new Rule(
@@ -95,17 +95,17 @@ namespace AICompanion.Core
                 TemperamentAxes.Confidence, TemperamentAxes.Openness),
             new Rule(
                 "sleepy-jokester",
-                "Deadpan, unhurried humour, jokes delivered half-asleep.",
+                "She slips in an unhurried, deadpan joke when the moment fits.",
                 "Sleepy jokester",
                 TemperamentAxes.Energy, TemperamentAxes.Playfulness),
             new Rule(
                 "all-questions-no-answers",
-                "Asks about you eagerly, reveals little, and turns questions back to you.",
+                "She's keen to understand you and keeps her own answers brief when the subject turns personal.",
                 "All questions, no answers",
                 TemperamentAxes.Openness, TemperamentAxes.Curiosity),
             new Rule(
                 "moods-not-words",
-                "Her mood shifts show what she won't say out loud.",
+                "When something bothers or delights her, it slips into her tone before she names the feeling.",
                 "Moods say what words don't",
                 TemperamentAxes.Directness, TemperamentAxes.Volatility),
         };

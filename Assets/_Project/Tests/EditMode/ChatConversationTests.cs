@@ -217,6 +217,29 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void Exchange_UnclosedClashMarker_StillSpeaksTheRestOnce()
+        {
+            var conversation = new ChatConversation();
+            var exchange = new ChatExchange(conversation);
+            var spoken = new List<string>();
+            exchange.SpokenDelta = spoken.Add;
+            var provider = new ScriptedProvider
+            {
+                Deltas = new[] { "I'm not [[clash:hints-not-demands]]saying", " we", " have to." },
+                Result = ChatResult.Success("I'm not [[clash:hints-not-demands]]saying we have to.")
+            };
+
+            var result = exchange.Run(provider, "hi", "persona", 0.5f, 24, CancellationToken.None).GetAwaiter().GetResult();
+
+            Assert.IsTrue(result.Ok);
+            var all = string.Concat(spoken);
+            Assert.AreEqual("I'm not saying we have to.", all);
+            Assert.AreEqual(1, all.Split(new[] { "saying we have to." }, StringSplitOptions.None).Length - 1);
+            for (var i = 0; i < spoken.Count; i++)
+                StringAssert.DoesNotContain("[[", spoken[i]);
+        }
+
+        [Test]
         public void Exchange_SpeechSinkFailureDoesNotBreakTheReply()
         {
             var conversation = new ChatConversation();

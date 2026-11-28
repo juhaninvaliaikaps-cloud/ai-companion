@@ -28,13 +28,13 @@ namespace AICompanion.Tests.EditMode
             "She gets her way through hints and steering, not demands, and keeps coming back to it.",
             "Says exactly what she thinks when it matters, then leaves the choice to you.",
             "Shows care through attention and small acts, rarely in words about her feelings.",
-            "Teases with a dry, sharp edge; her affection hides inside the banter.",
-            "Flares up fast and proudly, cools just as fast, and never doubts herself.",
-            "Takes the lead, then checks that you're all right with it.",
+            "She jokes with a dry, pointed edge and rarely softens it; when she's fond of you, it shows in the teasing.",
+            "Her reactions can shift quickly, and she owns what she feels in the moment.",
+            "She takes the initiative, then briefly second-guesses whether she read the situation right.",
             "Shares her feelings freely, then worries about how they landed.",
-            "Deadpan, unhurried humour, jokes delivered half-asleep.",
-            "Asks about you eagerly, reveals little, and turns questions back to you.",
-            "Her mood shifts show what she won't say out loud.",
+            "She slips in an unhurried, deadpan joke when the moment fits.",
+            "She's keen to understand you and keeps her own answers brief when the subject turns personal.",
+            "When something bothers or delights her, it slips into her tone before she names the feeling.",
         };
 
         static readonly string[] Hovers =

@@ -651,17 +651,26 @@ namespace AICompanion.NewUI.Wheel
             var data = new ProfileData();
             var reading = GetComponent<PisaraReadingKeeper>();
             var sheet = reading != null ? reading.Sheet : null;
+            var profilePersona = _settings?.CurrentSettings?.PersonaId;
             if (!RibbonMenu.Enabled)
             {
                 data.Name = HappiNames.Companion(_settings);
                 data.RoleLine = sheet != null ? ProfileHeader.RoleLine(sheet.relationship) : string.Empty;
-                var personaId = _settings?.CurrentSettings?.PersonaId;
+                var personaId = profilePersona;
                 if (!string.IsNullOrEmpty(personaId))
                 {
                     var persona = _settings.PersonaCatalogNow().Find(personaId);
                     data.Picture = PersonaPictureCache.Get(_settings.PersonasFolderPath, persona);
                     data.PictureRound = persona == null || PersonaPictureShapes.Normalize(persona.PictureShape) == PersonaPictureShapes.Round;
                 }
+            }
+
+            var discovered = TemperamentClashHistory.Discovered(profilePersona);
+            for (var i = 0; i < discovered.Count; i++)
+            {
+                var clash = TemperamentClashes.ById(discovered[i]);
+                if (clash != null)
+                    data.DiscoveredClashes.Add(clash.Hover);
             }
 
             var relationship = GetComponent<RelationshipKeeper>();

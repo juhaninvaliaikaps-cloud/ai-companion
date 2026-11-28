@@ -604,6 +604,18 @@ namespace AICompanion.UI
             // JUH-236: on the local route, code decides the low ends of her sliders for this turn.
             _exchange.TurnReminder = PersonaTurnRule.Reminder(_exchange.TurnReminder, PersonaMannerNow.LocalTurnRule,
                 !string.Equals(providerId, ChatDefaults.GrokId, StringComparison.OrdinalIgnoreCase), interactionLine);
+            // JUH-246: offer at most one gold clash, with the per-persona cooldown.
+            if (!interactionLine)
+            {
+                var clashPersona = MemoryRuntime.PersonaId;
+                var clashTurn = TemperamentClashHistory.NextTurn(clashPersona);
+                var clash = TemperamentClashTurn.Choose(PersonaMannerNow.Axes, clashPersona, clashTurn);
+                _exchange.ClashPersonaId = clashPersona;
+                _exchange.ClashTurn = clashTurn;
+                _exchange.ClashAllowedId = clash != null ? clash.Id : string.Empty;
+                if (clash != null)
+                    _exchange.TurnReminder += "\n" + TemperamentClashTurn.Instruction(clash.Id);
+            }
 
             // JUH-21: read the user's mood on this machine. The face reacts now, before
             // the reply, and the model gets one hint line. The reply cue replaces the face.
