@@ -159,6 +159,8 @@ The middle and the high ends add nothing, avatar interactions get no rule, and t
 
 **Temperament clashes (JUH-246).** `TemperamentClashes` carries the ten approved pairs at the 30/70 ends. At most two are active, strongest first (the weaker slider's distance from the middle); their prompt sentences follow the "Her manner" line, including when a cached voice block is used. On the local route, `PersonaTurnRule` now keeps at most three low-end rules, strongest first, so the reminder stays short. When one clash is offered, the model may wrap one sentence in `[[clash:<id>]]…[[/clash]]`; chat strips the marker, shows the sentence in gold, and uses the code-written hover text. A pair can be shown again only after 17 messages for that persona, and the first showing adds its hover text to "Traits you've discovered" on her profile.
 
+**Warmth, Energy and Confidence (JUH-255).** These three now have `PersonaManner.ConversationLine` lines at 30 or less and 70 or more, after the voice block, so a cached voice reading cannot hide them. They do not change the mood engine or its weights.
+
 **Persona settings** (old and new settings window) show, for the active persona:
 
 - `Temperament: Auto (Shy 60%, Cheerful 40%): <reason>`, or `Temperament: Tsundere (your pick)`, or `Temperament: Cheerful (built-in)`;

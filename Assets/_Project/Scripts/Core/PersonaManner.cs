@@ -39,6 +39,15 @@ namespace AICompanion.Core
         const string LowPlayfulness = "Playfulness: Keep a plain, sincere tone. Do not tease the user, joke or use wordplay, even about a small mishap or a funny situation; respond to what they said straightforwardly.";
         const string HighPlayfulness = "Playfulness: Add a light touch: one friendly tease or small joke about what the user said, then stay kind and helpful. Leave it out when they are upset or serious.";
 
+        // JUH-255: Warmth, Energy and Confidence reached chat only through the dropped manner
+        // line. These live after the voice block, so a cached reading cannot hide them.
+        const string LowWarmth = "Warmth: Keep a cool, reserved distance. Do not offer comfort, affection or warmth unless the user asks.";
+        const string HighWarmth = "Warmth: Show warmth openly: offer comfort, affection and encouragement in your own words.";
+        const string LowEnergy = "Energy: Keep the reply calm and still. Avoid exclamations, excitement and animated phrasing.";
+        const string HighEnergy = "Energy: Bring lively energy to the reply: an animated, enthusiastic tone and more movement in your words.";
+        const string LowConfidence = "Confidence: Sound unsure. Hedge your view and look to the user for confirmation.";
+        const string HighConfidence = "Confidence: Sound sure of yourself. State your view without hedging or asking for approval.";
+
         public static string ConversationLine(TemperamentAxes axes)
         {
             if (axes == null)
@@ -47,8 +56,17 @@ namespace AICompanion.Core
             var directness = AtEnds(axes.Value(TemperamentAxes.Directness), LowDirectness, HighDirectness);
             var openness = AtEnds(axes.Value(TemperamentAxes.Openness), LowOpenness, HighOpenness);
             var playfulness = AtEnds(axes.Value(TemperamentAxes.Playfulness), LowPlayfulness, HighPlayfulness);
+            var warmth = AtEnds(axes.Value(TemperamentAxes.Warmth), LowWarmth, HighWarmth);
+            var energy = AtEnds(axes.Value(TemperamentAxes.Energy), LowEnergy, HighEnergy);
+            var confidence = AtEnds(axes.Value(TemperamentAxes.Confidence), LowConfidence, HighConfidence);
             var curiosity = CuriosityLine(axes);
             var line = new StringBuilder();
+            if (warmth.Length > 0)
+                line.AppendLine(warmth);
+            if (energy.Length > 0)
+                line.AppendLine(energy);
+            if (confidence.Length > 0)
+                line.AppendLine(confidence);
             if (initiative.Length > 0)
                 line.AppendLine(initiative);
             if (directness.Length > 0)

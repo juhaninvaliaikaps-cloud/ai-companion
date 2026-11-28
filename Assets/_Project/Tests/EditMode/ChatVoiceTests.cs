@@ -225,6 +225,75 @@ namespace AICompanion.Tests.EditMode
                 StringAssert.Contains(expected, line);
         }
 
+        [TestCase(TemperamentAxes.Warmth, 2, "Keep a cool, reserved distance")]
+        [TestCase(TemperamentAxes.Warmth, 3, "Keep a cool, reserved distance")]
+        [TestCase(TemperamentAxes.Warmth, 5, "")]
+        [TestCase(TemperamentAxes.Warmth, 7, "")]
+        [TestCase(TemperamentAxes.Warmth, 8, "Show warmth openly")]
+        [TestCase(TemperamentAxes.Warmth, 9, "Show warmth openly")]
+        [TestCase(TemperamentAxes.Energy, 2, "Keep the reply calm and still")]
+        [TestCase(TemperamentAxes.Energy, 3, "Keep the reply calm and still")]
+        [TestCase(TemperamentAxes.Energy, 8, "Bring lively energy")]
+        [TestCase(TemperamentAxes.Energy, 9, "Bring lively energy")]
+        [TestCase(TemperamentAxes.Confidence, 2, "Sound unsure")]
+        [TestCase(TemperamentAxes.Confidence, 3, "Sound unsure")]
+        [TestCase(TemperamentAxes.Confidence, 8, "Sound sure of yourself")]
+        [TestCase(TemperamentAxes.Confidence, 9, "Sound sure of yourself")]
+        public void WarmthEnergyConfidence_HaveALineOnlyAtTheEnds(int axis, int step, string expected)
+        {
+            var axes = TemperamentAxes.Neutral();
+            axes.Set(axis, TemperamentSteps.ValueForStep(step));
+            var line = PersonaManner.ConversationLine(axes);
+            var label = TemperamentAxes.Names[axis] + ":";
+            if (expected.Length == 0)
+                StringAssert.DoesNotContain(label, line, "the middle keeps her current behaviour");
+            else
+                StringAssert.Contains(expected, line);
+        }
+
+        [Test]
+        public void WarmthEnergyConfidence_ReachChatWithACachedVoice_AndClashStillBehaves()
+        {
+            var host = new GameObject("Warmth energy confidence prompt test");
+            host.SetActive(false);
+            try
+            {
+                var chat = host.AddComponent<ChatPanel>();
+                var prompt = typeof(ChatPanel).GetMethod("PersonaPrompt", BindingFlags.Instance | BindingFlags.NonPublic);
+                string Build(bool ordinary) => (string)prompt.Invoke(chat, new object[] { ordinary, false });
+                VoiceNow.Set("Fixed voice calibration.", null, null);
+                var axes = TemperamentAxes.Neutral();
+                axes.Set(TemperamentAxes.Warmth, TemperamentSteps.ValueForStep(9));
+                axes.Set(TemperamentAxes.Energy, TemperamentSteps.ValueForStep(2));
+                axes.Set(TemperamentAxes.Confidence, TemperamentSteps.ValueForStep(9));
+                axes.Set(TemperamentAxes.Directness, 0);
+                axes.Set(TemperamentAxes.Assertiveness, 100);
+                PersonaMannerNow.Set(axes);
+                var built = Build(true);
+                StringAssert.Contains("Fixed voice calibration.\n\nWarmth:", built);
+                StringAssert.Contains("Keep the reply calm and still", built);
+                StringAssert.Contains("Sound sure of yourself", built);
+                StringAssert.Contains(TemperamentClashes.ById("hints-not-demands").Prompt, built);
+
+                axes.Set(TemperamentAxes.Warmth, TemperamentSteps.ValueForStep(5));
+                axes.Set(TemperamentAxes.Energy, TemperamentSteps.ValueForStep(5));
+                axes.Set(TemperamentAxes.Confidence, TemperamentSteps.ValueForStep(5));
+                axes.Set(TemperamentAxes.Directness, 0);
+                axes.Set(TemperamentAxes.Assertiveness, 0);
+                axes.Set(TemperamentAxes.Openness, 0);
+                axes.Set(TemperamentAxes.Playfulness, 0);
+                axes.Set(TemperamentAxes.Curiosity, 0);
+                var rule = PersonaTurnRule.ForLocal(axes);
+                Assert.AreEqual(2, rule.Split(';').Length - 1, "the local rule stays capped at three");
+            }
+            finally
+            {
+                PersonaMannerNow.Reset();
+                VoiceNow.Reset();
+                Object.DestroyImmediate(host);
+            }
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void OpennessAndPlayfulness_ReachOrdinaryChat_WithAndWithoutCachedVoice(bool cachedVoice)
