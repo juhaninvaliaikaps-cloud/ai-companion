@@ -30,6 +30,28 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void VisionRequests_TurnThinkingOffAtTheTopLevel()
+        {
+            var jpeg = new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 };
+            var requests = new[]
+            {
+                OllamaVision.BuildLook(OllamaVision.RecommendedTag, "Describe this.", jpeg),
+                OllamaVision.BuildFastReply(OllamaVision.RecommendedTag, "Be brief.", "A desktop."),
+                OllamaVision.BuildSilentCheck(OllamaVision.RecommendedTag, "A desktop.")
+            };
+
+            for (var i = 0; i < requests.Length; i++)
+            {
+                var json = requests[i];
+                StringAssert.Contains("\"think\":false", json);
+                Assert.AreEqual(1, json.Split(new[] { "\"think\"" }, StringSplitOptions.None).Length - 1);
+                var options = json.IndexOf("\"options\"", StringComparison.Ordinal);
+                Assert.Greater(options, 0);
+                StringAssert.DoesNotContain("think", json.Substring(options));
+            }
+        }
+
+        [Test]
         public void Settings_RoundTrip_KeepsTheOptInAndLeavesImagesOut()
         {
             var settings = CompanionSettings.CreateDefault();
