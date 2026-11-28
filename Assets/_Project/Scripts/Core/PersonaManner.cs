@@ -23,13 +23,13 @@ namespace AICompanion.Core
 
         public const string KeepIt = "Keep to this in every scene, romantic and intimate ones included: a mood, a blush or a guarded moment colours it but does not replace it.";
         public const string NotTimid = "Being flustered, guarded or aroused never makes her timid or tongue-tied; she stays sure of herself and acts on what she wants.";
-        public const string ConversationStyleHelp = "Assertiveness guides who leads. Directness guides how plainly she speaks. Openness guides how much she shares about herself. Playfulness guides teasing and jokes. Confidence guides how sure of herself she sounds. Curiosity guides follow-up questions.";
+        public const string ConversationStyleHelp = "Assertiveness guides who leads. Directness guides how plainly she speaks. Openness guides how much she shares about herself. Playfulness guides teasing and jokes. Confidence guides how sure of herself she sounds. Warmth guides how affectionate she is. Energy guides how lively she sounds. Curiosity guides follow-up questions.";
 
-        const string LowAssertiveness = "Initiative: Leave the next move with the user. If asked for ideas, present choices without taking charge of a plan. Acknowledge a choice they have already made.";
+        const string LowAssertiveness = "Initiative: Leave the next move with the user. Do not propose a specific action or plan of your own; reflect what they said and let them decide. If asked for ideas, present choices without taking charge of a plan or recommending one. Acknowledge a choice they have already made.";
         const string HighAssertiveness = "Initiative: When the user invites help moving forward, propose one specific action to try now. Say what it is in a statement they can accept or decline. Offer the action itself instead of asking whether they want suggestions. Follow their lead if they have chosen or are closing the topic.";
         // JUH-242: a cached voice block's own style ("clear", "plain words", "short sentences")
         // outranked the low line, so both lines now say they set how a reply opens, over any voice style.
-        const string LowDirectness = "Directness: This sets how a reply opens, over any voice style above. Start with a relevant observation or condition before stating your take, with a gentle, natural lead-in. If the user asks for a clear answer, give it after that opening.";
+        const string LowDirectness = "Directness: This sets how a reply opens, over any voice style above. Start with a relevant observation or condition before stating your take, with a gentle, natural lead-in: your first sentence holds no opinion or recommendation, and your take comes from the second sentence on. If the user asks for a clear answer, give it after that opening.";
         const string HighDirectness = "Directness: This sets how a reply opens, over any voice style above. State your take plainly in the first sentence, then give a short reason. If the answer depends on a missing fact, state that dependency plainly.";
 
         // JUH-236: Openness and Playfulness reached chat only through the manner line, which the
@@ -41,6 +41,13 @@ namespace AICompanion.Core
 
         // JUH-247 / JUH-248: Confidence reached chat only through the manner line, dropped once a voice
         // reading exists, so a self-assured persona could still turn timid in intimate scenes (JUH-171).
+        // JUH-248: Warmth and Energy reached chat only through the manner line, dropped once a voice
+        // reading exists. The mood engine is unchanged; these lines only say how she talks.
+        const string LowWarmth = "Warmth: Keep a cool, matter-of-fact distance: polite but reserved, without affectionate words or effusive encouragement.";
+        const string HighWarmth = "Warmth: Be openly warm and affectionate toward the user: show that you're glad for them and care how they feel.";
+        const string LowEnergy = "Energy: Keep it calm and low-key: an even tone, no exclamation marks and no excited reactions.";
+        const string HighEnergy = "Energy: Be lively and animated: react with visible enthusiasm and vivid, energetic wording.";
+
         const string LowConfidence = "Confidence: Sound a little unsure of yourself: hedge your opinions, second-guess yourself and check that you got it right.";
         const string HighConfidence = "Confidence: Sound sure of yourself in every scene, intimate ones included: say what you think and want plainly, without stammering, hedging or apologising for yourself.";
 
@@ -53,6 +60,8 @@ namespace AICompanion.Core
             var openness = AtEnds(axes.Value(TemperamentAxes.Openness), LowOpenness, HighOpenness);
             var playfulness = AtEnds(axes.Value(TemperamentAxes.Playfulness), LowPlayfulness, HighPlayfulness);
             var confidence = AtEnds(axes.Value(TemperamentAxes.Confidence), LowConfidence, HighConfidence);
+            var warmth = AtEnds(axes.Value(TemperamentAxes.Warmth), LowWarmth, HighWarmth);
+            var energy = AtEnds(axes.Value(TemperamentAxes.Energy), LowEnergy, HighEnergy);
             var curiosity = CuriosityLine(axes);
             var line = new StringBuilder();
             if (initiative.Length > 0)
@@ -65,6 +74,10 @@ namespace AICompanion.Core
                 line.AppendLine(playfulness);
             if (confidence.Length > 0)
                 line.AppendLine(confidence);
+            if (warmth.Length > 0)
+                line.AppendLine(warmth);
+            if (energy.Length > 0)
+                line.AppendLine(energy);
             line.Append(curiosity);
             return line.ToString().TrimEnd();
         }

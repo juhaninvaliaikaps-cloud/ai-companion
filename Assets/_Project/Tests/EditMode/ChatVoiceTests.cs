@@ -266,6 +266,38 @@ namespace AICompanion.Tests.EditMode
             }
         }
 
+        // JUH-248: Warmth and Energy in ordinary chat, after the voice block, with the same ends.
+        [TestCase(TemperamentAxes.Warmth, 2, "Keep a cool, matter-of-fact distance")]
+        [TestCase(TemperamentAxes.Warmth, 5, "")]
+        [TestCase(TemperamentAxes.Warmth, 9, "Be openly warm and affectionate")]
+        [TestCase(TemperamentAxes.Energy, 2, "Keep it calm and low-key")]
+        [TestCase(TemperamentAxes.Energy, 5, "")]
+        [TestCase(TemperamentAxes.Energy, 9, "Be lively and animated")]
+        public void WarmthAndEnergy_HaveALineOnlyAtTheEnds(int axis, int step, string expected)
+        {
+            var axes = TemperamentAxes.Neutral();
+            axes.Set(axis, TemperamentSteps.ValueForStep(step));
+            var line = PersonaManner.ConversationLine(axes);
+            var label = axis == TemperamentAxes.Warmth ? "Warmth:" : "Energy:";
+            if (expected.Length == 0)
+                StringAssert.DoesNotContain(label, line);
+            else
+                StringAssert.Contains(expected, line);
+        }
+
+        [Test]
+        public void LowDirectnessAndAssertiveness_AreStricter()
+        {
+            // JUH-248: with a cached voice the cloud model folded its opinion into the first sentence and
+            // still proposed a plan at step 2.
+            var axes = TemperamentAxes.Neutral();
+            axes.Set(TemperamentAxes.Directness, TemperamentSteps.ValueForStep(2));
+            axes.Set(TemperamentAxes.Assertiveness, TemperamentSteps.ValueForStep(2));
+            var line = PersonaManner.ConversationLine(axes);
+            StringAssert.Contains("your first sentence holds no opinion or recommendation", line);
+            StringAssert.Contains("Do not propose a specific action or plan of your own", line);
+        }
+
         // JUH-247: Confidence in ordinary chat, after the voice block, with the same ends.
         [TestCase(2, "Sound a little unsure of yourself")]
         [TestCase(3, "Sound a little unsure of yourself")]
