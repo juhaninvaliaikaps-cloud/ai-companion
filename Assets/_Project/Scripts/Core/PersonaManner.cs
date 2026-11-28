@@ -23,7 +23,7 @@ namespace AICompanion.Core
 
         public const string KeepIt = "Keep to this in every scene, romantic and intimate ones included: a mood, a blush or a guarded moment colours it but does not replace it.";
         public const string NotTimid = "Being flustered, guarded or aroused never makes her timid or tongue-tied; she stays sure of herself and acts on what she wants.";
-        public const string ConversationStyleHelp = "Assertiveness guides who leads. Directness guides how plainly she speaks. Openness guides how much she shares about herself. Playfulness guides teasing and jokes. Curiosity guides follow-up questions.";
+        public const string ConversationStyleHelp = "Assertiveness guides who leads. Directness guides how plainly she speaks. Openness guides how much she shares about herself. Playfulness guides teasing and jokes. Confidence guides how sure of herself she sounds. Curiosity guides follow-up questions.";
 
         const string LowAssertiveness = "Initiative: Leave the next move with the user. If asked for ideas, present choices without taking charge of a plan. Acknowledge a choice they have already made.";
         const string HighAssertiveness = "Initiative: When the user invites help moving forward, propose one specific action to try now. Say what it is in a statement they can accept or decline. Offer the action itself instead of asking whether they want suggestions. Follow their lead if they have chosen or are closing the topic.";
@@ -39,6 +39,11 @@ namespace AICompanion.Core
         const string LowPlayfulness = "Playfulness: Keep a plain, sincere tone. Do not tease the user, joke or use wordplay, even about a small mishap or a funny situation; respond to what they said straightforwardly.";
         const string HighPlayfulness = "Playfulness: Add a light touch: one friendly tease or small joke about what the user said, then stay kind and helpful. Leave it out when they are upset or serious.";
 
+        // JUH-247 / JUH-248: Confidence reached chat only through the manner line, dropped once a voice
+        // reading exists, so a self-assured persona could still turn timid in intimate scenes (JUH-171).
+        const string LowConfidence = "Confidence: Sound a little unsure of yourself: hedge your opinions, second-guess yourself and check that you got it right.";
+        const string HighConfidence = "Confidence: Sound sure of yourself in every scene, intimate ones included: say what you think and want plainly, without stammering, hedging or apologising for yourself.";
+
         public static string ConversationLine(TemperamentAxes axes)
         {
             if (axes == null)
@@ -47,6 +52,7 @@ namespace AICompanion.Core
             var directness = AtEnds(axes.Value(TemperamentAxes.Directness), LowDirectness, HighDirectness);
             var openness = AtEnds(axes.Value(TemperamentAxes.Openness), LowOpenness, HighOpenness);
             var playfulness = AtEnds(axes.Value(TemperamentAxes.Playfulness), LowPlayfulness, HighPlayfulness);
+            var confidence = AtEnds(axes.Value(TemperamentAxes.Confidence), LowConfidence, HighConfidence);
             var curiosity = CuriosityLine(axes);
             var line = new StringBuilder();
             if (initiative.Length > 0)
@@ -57,6 +63,8 @@ namespace AICompanion.Core
                 line.AppendLine(openness);
             if (playfulness.Length > 0)
                 line.AppendLine(playfulness);
+            if (confidence.Length > 0)
+                line.AppendLine(confidence);
             line.Append(curiosity);
             return line.ToString().TrimEnd();
         }

@@ -266,6 +266,48 @@ namespace AICompanion.Tests.EditMode
             }
         }
 
+        // JUH-247: Confidence in ordinary chat, after the voice block, with the same ends.
+        [TestCase(2, "Sound a little unsure of yourself")]
+        [TestCase(3, "Sound a little unsure of yourself")]
+        [TestCase(5, "")]
+        [TestCase(7, "")]
+        [TestCase(8, "Sound sure of yourself in every scene, intimate ones included")]
+        [TestCase(9, "Sound sure of yourself in every scene, intimate ones included")]
+        public void Confidence_HasALineOnlyAtTheEnds(int step, string expected)
+        {
+            var axes = TemperamentAxes.Neutral();
+            axes.Set(TemperamentAxes.Confidence, TemperamentSteps.ValueForStep(step));
+            var line = PersonaManner.ConversationLine(axes);
+            if (expected.Length == 0)
+                StringAssert.DoesNotContain("Confidence:", line);
+            else
+                StringAssert.Contains(expected, line);
+        }
+
+        [Test]
+        public void Confidence_ReachesOrdinaryChat_WithACachedVoice()
+        {
+            var host = new GameObject("Confidence prompt test");
+            host.SetActive(false);
+            try
+            {
+                var chat = host.AddComponent<ChatPanel>();
+                var prompt = typeof(ChatPanel).GetMethod("PersonaPrompt", BindingFlags.Instance | BindingFlags.NonPublic);
+                VoiceNow.Set("Fixed voice calibration.", null, null);
+                var axes = TemperamentAxes.Neutral();
+                axes.Set(TemperamentAxes.Confidence, TemperamentSteps.ValueForStep(9));
+                PersonaMannerNow.Set(axes);
+                var built = (string)prompt.Invoke(chat, new object[] { true, false });
+                StringAssert.Contains("Fixed voice calibration.\n\nConfidence:", built, "after the voice block, so the slider wins");
+            }
+            finally
+            {
+                PersonaMannerNow.Reset();
+                VoiceNow.Reset();
+                Object.DestroyImmediate(host);
+            }
+        }
+
         // JUH-236: the local route's per-turn rule for the low ends.
         [Test]
         public void LocalTurnRule_NamesOnlyTheLowEnds()

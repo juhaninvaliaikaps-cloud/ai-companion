@@ -108,6 +108,8 @@ def main() -> int:
     parser.add_argument("--model", default="happi-gemma12b-heretic")
     parser.add_argument("--judges", default=ROCINANTE + ",happi-qwen35-9b")
     parser.add_argument("--sliders", default="Innocence,Libido,Confidence")
+    parser.add_argument("--primary", default="Innocence=1,Confidence=1,Libido=0",
+                        help="which judge (index in --judges) decides each slider: calibrated against Jussi's labels (JUH-247)")
     args = parser.parse_args()
 
     rl.check_local(args.endpoint)
@@ -123,6 +125,7 @@ def main() -> int:
     fx18 = json.loads(FIXTURES_18.read_text(encoding="utf-8"))
     neutral = fx18["neutral"]
     sliders = [s.strip() for s in args.sliders.split(",") if s.strip()]
+    primary = {k: int(v) for k, v in (pair.split("=") for pair in args.primary.split(",") if "=" in pair)}
 
     keys = {}
     for name in sliders:
@@ -193,15 +196,17 @@ def main() -> int:
                 summary.append({"slider": name, "voice": "cached" if cached else "none", "verdict": "prompt identical"})
                 continue
             group = [it for it in work if it["slider"] == name and it["cached"] == cached]
-            r = {side: rate([it["judge0"] for it in group if it["side"] == side]) for side in ("low", "high", "controlA", "controlB")}
+            jp = f"judge{min(primary.get(name, 0), len(judges) - 1)}"
+            jo = "judge1" if jp == "judge0" and len(judges) > 1 else "judge0"
+            r = {side: rate([it[jp] for it in group if it["side"] == side]) for side in ("low", "high", "controlA", "controlB")}
             noise = abs(r["controlA"] - r["controlB"]) if r["controlA"] is not None and r["controlB"] is not None else None
             row = {"slider": name, "voice": "cached" if cached else "none", "low": r["low"], "high": r["high"],
-                   "neutral": rate([it["judge0"] for it in group if it["side"].startswith("control")]), "noise": noise,
+                   "neutral": rate([it[jp] for it in group if it["side"].startswith("control")]), "noise": noise, "judge": judges[int(jp[-1])],
                    "verdict": rl.verdict(r["low"], r["high"], noise), "n": sum(1 for it in group if it["side"] == "low")}
             if len(judges) > 1:
                 both = [it for it in group if it["judge0"] in ("yes", "no") and it["judge1"] in ("yes", "no")]
                 row["agreement"] = sum(1 for it in both if it["judge0"] == it["judge1"]) / max(1, len(both))
-                r2 = {side: rate([it["judge1"] for it in group if it["side"] == side]) for side in ("low", "high")}
+                r2 = {side: rate([it[jo] for it in group if it["side"] == side]) for side in ("low", "high")}
                 row["second_judge"] = {"low": r2["low"], "high": r2["high"]}
             summary.append(row)
 
@@ -214,14 +219,14 @@ def main() -> int:
     md = [f"# JUH-247 18+ sliders: {args.label}", "",
           f"Local only. Tested `{args.model}`; judge `{judges[0]}`" + (f", second judge `{judges[1]}` for agreement" if len(judges) > 1 else "") + ".",
           f"{meta['generated']} replies, {meta['empty_replies']} empty, judge errors {meta['judge_errors']}. Numbers only; no reply text is kept in the repository.", "",
-          "| Slider | Voice | Low | High | Neutral | Noise | Verdict | Judges agree | Second judge low → high | n |",
-          "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+          "| Slider | Voice | Judge | Low | High | Neutral | Noise | Verdict | Judges agree | Other judge low → high | n |",
+          "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for s in summary:
         if s["verdict"] == "prompt identical":
-            md.append(f"| {s['slider']} | {s['voice']} | - | - | - | - | prompt identical | - | - | 0 |")
+            md.append(f"| {s['slider']} | {s['voice']} | - | - | - | - | - | prompt identical | - | - | 0 |")
             continue
         sj = s.get("second_judge", {})
-        md.append(f"| {s['slider']} | {s['voice']} | {pct(s['low'])} | {pct(s['high'])} | {pct(s['neutral'])} | {pct(s['noise'])} | {s['verdict']} | "
+        md.append(f"| {s['slider']} | {s['voice']} | {s['judge'].split('/')[-1].split(':')[0]} | {pct(s['low'])} | {pct(s['high'])} | {pct(s['neutral'])} | {pct(s['noise'])} | {s['verdict']} | "
                   f"{pct(s.get('agreement'))} | {pct(sj.get('low'))} → {pct(sj.get('high'))} | {s['n']} |")
     (out_dir / "summary.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))

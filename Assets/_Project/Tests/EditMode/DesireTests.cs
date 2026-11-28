@@ -186,6 +186,10 @@ namespace AICompanion.Tests.EditMode
             StringAssert.DoesNotContain("frustrates her", DesirePrompt.Line(60f, 50f, 50f, 30f, false, true));
             StringAssert.Contains("spent", DesirePrompt.Line(8f, 50f, 50f, 30f, true, true));
             StringAssert.Contains("relentless", DesirePrompt.Line(30f, 95f, 50f, 30f, false, true));
+            // JUH-247: what the libido looks like at a moderate desire.
+            StringAssert.Contains("turns a close moment sexual", DesirePrompt.Line(30f, 95f, 50f, 30f, false, true));
+            StringAssert.Contains("cosy and affectionate to her rather than sexual", DesirePrompt.Line(30f, 5f, 50f, 30f, false, true));
+            StringAssert.DoesNotContain("libido", DesirePrompt.Line(30f, 50f, 50f, 30f, false, true), "the middle says nothing about libido");
             Assert.AreEqual(DesirePrompt.Key(50f, 50f, 50f, 30f, false, true), DesirePrompt.Key(55f, 50f, 50f, 30f, false, true), "same band, same line");
             Assert.AreNotEqual(DesirePrompt.Key(50f, 50f, 50f, 30f, false, true), DesirePrompt.Key(75f, 50f, 50f, 30f, false, true));
         }

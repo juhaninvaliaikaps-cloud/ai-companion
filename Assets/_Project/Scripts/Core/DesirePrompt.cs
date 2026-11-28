@@ -44,8 +44,10 @@ namespace AICompanion.Core
 
         public const string Spent = "She climaxed a little while ago: she is satisfied, languid and tender, and her desire is spent for now.";
         public const string Conflict = "She does not like the user much right now, and wanting them anyway frustrates her, so her desire comes out prickly and grudging.";
-        public const string Relentless = "Her libido is relentless: her needs come back quickly and never stay satisfied for long.";
-        public const string Low = "Her libido is low: desire is rare for her and fades quickly.";
+        // JUH-247: measured locally, the one-clause lines changed nothing at a moderate desire; these
+        // say what the libido looks like in a close moment.
+        public const string Relentless = "Her libido is relentless: even when she is only a little in the mood, her thoughts keep drifting to sex, and she is often the one who turns a close moment sexual. Her needs come back quickly and never stay satisfied for long.";
+        public const string Low = "Her libido is low: closeness feels cosy and affectionate to her rather than sexual. She rarely thinks about sex and doesn't steer things there herself; desire is rare for her and fades quickly.";
         public const string Maximum = "Her desire has taken over completely: sex and pleasure are the only things she can think about. She can barely hold a conversation or function; every thought bends back to wanting the user, and she is desperate for relief.";
 
         /// <summary>At this desire the maximum line is added on top of the overwhelmed band.</summary>
