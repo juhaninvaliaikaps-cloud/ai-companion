@@ -115,6 +115,25 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void Enrich_SearchesTheUserMessageWithoutTheCueReminder()
+        {
+            const string target = "We restored the antique theatre posters after a four-day pause.";
+            _store.AddFact(target, privateMode: false);
+            for (var i = 0; i < MemoryStore.MaxSearchResults; i++)
+                _store.AddFact($"The archive records cue animation emotion neutral for test case {i}.", privateMode: false);
+
+            var provider = new MemoryChatProvider(new FakeProvider(ChatDefaults.LocalId), _store);
+            var request = Request("What happened during the four-day pause?", "Reply in character.");
+            ChatExchange.AddTurnReminder(request, LandingEvents.TurnReminder);
+
+            var enriched = provider.Enrich(request);
+
+            StringAssert.Contains(target, enriched.SystemPrompt);
+            StringAssert.DoesNotContain("archive records", enriched.SystemPrompt);
+            StringAssert.Contains(LandingEvents.TurnReminder, enriched.Messages[0].Content);
+        }
+
+        [Test]
         public void Enrich_KeepsPrivateMemoriesAwayFromTheCloudProvider()
         {
             _store.AddFact("Secret private cat fact", privateMode: true);

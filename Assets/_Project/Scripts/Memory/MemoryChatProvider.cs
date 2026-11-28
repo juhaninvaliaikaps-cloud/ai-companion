@@ -192,6 +192,7 @@ namespace AICompanion.Memory
                 BlockCloud = request.BlockCloud,
                 NoMemory = request.NoMemory,
                 Roleplay = request.Roleplay,
+                MemoryQuery = request.MemoryQuery,
             };
         }
 
@@ -228,6 +229,9 @@ namespace AICompanion.Memory
 
         static string LastUserMessage(ChatRequest request)
         {
+            if (request.MemoryQuery != null)
+                return request.MemoryQuery;
+
             var messages = request.Messages;
             if (messages == null || messages.Count == 0)
                 return string.Empty;

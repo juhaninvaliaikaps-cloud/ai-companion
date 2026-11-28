@@ -817,6 +817,7 @@ namespace AICompanion.UI
                 var message = request.Messages[i];
                 if (message.Role != ChatRole.User)
                     continue;
+                request.MemoryQuery ??= message.Content;
                 request.Messages[i] = new ChatMessage(ChatRole.User, message.Content + "\n\n" + reminder.Trim());
                 return;
             }
