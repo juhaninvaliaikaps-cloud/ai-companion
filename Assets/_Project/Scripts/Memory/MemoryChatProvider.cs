@@ -11,7 +11,8 @@ namespace AICompanion.Memory
     /// <summary>
     /// Adds remembered facts to the system prompt of any provider, and keeps
     /// private-mode memories away from the cloud. Ribbon requests with retrieved
-    /// sources also get a reminder on the outgoing user message.
+    /// sources ask for inline [[mem:rN]] citations; on the local route the outgoing
+    /// user message also gets a one-line reminder.
     /// </summary>
     public sealed class MemoryChatProvider : IChatProvider
     {
@@ -176,10 +177,10 @@ namespace AICompanion.Memory
             if (sources != null && sources.Count > 0)
             {
                 request.MemorySources(sources);
-                builder.Append("\n\nIf you use a numbered recollection above, add memory=\"rN|exact short phrase\" to your opening animation tag. ")
-                    .Append("Replace rN with that recollection's alias, without brackets. Put the exact same phrase in your dialogue. ")
-                    .Append("Use memory2 for a second recollection. Omit both attributes when you use no recollection.");
-                messages = WithMemoryCueReminder(messages);
+                builder.Append("\n\n").Append(InlineCiteInstruction);
+                // Local models follow the newest turn more than the system prompt (JUH-122).
+                if (IsLocal)
+                    messages = WithReminder(messages, InlineCiteReminder);
             }
 
             return new ChatRequest
@@ -198,18 +199,25 @@ namespace AICompanion.Memory
             };
         }
 
-        static List<ChatMessage> WithMemoryCueReminder(List<ChatMessage> messages)
+        /// <summary>JUH-221: the model marks recalled words as it writes them.</summary>
+        public const string InlineCiteInstruction =
+            "When your reply uses a numbered recollection above, wrap the few words that recall it in a marker with that recollection's alias, " +
+            "for example [[mem:r1]]the words you say[[/mem]]. Wrap at most two places, only words that come from a recollection, and never anything the user just told you.";
+
+        /// <summary>The short line on the newest user message, local route only, when recollections were offered.</summary>
+        public const string InlineCiteReminder =
+            "(If you recall one of the numbered recollections, wrap those words like [[mem:r1]]the words[[/mem]].)";
+
+        static List<ChatMessage> WithReminder(List<ChatMessage> messages, string reminder)
         {
-            const string reminder = "(If you use a numbered recollection, put its actual alias and the exact short phrase in the opening tag's memory attribute.)";
             if (messages == null)
                 return null;
             for (var i = messages.Count - 1; i >= 0; i--)
             {
-                var message = messages[i];
-                if (message.Role != ChatRole.User)
+                if (messages[i].Role != ChatRole.User)
                     continue;
                 var outgoing = new List<ChatMessage>(messages);
-                outgoing[i] = new ChatMessage(ChatRole.User, message.Content + "\n\n" + reminder);
+                outgoing[i] = new ChatMessage(ChatRole.User, messages[i].Content + "\n\n" + reminder);
                 return outgoing;
             }
             return messages;

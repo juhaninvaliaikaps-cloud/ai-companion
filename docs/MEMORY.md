@@ -38,7 +38,11 @@ Entries can also carry her world (JUH-117): `origin`, `horizon`, `happenedAtUtc`
 
 ### Memory links in Ribbon chat
 
-Ribbon includes temporary references beside the facts and timeline entries selected for a conversational reply. When Happi uses a detail, she can identify the entry in her opening animation cue and repeat the short phrase verbatim in the reply. The app shows at most two links after the reply. If the model misquotes the phrase, the app can use a distinctive exact phrase shared with that entry. Without a verified reference, it can infer one link when exactly one retrieved entry shares a distinctive phrase that the user did not just say. Cue metadata stays out of the displayed or spoken reply and future chat prompts.
+Memory retrieval searches the user's message before chat adds its animation and relationship instructions. Those instructions still go to the chat model.
+
+Ribbon includes temporary references (r1, r2, ...) beside the facts and timeline entries selected for a conversational reply. When Happi uses one, she wraps the words that recall it as she writes them: `[[mem:r1]]your teal Vespa[[/mem]]` (JUH-221). On the local route the newest user message also gets a one-line reminder, only when references were offered. The markers are removed while the reply streams (`MemoryCiteStreamFilter`), so they never reach the chat, speech, saved history or later prompts.
+
+`ChatMemorySources.Verify` accepts at most two citations. A citation needs a valid reference for this turn, a phrase that appears once in the reply, and a distinctive word shared with the cited entry that the user has not said in this session (since the app started). It is rejected when another offered entry matches the same words as well. There is no link without a citation.
 
 Hover a gold, underlined phrase or focus its message to preview the recalled detail. Activate the phrase to open the exact saved item in Profile → Memories. Saved chat keeps the local reference and phrase, with the current memory looked up again when used. A missing, closed, or inaccessible item has no active link. Private memory links are available only in Private mode.
 

@@ -79,156 +79,6 @@ namespace AICompanion.Core
             return "[r" + _items.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + "] ";
         }
 
-        public ChatMemoryLink[] Verify(string reply, string first, string second)
-            => Verify(reply, first, second, null);
-
-        public ChatMemoryLink[] Verify(string reply, string first, string second, string userText)
-            => Verify(reply, first, second, userText, null);
-
-        public ChatMemoryLink[] Verify(string reply, string first, string second, string userText, Action<string> trace)
-        {
-            if (trace != null)
-            {
-                for (var i = 0; i < _items.Count; i++)
-                {
-                    var target = _items[i].Target;
-                    trace($"offered r{i + 1}, {(target.timeline ? "timeline" : "fact")}, token {TraceId(target.id)}");
-                }
-            }
-            if (string.IsNullOrWhiteSpace(reply))
-            {
-                trace?.Invoke("empty reply");
-                return null;
-            }
-            var a = VerifyOne(reply, first, "first", trace);
-            var b = VerifyOne(reply, second, "second", trace);
-            if (a == null)
-                return b == null ? FindUnmarkedLink(reply, userText, trace) : new[] { b };
-            if (b == null || (a.id == b.id && a.timeline == b.timeline))
-                return new[] { a };
-            var aStart = ChatMemoryLink.UniquePosition(reply, a.phrase);
-            var bStart = ChatMemoryLink.UniquePosition(reply, b.phrase);
-            if (aStart < bStart + b.phrase.Length && bStart < aStart + a.phrase.Length)
-                return new[] { a };
-            return new[] { a, b };
-        }
-
-        ChatMemoryLink VerifyOne(string reply, string marker, string slot, Action<string> trace)
-        {
-            if (string.IsNullOrEmpty(marker))
-            {
-                trace?.Invoke(slot + " marker absent");
-                return null;
-            }
-            if (marker[0] != 'r' || marker.Length > ChatMemoryLink.MaxPhraseLength + 5)
-            {
-                trace?.Invoke(slot + " marker syntax or length rejected");
-                return null;
-            }
-            var split = marker.IndexOf('|');
-            if (split < 2 || !int.TryParse(marker.Substring(1, split - 1),
-                System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var index)
-                || index < 1 || index > _items.Count)
-            {
-                trace?.Invoke(slot + " marker alias invalid for this turn");
-                return null;
-            }
-            var phrase = marker.Substring(split + 1).Trim();
-            var source = _items[index - 1];
-            var inReply = ChatMemoryLink.UniquePosition(reply, phrase) >= 0;
-            var inSource = inReply && SharesDetail(source.Text, phrase);
-            if (!inSource)
-            {
-                phrase = FindSharedPhrase(reply, source.Text, null);
-                trace?.Invoke($"{slot} marker r{index}: {(inReply ? "no grounded detail" : "phrase absent, invalid or repeated")}, recovery {(phrase == null ? "failed" : "accepted")}");
-            }
-            else
-                trace?.Invoke($"{slot} marker r{index} accepted");
-            return phrase == null ? null : CreateLink(source.Target, phrase);
-        }
-
-        ChatMemoryLink[] FindUnmarkedLink(string reply, string userText, Action<string> trace)
-        {
-            ChatMemoryLink match = null;
-            var firstMatch = 0;
-            for (var i = 0; i < _items.Count; i++)
-            {
-                var source = _items[i];
-                var phrase = FindSharedPhrase(reply, source.Text, userText);
-                if (phrase == null)
-                    continue;
-                if (match != null)
-                {
-                    trace?.Invoke($"fallback ambiguous: at least r{firstMatch} and r{i + 1}");
-                    return null;
-                }
-                match = CreateLink(source.Target, phrase);
-                firstMatch = i + 1;
-            }
-            trace?.Invoke(match == null ? "fallback found no distinctive match" : $"fallback accepted r{firstMatch}");
-            return match == null ? null : new[] { match };
-        }
-
-        // Require two different substantive words inside one short, verbatim span.
-        static string FindSharedPhrase(string reply, string source, string userText)
-        {
-            var words = Words.Matches(reply);
-            string best = null;
-            for (var start = 0; start < words.Count; start++)
-            {
-                var first = words[start];
-                string detail = null;
-                var hasTwoDetails = false;
-                for (var end = start; end < words.Count && end < start + 5; end++)
-                {
-                    var word = words[end];
-                    if (end > start)
-                    {
-                        var previous = words[end - 1];
-                        var separator = previous.Index + previous.Length;
-                        if (word.Index != separator + 1 || reply[separator] != ' ')
-                            break;
-                    }
-                    if (word.Length >= 4 && !Common.Contains(word.Value) && !GenericRecallWords.Contains(word.Value))
-                    {
-                        if (detail == null)
-                            detail = word.Value;
-                        else if (!string.Equals(detail, word.Value, StringComparison.OrdinalIgnoreCase))
-                            hasTwoDetails = true;
-                    }
-                    var length = word.Index + word.Length - first.Index;
-                    if (length > ChatMemoryLink.MaxPhraseLength)
-                        break;
-                    if (!hasTwoDetails || (best != null && length <= best.Length))
-                        continue;
-                    var phrase = reply.Substring(first.Index, length);
-                    if (ChatMemoryLink.UniquePosition(reply, phrase) >= 0 &&
-                        ContainsWholePhrase(source, phrase) && !ContainsWholePhrase(userText, phrase))
-                        best = phrase;
-                }
-            }
-            return best;
-        }
-
-        static bool ContainsWholePhrase(string text, string phrase)
-        {
-            if (string.IsNullOrEmpty(text))
-                return false;
-            var start = 0;
-            while (start < text.Length)
-            {
-                var index = text.IndexOf(phrase, start, StringComparison.OrdinalIgnoreCase);
-                if (index < 0)
-                    return false;
-                var end = index + phrase.Length;
-                if ((index == 0 || !char.IsLetterOrDigit(text[index - 1])) &&
-                    (end == text.Length || !char.IsLetterOrDigit(text[end])))
-                    return true;
-                start = index + 1;
-            }
-            return false;
-        }
-
         static ChatMemoryLink CreateLink(ChatMemoryLink target, string phrase)
         {
             return new ChatMemoryLink
@@ -238,15 +88,130 @@ namespace AICompanion.Core
             };
         }
 
-        static bool SharesDetail(string source, string phrase)
+        /// <summary>
+        /// JUH-221: links for inline [[mem:rN]]phrase[[/mem]] citations. A span counts only when its
+        /// phrase is unique in the reply and holds a distinctive word that the cited entry has, that
+        /// no user message in this session said, and that no other offered entry matches as well.
+        /// </summary>
+        public ChatMemoryLink[] Verify(string reply, IReadOnlyList<MemoryCiteSpan> spans,
+            IReadOnlyList<string> userTexts, Action<string> trace)
         {
-            var tokens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (Match match in Words.Matches(source))
-                tokens.Add(match.Value);
-            foreach (Match match in Words.Matches(phrase))
-                if (match.Length >= 3 && !Common.Contains(match.Value) && tokens.Contains(match.Value))
-                    return true;
-            return false;
+            if (trace != null)
+            {
+                for (var i = 0; i < _items.Count; i++)
+                {
+                    var target = _items[i].Target;
+                    trace($"offered r{i + 1}, {(target.timeline ? "timeline" : "fact")}, token {TraceId(target.id)}");
+                }
+            }
+            if (spans == null || spans.Count == 0)
+            {
+                trace?.Invoke("inline: no citation span");
+                return null;
+            }
+            var spoken = new HashSet<string>(StringComparer.Ordinal);
+            if (userTexts != null)
+                foreach (var text in userTexts)
+                    AddStems(text, spoken);
+            var links = new List<ChatMemoryLink>();
+            for (var s = 0; s < spans.Count && links.Count < 2; s++)
+            {
+                var span = spans[s];
+                var slot = "inline span " + (s + 1);
+                if (span.Alias < 1 || span.Alias > _items.Count)
+                {
+                    trace?.Invoke(slot + ": alias invalid for this turn");
+                    continue;
+                }
+                var phrase = span.Phrase == null ? string.Empty : span.Phrase.Trim();
+                if (ChatMemoryLink.UniquePosition(reply, phrase) < 0)
+                {
+                    trace?.Invoke($"{slot} r{span.Alias}: phrase empty, too long or repeated");
+                    continue;
+                }
+                var cited = Stems(_items[span.Alias - 1].Text);
+                var details = new List<string>();
+                var heard = 0;
+                foreach (Match match in Words.Matches(phrase))
+                {
+                    var stem = Stem(match.Value);
+                    if (stem == null || !cited.Contains(stem))
+                        continue;
+                    if (spoken.Contains(stem))
+                        heard++;
+                    else if (!details.Contains(stem))
+                        details.Add(stem);
+                }
+                if (details.Count == 0)
+                {
+                    trace?.Invoke($"{slot} r{span.Alias}: rejected, " + (heard > 0 ? "shared detail was said by the user this session" : "no shared distinctive detail"));
+                    continue;
+                }
+                var score = details.Count;
+                var rival = 0;
+                for (var i = 0; i < _items.Count; i++)
+                {
+                    if (i == span.Alias - 1)
+                        continue;
+                    var other = Stems(_items[i].Text);
+                    var count = 0;
+                    foreach (var detail in details)
+                        if (other.Contains(detail))
+                            count++;
+                    if (count >= score)
+                    {
+                        rival = i + 1;
+                        break;
+                    }
+                }
+                if (rival > 0)
+                {
+                    trace?.Invoke($"{slot} r{span.Alias}: rejected, ambiguous with r{rival}");
+                    continue;
+                }
+                var target = _items[span.Alias - 1].Target;
+                var duplicate = false;
+                foreach (var link in links)
+                    duplicate |= link.id == target.id && link.timeline == target.timeline;
+                if (duplicate)
+                {
+                    trace?.Invoke($"{slot} r{span.Alias}: same entry already linked");
+                    continue;
+                }
+                trace?.Invoke($"{slot} r{span.Alias}: accepted, {details.Count} detail word(s)");
+                links.Add(CreateLink(target, phrase));
+            }
+            return links.Count == 0 ? null : links.ToArray();
+        }
+
+        static HashSet<string> Stems(string text)
+        {
+            var stems = new HashSet<string>(StringComparer.Ordinal);
+            AddStems(text, stems);
+            return stems;
+        }
+
+        static void AddStems(string text, HashSet<string> stems)
+        {
+            if (string.IsNullOrEmpty(text))
+                return;
+            foreach (Match match in Words.Matches(text))
+            {
+                var stem = Stem(match.Value);
+                if (stem != null)
+                    stems.Add(stem);
+            }
+        }
+
+        // A distinctive word, lower case, with a plural "s" removed; null for short or generic words.
+        static string Stem(string word)
+        {
+            if (word.Length < 4 || Common.Contains(word) || GenericRecallWords.Contains(word))
+                return null;
+            var lower = word.ToLowerInvariant();
+            return lower.Length > 4 && lower[lower.Length - 1] == 's' && lower[lower.Length - 2] != 's'
+                ? lower.Substring(0, lower.Length - 1)
+                : lower;
         }
     }
 }

@@ -617,7 +617,9 @@ namespace AICompanion.UI
         public string ClashAllowedId = string.Empty;
         public int ClashTurn;
         ChatMemorySources _memorySources;
-        string _memoryUserText;
+        // JUH-221: what the user said this session; a detail they said is not a recollection.
+        readonly List<string> _sessionUserTexts = new List<string>();
+        MemoryCiteStreamFilter _citeFilter;
 
         CueStreamFilter _filter;
         TemperamentClashStreamFilter _clashFilter;
@@ -654,7 +656,8 @@ namespace AICompanion.UI
             var generation = _conversation.Generation;
             _generation = generation;
             _memorySources = null;
-            _memoryUserText = userText;
+            if (!string.IsNullOrWhiteSpace(userText))
+                _sessionUserTexts.Add(userText);
             if (IncludeMemoryLinks && (options == null || !options.Ephemeral && !options.SingleTurn))
                 request.MemorySources = sources =>
                 {
@@ -663,6 +666,7 @@ namespace AICompanion.UI
                 };
             _filter = new CueStreamFilter();
             _clashFilter = new TemperamentClashStreamFilter();
+            _citeFilter = new MemoryCiteStreamFilter();
             _sawPiece = false;
             LastCue = AnimationCueParser.NeutralCue;
             LastCueTag = string.Empty;
@@ -683,8 +687,9 @@ namespace AICompanion.UI
                     if (shown.Length == 0)
                         return;
 
-                    // JUH-246: hide clash markers before either the transcript or TTS sees them.
-                    var visible = _clashFilter.Push(shown);
+                    // JUH-246 and JUH-221: hide clash markers, then memory citation markers,
+                    // before either the transcript or TTS sees them.
+                    var visible = _citeFilter.Push(_clashFilter.Push(shown));
                     if (visible.Length == 0)
                         return;
                     _conversation.PushDelta(generation, visible);
@@ -758,20 +763,22 @@ namespace AICompanion.UI
                     _filter.Push(result.Text);
                 }
 
+                // JUH-246 and JUH-221: the cue tail goes through both marker filters and both flush,
+                // so a marker split between the streamed pieces and the tail never shows.
                 var tail = _filter.Flush();
-                if (tail.Length > 0 && !result.Ok)
-                    _conversation.PushDelta(_generation, tail);
+                var rest = _citeFilter.Push(_clashFilter.Push(tail) + _clashFilter.Flush()) + _citeFilter.Flush();
+                if (rest.Length > 0)
+                    _conversation.PushDelta(_generation, rest);
 
                 if (result.Ok)
                 {
-                    var visible = TemperamentClashMarkup.Strip(_filter.Text, out var clash);
+                    var spans = new List<MemoryCiteSpan>();
+                    var visible = MemoryCiteMarkup.Strip(TemperamentClashMarkup.Strip(_filter.Text, out var clash), spans);
                     if (clash != null && !string.Equals(clash.clashId, ClashAllowedId, StringComparison.Ordinal))
                         clash = null;
-                    // JUH-246: flush the held clash text through the same filter, including a
-                    // marker that was split between the streamed pieces and the cue tail.
-                    var rest = _clashFilter.Push(tail) + _clashFilter.Flush();
-                    if (rest.Length > 0)
-                        _conversation.PushDelta(_generation, rest);
+                    // A memory marker nested inside the clash span is not part of its phrase.
+                    if (clash != null)
+                        clash.phrase = MemoryCiteMarkup.Strip(clash.phrase, null);
 
                     if (!_sawPiece)
                     {
@@ -790,7 +797,9 @@ namespace AICompanion.UI
                     Action<string> trace = ChatMemorySources.TraceEnabled
                         ? message => UnityEngine.Debug.Log($"Memory trace turn {_generation}: {message}")
                         : null;
-                    var links = _memorySources?.Verify(visible, LastCue.Memory, LastCue.Memory2, _memoryUserText, trace);
+                    if (spans.Count > 0 && _memorySources == null)
+                        trace?.Invoke("inline: span written but no sources were offered");
+                    var links = _memorySources?.Verify(visible, spans, _sessionUserTexts, trace);
                     if (_memorySources != null)
                         UnityEngine.Debug.Log($"Memory links: {_memorySources.Count} offered, {links?.Length ?? 0} verified.");
                     if (clash != null)
@@ -811,7 +820,6 @@ namespace AICompanion.UI
             }
 
             _memorySources = null;
-            _memoryUserText = null;
             _conversation.Complete(result);
             return result;
         }
