@@ -105,6 +105,35 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void RecallVerifier_RepairsThePhraseAgainstTheNamedSource()
+        {
+            var sources = new ChatMemorySources("memory-happi.json");
+            sources.Add("a", "Restore the antique theatre posters next Friday.", true, true);
+            sources.Add("b", "Order the antique theatre posters next Friday.", false, false);
+
+            var links = sources.Verify("I'll restore the antique theatre posters next Friday.", "r1|restoring those posters", null);
+
+            Assert.AreEqual(1, links.Length);
+            Assert.AreEqual("a", links[0].id);
+            Assert.IsTrue(links[0].privateEntry);
+            StringAssert.Contains("antique theatre posters", links[0].phrase);
+        }
+
+        [Test]
+        public void RecallVerifier_OnlyInfersFromOneDistinctSourceAndSkipsUserEchoes()
+        {
+            var sources = new ChatMemorySources("memory-happi.json");
+            sources.Add("a", "Restore the antique theatre posters next Friday.", true, false);
+            const string reply = "The antique theatre posters are for next Friday.";
+
+            Assert.AreEqual("a", sources.Verify(reply, null, null, "What was the plan?")[0].id);
+            Assert.IsNull(sources.Verify(reply, null, null, "The antique theatre posters?"));
+            Assert.IsNull(sources.Verify("It will be next Friday.", null, null));
+            sources.Add("b", "Order the antique theatre posters next Friday.", false, false);
+            Assert.IsNull(sources.Verify(reply, null, null));
+        }
+
+        [Test]
         public void Enrich_AppendsRetrievedMemoriesToThePrompt()
         {
             _store.AddFact("Likes coffee with oat milk", privateMode: false);

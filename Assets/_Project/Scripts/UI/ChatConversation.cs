@@ -617,6 +617,7 @@ namespace AICompanion.UI
         public string ClashAllowedId = string.Empty;
         public int ClashTurn;
         ChatMemorySources _memorySources;
+        string _memoryUserText;
 
         CueStreamFilter _filter;
         TemperamentClashStreamFilter _clashFilter;
@@ -653,6 +654,7 @@ namespace AICompanion.UI
             var generation = _conversation.Generation;
             _generation = generation;
             _memorySources = null;
+            _memoryUserText = userText;
             if (IncludeMemoryLinks && (options == null || !options.Ephemeral && !options.SingleTurn))
                 request.MemorySources = sources =>
                 {
@@ -785,7 +787,9 @@ namespace AICompanion.UI
                     LastCueTag = _filter.RawTag;
                     LastCueStatus = _filter.Status;
                     CueSerial++;
-                    var links = _memorySources?.Verify(visible, LastCue.Memory, LastCue.Memory2);
+                    var links = _memorySources?.Verify(visible, LastCue.Memory, LastCue.Memory2, _memoryUserText);
+                    if (_memorySources != null)
+                        UnityEngine.Debug.Log($"Memory links: {_memorySources.Count} offered, {links?.Length ?? 0} verified.");
                     if (clash != null)
                     {
                         var all = links == null
@@ -802,6 +806,8 @@ namespace AICompanion.UI
                 }
             }
 
+            _memorySources = null;
+            _memoryUserText = null;
             _conversation.Complete(result);
             return result;
         }

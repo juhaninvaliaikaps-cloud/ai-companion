@@ -38,7 +38,7 @@ Entries can also carry her world (JUH-117): `origin`, `horizon`, `happenedAtUtc`
 
 ### Memory links in Ribbon chat
 
-Ribbon includes temporary references beside the facts and timeline entries selected for a conversational reply. When Happi uses a detail, she can identify the entry in her opening animation cue and repeat the short phrase verbatim in the reply. The app shows at most two links after the reply. A link requires a reference from that turn and a unique, exact phrase with a matching detail. Cue metadata stays out of the displayed or spoken reply and future chat prompts.
+Ribbon includes temporary references beside the facts and timeline entries selected for a conversational reply. When Happi uses a detail, she can identify the entry in her opening animation cue and repeat the short phrase verbatim in the reply. The app shows at most two links after the reply. If the model misquotes the phrase, the app can use a distinctive exact phrase shared with that entry. Without a verified reference, it can infer one link when exactly one retrieved entry shares a distinctive phrase that the user did not just say. Cue metadata stays out of the displayed or spoken reply and future chat prompts.
 
 Hover a gold, underlined phrase or focus its message to preview the recalled detail. Activate the phrase to open the exact saved item in Profile → Memories. Saved chat keeps the local reference and phrase, with the current memory looked up again when used. A missing, closed, or inaccessible item has no active link. Private memory links are available only in Private mode.
 
