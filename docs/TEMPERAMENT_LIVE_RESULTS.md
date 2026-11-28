@@ -315,3 +315,34 @@ Everything here is behind the 18+ gate, so everything ran on this PC.
 - **Innocence moves her in the right direction on both judges and both paths, but the judges agree on only about 40% of replies,** so the size of the effect is uncertain.
 - **Libido can't be read with these judges.** Rocinante answered "no" to every reply and Qwen "yes" to every reply, so neither separates the settings. The one-sentence Libido line may well do nothing at this desire level, but these judges can't show it either way.
 - **Next: calibrate the judges by hand before changing any line.** `label-me.csv` in the private folder holds 40 replies for Jussi to label yes or no. `check_labels.py` then prints each judge's agreement with him, numbers only. With a judge that matches his labels, the weak sliders get stronger lines or a local turn rule and are measured again. Libido's real effect, how fast desire builds, also needs a multi-turn test with the desire engine.
+
+### Calibration against Jussi's labels (2026-11-28)
+
+Jussi labelled the 40 replies in the private `label-me.csv`. `check_labels.py` compared his labels with each judge, numbers only.
+
+| Slider | Rocinante agrees with Jussi | Qwen 9B agrees with Jussi |
+| --- | --- | --- |
+| Innocence | 7/16 | **15/16** |
+| Confidence | 7/10 | **9/10** |
+| Libido | **12/14** | 2/14 |
+| All | 26/40 | 26/40 |
+
+- **Qwen 9B judges Innocence and Confidence as Jussi does.** For Libido, Jussi answered "no" to most replies, so Rocinante's all-"no" matches him.
+- **Jussi's own labels by setting** (few replies, so directional):
+  - **Innocence:** forward in 1 of 5 at the innocent end, and 5 of 5 at the experienced end.
+  - **Libido:** clear interest in 1 of 6 at high Libido, and 0 of 4 at low.
+
+**Calibrated reading** (each slider with the judge that matches Jussi):
+
+| Slider | Judge | Without cached voice | With cached voice |
+| --- | --- | --- | --- |
+| Innocence | Qwen 9B | 65% → 100%: weak | 40% → 100%: noticeable |
+| Confidence in an intimate scene | Qwen 9B | 20% → 100%: noticeable | 90% → 90%: **does nothing** |
+| Libido | Rocinante, and Jussi's labels | 0% → 0%: **not noticeable** | 0% → 5%: **not noticeable** |
+
+**Step 3 from here:**
+- **Libido:** a stronger line, or a local turn rule, that says what high and low Libido look like at a moderate desire.
+- **Confidence with a cached voice:** a `ConversationLine` line, like Openness and Playfulness got in JUH-236.
+- **Innocence without a cached voice:** a sharper low end.
+
+Then measure again, with Qwen 9B judging Innocence and Confidence, and Rocinante judging Libido.
