@@ -619,6 +619,7 @@ namespace AICompanion.UI
         ChatMemorySources _memorySources;
 
         CueStreamFilter _filter;
+        TemperamentClashStreamFilter _clashFilter;
         int _generation;
         bool _sawPiece;
 
@@ -659,6 +660,7 @@ namespace AICompanion.UI
                         _memorySources = sources;
                 };
             _filter = new CueStreamFilter();
+            _clashFilter = new TemperamentClashStreamFilter();
             _sawPiece = false;
             LastCue = AnimationCueParser.NeutralCue;
             LastCueTag = string.Empty;
@@ -679,8 +681,12 @@ namespace AICompanion.UI
                     if (shown.Length == 0)
                         return;
 
-                    _conversation.PushDelta(generation, shown);
-                    Speak(shown);
+                    // JUH-246: hide clash markers before either the transcript or TTS sees them.
+                    var visible = _clashFilter.Push(shown);
+                    if (visible.Length == 0)
+                        return;
+                    _conversation.PushDelta(generation, visible);
+                    Speak(visible);
                 }, token);
             }
             catch (Exception)

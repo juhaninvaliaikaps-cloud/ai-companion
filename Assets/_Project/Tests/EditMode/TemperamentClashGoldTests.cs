@@ -51,6 +51,48 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void Strip_RemovesUnclosedAndRepeatedMarkers()
+        {
+            var unclosed = TemperamentClashMarkup.Strip(
+                "Before [[clash:hints-not-demands]]a phrase", out var noClose);
+            Assert.AreEqual("Before a phrase", unclosed);
+            Assert.IsNull(noClose);
+
+            var repeated = TemperamentClashMarkup.Strip(
+                "[[clash:hints-not-demands]]one[[/clash]] [[clash:hints-not-demands]]two[[/clash]]",
+                out var first);
+            Assert.AreEqual("one two", repeated);
+            Assert.IsNotNull(first);
+            Assert.AreEqual("one", first.phrase);
+            StringAssert.DoesNotContain("[[", repeated);
+        }
+
+        [Test]
+        public void StreamFilter_HidesAMarkerSplitAcrossPieces()
+        {
+            var filter = new TemperamentClashStreamFilter();
+            var pieces = new[]
+            {
+                "I'm not [[cl",
+                "ash:hints-not-demands]]saying we",
+                " have to…[[/cla",
+                "sh]] Anyway.",
+            };
+            var output = new System.Text.StringBuilder();
+            for (var i = 0; i < pieces.Length; i++)
+            {
+                var shown = filter.Push(pieces[i]);
+                StringAssert.DoesNotContain("[[", shown);
+                output.Append(shown);
+            }
+
+            StringAssert.DoesNotContain("[[", output.ToString());
+            StringAssert.Contains("saying we have to", output.ToString());
+            Assert.IsNotNull(filter.Link);
+            Assert.AreEqual("hints-not-demands", filter.Link.clashId);
+        }
+
+        [Test]
         public void History_ShowsOnePairPerCooldownAndRemembersDiscovery()
         {
             var axes = TemperamentAxes.Neutral();

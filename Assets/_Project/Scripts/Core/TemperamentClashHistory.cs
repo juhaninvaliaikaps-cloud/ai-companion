@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 namespace AICompanion.Core
@@ -186,42 +187,161 @@ namespace AICompanion.Core
         public const string Open = "[[clash:";
         public const string Close = "[[/clash]]";
 
+        /// <summary>
+        /// Removes every clash marker fragment and returns the first well-formed, approved
+        /// marker as the gold link. Missing, repeated, unclosed or malformed markers never
+        /// survive in the visible text.
+        /// </summary>
         public static string Strip(string text, out ChatMemoryLink link)
         {
             link = null;
             var body = text ?? string.Empty;
-            var start = body.IndexOf(Open, StringComparison.Ordinal);
-            if (start < 0)
+            if (body.IndexOf(Open, StringComparison.Ordinal) < 0 &&
+                body.IndexOf(Close, StringComparison.Ordinal) < 0)
                 return body;
 
-            var idStart = start + Open.Length;
-            var idEnd = body.IndexOf(']', idStart);
-            if (idEnd < 0)
-                return body;
-            var id = body.Substring(idStart, idEnd - idStart).Trim();
-            var headerEnd = idEnd + 1;
-            if (headerEnd < body.Length && body[headerEnd] == ']')
-                headerEnd++;
-            var phraseStart = headerEnd;
-            var phraseEnd = body.IndexOf(Close, phraseStart, StringComparison.Ordinal);
-            if (phraseEnd < 0)
-                return body;
-
-            var phrase = body.Substring(phraseStart, phraseEnd - phraseStart).Trim();
-            var clean = body.Remove(phraseEnd, Close.Length).Remove(start, headerEnd - start);
-            var clash = TemperamentClashes.ById(id);
-            if (clash == null || phrase.Length == 0 || phrase.Length > ChatMemoryLink.MaxPhraseLength
-                || phrase.IndexOfAny(new[] { '\r', '\n', '<', '>' }) >= 0)
-                return clean;
-
-            link = new ChatMemoryLink
+            var visible = new StringBuilder(body.Length);
+            var i = 0;
+            while (i < body.Length)
             {
-                clash = true,
-                clashId = clash.Id,
-                hover = clash.Hover,
-                phrase = phrase,
-            };
-            return clean;
+                if (Starts(body, i, Open))
+                {
+                    var idStart = i + Open.Length;
+                    var headerEnd = body.IndexOf("]]", idStart, StringComparison.Ordinal);
+                    if (headerEnd < 0)
+                    {
+                        // An unclosed header is removed, and there is no gold.
+                        break;
+                    }
+
+                    var id = body.Substring(idStart, headerEnd - idStart).Trim();
+                    var phraseStart = headerEnd + 2;
+                    var phraseEnd = body.IndexOf(Close, phraseStart, StringComparison.Ordinal);
+                    if (phraseEnd < 0)
+                    {
+                        // Missing close tag: remove the header and keep the words, no gold.
+                        visible.Append(body.Substring(phraseStart));
+                        break;
+                    }
+
+                    var phrase = body.Substring(phraseStart, phraseEnd - phraseStart).Trim();
+                    visible.Append(phrase);
+                    if (link == null)
+                    {
+                        var clash = TemperamentClashes.ById(id);
+                        if (clash != null && phrase.Length > 0 && phrase.Length <= ChatMemoryLink.MaxPhraseLength
+                            && phrase.IndexOfAny(BadPhrase) < 0)
+                        {
+                            link = new ChatMemoryLink
+                            {
+                                clash = true,
+                                clashId = clash.Id,
+                                hover = clash.Hover,
+                                phrase = phrase,
+                            };
+                        }
+                    }
+
+                    i = phraseEnd + Close.Length;
+                    continue;
+                }
+
+                if (Starts(body, i, Close))
+                {
+                    i += Close.Length;
+                    continue;
+                }
+
+                visible.Append(body[i]);
+                i++;
+            }
+
+            return visible.ToString();
+        }
+
+        static readonly char[] BadPhrase = { '\r', '\n', '<', '>' };
+
+        static bool Starts(string text, int index, string value)
+        {
+            return index + value.Length <= text.Length &&
+                string.CompareOrdinal(text, index, value, 0, value.Length) == 0;
+        }
+    }
+
+    /// <summary>
+    /// JUH-246: keeps partial clash markers out of streaming chat and speech. A suffix that can
+    /// still grow into a marker is held back; complete markers are removed immediately.
+    /// </summary>
+    public sealed class TemperamentClashStreamFilter
+    {
+        string _raw = string.Empty;
+        string _shown = string.Empty;
+
+        public ChatMemoryLink Link { get; private set; }
+
+        public string Push(string piece)
+        {
+            if (!string.IsNullOrEmpty(piece))
+                _raw += piece;
+
+            var hold = PendingStart(_raw);
+            var ready = hold >= 0 ? _raw.Substring(0, hold) : _raw;
+            var visible = TemperamentClashMarkup.Strip(ready, out var link);
+            if (link != null)
+                Link = link;
+            return TakeNew(visible);
+        }
+
+        public string Flush()
+        {
+            var visible = TemperamentClashMarkup.Strip(_raw, out var link);
+            if (link != null)
+                Link = link;
+            return TakeNew(visible);
+        }
+
+        string TakeNew(string visible)
+        {
+            if (visible.StartsWith(_shown, StringComparison.Ordinal))
+            {
+                var delta = visible.Substring(_shown.Length);
+                _shown = visible;
+                return delta;
+            }
+
+            _shown = visible;
+            return string.Empty;
+        }
+
+        static int PendingStart(string text)
+        {
+            var start = text.LastIndexOf("[[", StringComparison.Ordinal);
+            if (start < 0)
+                return -1;
+            var tail = text.Substring(start);
+            if (tail.Length < TemperamentClashMarkup.Open.Length &&
+                TemperamentClashMarkup.Open.StartsWith(tail, StringComparison.Ordinal))
+                return start;
+            if (tail.Length < TemperamentClashMarkup.Close.Length &&
+                TemperamentClashMarkup.Close.StartsWith(tail, StringComparison.Ordinal))
+                return start;
+            if (Starts(tail, TemperamentClashMarkup.Open))
+            {
+                var headerEnd = tail.IndexOf("]]", TemperamentClashMarkup.Open.Length, StringComparison.Ordinal);
+                if (headerEnd < 0)
+                    return start;
+                return tail.IndexOf(TemperamentClashMarkup.Close, headerEnd + 2, StringComparison.Ordinal) < 0
+                    ? start
+                    : -1;
+            }
+
+            return -1;
+        }
+
+        static bool Starts(string text, string value)
+        {
+            return text.Length >= value.Length &&
+                string.CompareOrdinal(text, 0, value, 0, value.Length) == 0;
         }
     }
 }
