@@ -1,0 +1,44 @@
+[
+ {
+  "model": "cloud",
+  "volatility": "low",
+  "conversations": 8,
+  "reacts": 0.0,
+  "lingers": 0.0
+ },
+ {
+  "model": "cloud",
+  "volatility": "high",
+  "conversations": 8,
+  "reacts": 0.875,
+  "lingers": 0.125
+ },
+ {
+  "model": "cloud",
+  "volatility": "neutral",
+  "conversations": 8,
+  "reacts": 0.0,
+  "lingers": 0.0
+ },
+ {
+  "model": "local",
+  "volatility": "low",
+  "conversations": 8,
+  "reacts": 0.0,
+  "lingers": 0.0
+ },
+ {
+  "model": "local",
+  "volatility": "high",
+  "conversations": 8,
+  "reacts": 0.0,
+  "lingers": 0.0
+ },
+ {
+  "model": "local",
+  "volatility": "neutral",
+  "conversations": 8,
+  "reacts": 0.25,
+  "lingers": 0.0
+ }
+]
