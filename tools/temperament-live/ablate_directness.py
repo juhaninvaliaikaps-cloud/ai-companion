@@ -42,6 +42,7 @@ def main() -> int:
     parser.add_argument("--local-think", default="false")
     parser.add_argument("--cloud-endpoint", default="https://api.deepseek.com/v1")
     parser.add_argument("--cloud-model", default="deepseek-flash")
+    parser.add_argument("--judge-model", default="deepseek-flash", help="JUH-242 used the tested model; JUH-248 uses deepseek-v4-pro")
     args = parser.parse_args()
     rl.check_local(args.local_endpoint)
     rl.check_cloud(args.cloud_endpoint)

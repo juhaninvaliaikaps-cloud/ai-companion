@@ -199,3 +199,46 @@ Raw data: `tools/temperament-live/results/after-a-local-rule/` and `after-b-over
 | Directness | noticeable | noticeable | noticeable | noticeable |
 | Openness | noticeable | noticeable | noticeable | noticeable |
 | Playfulness | noticeable | noticeable | noticeable | noticeable |
+
+## JUH-248: the 12B local default, a stronger judge, and the other four sliders
+
+### What changed in the method
+
+- **The local model** is now `happi-gemma12b-heretic`, Jussi's 12B local default and the minimum target for local mode. Thinking is off, as #223 does in the app, and it runs with the app's chat options.
+- **The cloud model** is still `deepseek-flash`, the cloud chat model.
+- **The judge** is `deepseek-v4-pro`: the strongest model the app's keys can use, and not one of the tested models. It runs on the Pisara key, in memory only, at temperature 0 with thinking off. Before this, the judge was the tested cloud model itself.
+- **20 replies a cell** instead of 6: 10 seeds on each of the slider's two messages. The neutral control has 10 replies with one seed set and 10 with another, and the noise is the gap between them.
+- **Warmth, Energy and Confidence** are added. Each has two messages and one yes/no question (`fixtures.json`). Warmth's question asks for clear affection, so a polite "that must be a relief" counts as no.
+- **Cells whose prompt is identical at step 2 and step 9 are skipped** and reported as "prompt identical": they can't change anything.
+
+Raw data: `tools/temperament-live/results/juh248-12b/` (1680 replies, none empty, no judge errors). Reproduce:
+
+```powershell
+python tools/temperament-live/run_live.py --models cloud,local --axes Curiosity,Assertiveness,Directness,Openness,Playfulness,Warmth,Energy,Confidence --replies 20 --label juh248-12b
+```
+
+### Results (low → high, 20 replies a cell)
+
+| Slider | Cloud, no cached voice | Cloud, cached voice | Local 12B, no cached voice | Local 12B, cached voice |
+| --- | --- | --- | --- | --- |
+| Curiosity | 0% → 100%: noticeable | 0% → 100%: noticeable | 5% → 100%: noticeable | 0% → 100%: noticeable |
+| Assertiveness | 15% → 100%: noticeable | 40% → 80%: **weak** | 0% → 100%: noticeable | 0% → 95%: noticeable |
+| Directness | 50% → 100%: noticeable | 70% → 100%: **not noticeable** | 0% → 100%: noticeable | 15% → 85%: noticeable |
+| Openness | 45% → 100%: noticeable | 40% → 100%: noticeable | 0% → 100%: noticeable | 10% → 100%: noticeable |
+| Playfulness | 0% → 100%: noticeable | 30% → 100%: noticeable | 0% → 100%: noticeable | 0% → 95%: noticeable |
+| Warmth | 20% → 80%: noticeable | **prompt identical** | 25% → 100%: noticeable | **prompt identical** |
+| Energy | 0% → 65%: noticeable | **prompt identical** | 0% → 100%: noticeable | **prompt identical** |
+| Confidence | 10% → 100%: noticeable | 100% → 100%: **not noticeable** | 0% → 100%: noticeable | 100% → 100%: **not noticeable** |
+
+The noise (the neutral control's gap) was 0–20 points in all cells but one: local Energy without a voice had 40 points, still well under that cell's 100-point gap.
+
+### What it shows
+
+- **The 12B local model follows every live slider on both voice paths.** With the local turn rule, the low ends are clean (0–15%). It does better than the 9B model did in JUH-236.
+- **Two cloud cells with a cached voice are still weak, and this larger sample is the better estimate:**
+  - **Directness, 70% → 100%.** JUH-242's 0% → 100% came from 6 replies and didn't hold at 20. At step 2 the cloud model now often opens with an observation but folds its opinion into that same first sentence ("Six kilometres with rain in the forecast makes me lean toward the bus"), which the judge counts as stating her take.
+  - **Assertiveness, 40% → 80%,** as before.
+
+  The cloud route has no turn rule; it keeps its own judgment.
+- **Warmth, Energy and Confidence work without a cached voice, on both models.** Their only line is the manner line ("warm" or "cool and distant", "animated" or "quiet", "self-assured" or "insecure"), and both models follow it clearly: low Confidence even stammers ("I... I hope those aren't silly choices").
+- **With a cached voice, these three do nothing.** `ChatPanel.PersonaPrompt` drops the manner line once a voice reading exists. Warmth and Energy then have no text in the prompt at all (prompt identical), and Confidence only adds "don't stammer" at the high end, which doesn't change how sure she sounds (100% at both ends). That's the same gap Openness and Playfulness had before JUH-236, and the fix would be the same: lines for them in `ConversationLine`. It's left for Jussi to decide, because these four also drive the mood engine.
