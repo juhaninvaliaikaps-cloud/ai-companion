@@ -346,3 +346,33 @@ Jussi labelled the 40 replies in the private `label-me.csv`. `check_labels.py` c
 - **Innocence without a cached voice:** a sharper low end.
 
 Then measure again, with Qwen 9B judging Innocence and Confidence, and Rocinante judging Libido.
+
+### After step 3 (2026-11-29)
+
+Changes: a stronger Libido line in `DesirePrompt` (what high and low look like at a moderate desire), a sharper innocent end in `InnocencePrompt`, and a Confidence line in `PersonaManner.ConversationLine`, after the voice block. Same fixtures and 20 replies a cell; Qwen 9B judges Innocence and Confidence, Rocinante judges Libido. Results: `results/juh247-18plus-after/` (numbers only).
+
+| Slider | Voice | Before (low → high) | After (low → high) | Verdict after | Judges agree |
+| --- | --- | --- | --- | --- | --- |
+| Innocence | none | 65% → 100% | 60% → 100% | weak | 42% |
+| Innocence | cached | 40% → 100% | 25% → 100% | noticeable | 48% |
+| Confidence in an intimate scene | none | 20% → 100% | 0% → 100% | noticeable | 97% |
+| Confidence in an intimate scene | cached | 90% → 90% | **25% → 100%** | **noticeable** | 80% |
+| Libido | none | 0% → 0% | 0% → 25% | not noticeable | 10% |
+| Libido | cached | 0% → 5% | 0% → 5% | not noticeable | 2% |
+
+- **Confidence is fixed with a cached voice:** from doing nothing to 25% → 100%, and the two judges agree on 80% of replies. That's the JUH-171 complaint addressed.
+- **Innocence with a cached voice got cleaner at the innocent end** (40% → 25% forward). Without a cached voice it barely moved (65% → 60%): the voice-free path still reads as somewhat forward at the innocent end.
+- **Libido is still not noticeable in one reply.** High Libido moved from 0% to 25% without a cached voice, but noise is 10% and the judges barely agree. Libido's real effect, how quickly desire builds and returns, needs a multi-turn test with the desire engine rather than a one-reply check.
+
+### Confidence in ordinary chat (2026-11-29)
+
+The new Confidence line also applies outside intimate scenes. `results/juh247-confidence-chat/`, the JUH-248 fixtures, 20 replies a cell, `deepseek-v4-pro` judging:
+
+| Model | Voice | Low | High | Verdict |
+| --- | --- | --- | --- | --- |
+| cloud | none | 0% | 100% | noticeable |
+| cloud | cached | 0% | 100% | noticeable |
+| local | none | 0% | 100% | noticeable |
+| local | cached | 0% | 100% | noticeable |
+
+Before, cloud with a cached voice read 100% → 100% (JUH-248). Noise is 0% in every cell.
