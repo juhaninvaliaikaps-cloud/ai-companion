@@ -293,6 +293,43 @@ namespace AICompanion.Tests.EditMode
             Assert.AreEqual(string.Empty, PersonaTurnRule.ForLocal(axes), "step 4 is not an end");
         }
 
+        // JUH-242: the low ends of Directness and Assertiveness get a rule too; the high ends don't.
+        [TestCase(TemperamentAxes.Directness, 2, PersonaTurnRule.ObservationFirst)]
+        [TestCase(TemperamentAxes.Directness, 3, PersonaTurnRule.ObservationFirst)]
+        [TestCase(TemperamentAxes.Directness, 5, "")]
+        [TestCase(TemperamentAxes.Directness, 9, "")]
+        [TestCase(TemperamentAxes.Assertiveness, 2, PersonaTurnRule.NoNextStep)]
+        [TestCase(TemperamentAxes.Assertiveness, 3, PersonaTurnRule.NoNextStep)]
+        [TestCase(TemperamentAxes.Assertiveness, 5, "")]
+        [TestCase(TemperamentAxes.Assertiveness, 9, "")]
+        public void LocalTurnRule_DirectnessAndAssertiveness_LowEndsOnly(int axis, int step, string expected)
+        {
+            var axes = TemperamentAxes.Neutral();
+            axes.Set(axis, TemperamentSteps.ValueForStep(step));
+            var rule = PersonaTurnRule.ForLocal(axes);
+            if (expected.Length == 0)
+                Assert.AreEqual(string.Empty, rule);
+            else
+                Assert.AreEqual("(For this reply: " + expected + ".)", rule);
+        }
+
+        [Test]
+        public void DirectnessLines_SayTheyOutrankTheVoiceStyle()
+        {
+            // JUH-242: with a cached voice, the block's own style decided how she opened a reply.
+            var axes = TemperamentAxes.Neutral();
+            axes.Set(TemperamentAxes.Directness, TemperamentSteps.ValueForStep(2));
+            var low = PersonaManner.ConversationLine(axes);
+            StringAssert.Contains("Directness: This sets how a reply opens, over any voice style above.", low);
+            StringAssert.Contains("Start with a relevant observation", low);
+            axes.Set(TemperamentAxes.Directness, TemperamentSteps.ValueForStep(9));
+            var high = PersonaManner.ConversationLine(axes);
+            StringAssert.Contains("Directness: This sets how a reply opens, over any voice style above.", high);
+            StringAssert.Contains("State your take plainly in the first sentence", high);
+            axes.Set(TemperamentAxes.Directness, TemperamentSteps.ValueForStep(5));
+            StringAssert.DoesNotContain("Directness:", PersonaManner.ConversationLine(axes), "the middle adds nothing");
+        }
+
         [Test]
         public void LocalTurnRule_GoesOnTheLocalRouteOnly_AfterTheReminder()
         {
