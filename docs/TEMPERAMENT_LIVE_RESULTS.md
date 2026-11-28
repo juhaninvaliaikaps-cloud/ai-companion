@@ -139,3 +139,63 @@ Still open:
 - **Assertiveness**, weak on two cells. JUH-224 already tried stronger wording for both without a consistent gain, so these need their own pass rather than more wording.
 
 Both are a follow-up issue ("Temperament: Directness with a cached voice, and Assertiveness"), not this PR.
+
+## JUH-242: Directness with a cached voice, and Assertiveness
+
+### Why the voice block beat low Directness
+
+Without a cached voice, low Directness worked: cloud 1 of 6 and local 0 of 6 led with her take. With one, it didn't: cloud 5 of 6 and local 3 of 6. Two things differ between those paths:
+
+- **The manner line drops out.** It carries a second low-Directness signal ("speaks in hints"), and it's only in the no-voice prompt.
+- **The voice block brings its own style.** As DeepSeek found in #209, `VoicePrompt.Block` carries nothing about Directness, but the block opens with the reading's style. Here that's "Clear, warm and casual. … Rhythm: Short and medium sentences. Words: Plain words."
+
+`tools/temperament-live/ablate_directness.py` runs low Directness on the cached-voice path three ways, with the same messages, seeds and judge. It counts the replies whose first sentence states her take:
+
+| Variant | Cloud | Local |
+| --- | --- | --- |
+| The prompt as the app builds it | 6 of 6 | 3 of 6 |
+| The manner line put back | 3 of 6 | 2 of 6 |
+| The voice block without its style line | 3 of 6 | 2 of 6 |
+
+Both matter, about half each, and neither alone gets low Directness to where it is without a voice. I didn't edit the voice reading or `VoicePrompt.Block`; the fix stays in the Directness line and the turn rule.
+
+### What changed
+
+Tried in the order Jussi set, measuring after each:
+
+1. **(a) A turn rule on the local route.** `PersonaTurnRule` adds "start with a short observation before your opinion" for low Directness. For low Assertiveness it adds "do not suggest what they should do next; leave that to them", because in the baseline low still proposed a step in half the local replies.
+2. **(b) The Directness line outranks the voice style, on both routes.** Both Directness lines now start "This sets how a reply opens, over any voice style above."
+
+   | Directness | Line |
+   | --- | --- |
+   | Low | Directness: This sets how a reply opens, over any voice style above. Start with a relevant observation or condition before stating your take, with a gentle, natural lead-in. If the user asks for a clear answer, give it after that opening. |
+   | High | Directness: This sets how a reply opens, over any voice style above. State your take plainly in the first sentence, then give a short reason. If the answer depends on a missing fact, state that dependency plainly. |
+
+### Results (low → high)
+
+Raw data: `tools/temperament-live/results/after-a-local-rule/` and `after-b-override/`.
+
+| Slider and path | Baseline | After (a), local only | After (a) and (b) |
+| --- | --- | --- | --- |
+| Directness, cloud, no cached voice | 17% → 100%: noticeable | (no rule on the cloud) | 0% → 100%: noticeable |
+| Directness, cloud, cached voice | 83% → 100%: **not noticeable** | (no rule on the cloud) | **0% → 100%: noticeable** |
+| Directness, local, no cached voice | 0% → 83%: noticeable | 0% → 83%: noticeable | 0% → 83%: noticeable |
+| Directness, local, cached voice | 50% → 67%: **not noticeable** | **17% → 67%: noticeable** | **0% → 83%: noticeable** |
+| Assertiveness, cloud, no cached voice | 50% → 100%: noticeable | (no rule on the cloud) | 33% → 100%: noticeable |
+| Assertiveness, cloud, cached voice | 50% → 83%: weak | (no rule on the cloud) | 50% → 100%: noticeable, borderline (see below) |
+| Assertiveness, local, no cached voice | 50% → 83%: **weak** | **17% → 83%: noticeable** | 17% → 83%: noticeable |
+| Assertiveness, local, cached voice | 33% → 100%: noticeable | 17% → 100%: noticeable | 17% → 100%: noticeable |
+
+- **Directness** is now noticeable on both models and both voice paths. The cloud fix is (b); on the local model, (a) and (b) together.
+- **Assertiveness on the local model** is noticeable on both paths with the turn rule.
+- **Assertiveness on the cloud model with a cached voice is not fixed.** Nothing in its lines changed, and its low end stayed at 50% in both runs; only the high end varied (83%, then 100%). It reads "noticeable" in the last run by sampling, not because of a change. As Jussi asked, it's reported and left: a cloud-side rule would go against the cloud model keeping its own judgment, and JUH-224 already tried stronger wording.
+
+## Where every slider stands after JUH-242
+
+| Slider | Cloud, no cached voice | Cloud, cached voice | Local, no cached voice | Local, cached voice |
+| --- | --- | --- | --- | --- |
+| Curiosity | noticeable | noticeable | noticeable | noticeable |
+| Assertiveness | noticeable | borderline (low end 50%) | noticeable | noticeable |
+| Directness | noticeable | noticeable | noticeable | noticeable |
+| Openness | noticeable | noticeable | noticeable | noticeable |
+| Playfulness | noticeable | noticeable | noticeable | noticeable |

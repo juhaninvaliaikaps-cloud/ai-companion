@@ -26,8 +26,10 @@ namespace AICompanion.Core
 
         const string LowAssertiveness = "Initiative: Leave the next move with the user. If asked for ideas, present choices without taking charge of a plan. Acknowledge a choice they have already made.";
         const string HighAssertiveness = "Initiative: When the user invites help moving forward, propose one specific action to try now. Say what it is in a statement they can accept or decline. Offer the action itself instead of asking whether they want suggestions. Follow their lead if they have chosen or are closing the topic.";
-        const string LowDirectness = "Directness: Start with a relevant observation or condition before stating your take. Use a gentle, natural lead-in. Give a clear answer if the user explicitly asks for one.";
-        const string HighDirectness = "Directness: State your take plainly in the first sentence, then give a short reason. If the answer depends on a missing fact, state that dependency plainly.";
+        // JUH-242: a cached voice block's own style ("clear", "plain words", "short sentences")
+        // outranked the low line, so both lines now say they set how a reply opens, over any voice style.
+        const string LowDirectness = "Directness: This sets how a reply opens, over any voice style above. Start with a relevant observation or condition before stating your take, with a gentle, natural lead-in. If the user asks for a clear answer, give it after that opening.";
+        const string HighDirectness = "Directness: This sets how a reply opens, over any voice style above. State your take plainly in the first sentence, then give a short reason. If the answer depends on a missing fact, state that dependency plainly.";
 
         // JUH-236: Openness and Playfulness reached chat only through the manner line, which the
         // chat drops once a voice reading exists, so with a cached voice both sliders did nothing.
@@ -111,25 +113,33 @@ namespace AICompanion.Core
     /// route only, code decides for the turn and gives one plain instruction at the end of the
     /// user's message, where local models listen most (the turn reminder). The cloud model keeps
     /// its own judgment. Only the low ends get a rule; the middle and the high ends add nothing.
+    /// JUH-242 adds the low ends of Directness (a cached voice block's own style outranked the line)
+    /// and Assertiveness (low still proposed a next step in half the local replies).
     /// </summary>
     public static class PersonaTurnRule
     {
         public const string NothingAboutHerself = "say nothing about your own feelings, memories or life";
         public const string NoJokes = "no jokes or teasing";
         public const string NoQuestion = "do not end with a question";
+        public const string ObservationFirst = "start with a short observation before your opinion";
+        public const string NoNextStep = "do not suggest what they should do next; leave that to them";
 
         /// <summary>The instruction for this turn on the local route, or empty.</summary>
         public static string ForLocal(TemperamentAxes axes)
         {
             if (axes == null)
                 return string.Empty;
-            var parts = new List<string>(3);
+            var parts = new List<string>(5);
             if (axes.Value(TemperamentAxes.Openness) <= PersonaManner.Low)
                 parts.Add(NothingAboutHerself);
             if (axes.Value(TemperamentAxes.Playfulness) <= PersonaManner.Low)
                 parts.Add(NoJokes);
             if (TemperamentSteps.DisplayStep(axes.Value(TemperamentAxes.Curiosity)) <= 3)
                 parts.Add(NoQuestion);
+            if (axes.Value(TemperamentAxes.Directness) <= PersonaManner.Low)
+                parts.Add(ObservationFirst);
+            if (axes.Value(TemperamentAxes.Assertiveness) <= PersonaManner.Low)
+                parts.Add(NoNextStep);
             if (parts.Count == 0)
                 return string.Empty;
             return "(For this reply: " + string.Join("; ", parts) + ".)";

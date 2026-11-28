@@ -144,6 +144,19 @@ The character sheet may also carry `temperament.axes` with `axesSet: true`. When
 
 **Assertiveness and Directness in chat (JUH-224).** Low Assertiveness leaves the next move to the user. High Assertiveness offers one concrete next step when the user is open to it. Low Directness leads with context, and High Directness leads with her take. These use the existing 30 and 70 boundaries. Ordinary chat reads the current guidance after voice calibration, while game, screen and avatar interaction requests retain their prior style. The model interprets the guidance when it replies.
 
+**Openness and Playfulness in chat (JUH-236).** Low Openness keeps her feelings and private life mostly to herself; high Openness shares a little of herself in most replies. Low Playfulness keeps a plain, sincere tone with no teasing or jokes; high Playfulness adds one friendly tease or small joke. Like Assertiveness and Directness, these use the 30 and 70 boundaries (steps 1–3 and 8–10) and come after the voice block, so they work with a cached voice reading too. Before, they only reached chat through the manner line, which is dropped once a voice reading exists.
+
+**Directness over the voice style (JUH-242).** Both Directness lines say they set how a reply opens, over any voice style above. A cached voice block's own wording (for example "clear", "plain words", "short sentences") had outranked low Directness.
+
+**The local turn rule (JUH-236, JUH-242).** On the local route only, `PersonaTurnRule` adds one plain instruction for the turn to the turn reminder, after the user's message, where local models listen most. The local route is any provider that isn't the Cloud AI API. It covers the low ends only, joined into one line:
+- Openness: say nothing about your own feelings, memories or life;
+- Playfulness: no jokes or teasing;
+- Curiosity (steps 1–3): do not end with a question;
+- Directness: start with a short observation before your opinion;
+- Assertiveness: do not suggest what they should do next; leave that to them.
+
+The middle and the high ends add nothing, avatar interactions get no rule, and the cloud model keeps its own judgment. The measurements behind all of this are in [TEMPERAMENT_LIVE_RESULTS.md](TEMPERAMENT_LIVE_RESULTS.md).
+
 **Persona settings** (old and new settings window) show, for the active persona:
 
 - `Temperament: Auto (Shy 60%, Cheerful 40%): <reason>`, or `Temperament: Tsundere (your pick)`, or `Temperament: Cheerful (built-in)`;
