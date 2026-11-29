@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace AICompanion.Core
@@ -71,6 +72,34 @@ namespace AICompanion.Core
             if (hour <= 16f)
                 return 1f;
             return Smooth((18.5f - hour) / 2.5f);
+        }
+
+        /// <summary>
+        /// JUH-262: direct sunlight follows the day's solar interval, including intervals that
+        /// cross midnight. Polar night has no direct sun; polar day is full all day.
+        /// </summary>
+        public static float Sun(RoomSun sun, float hour)
+        {
+            if (sun.PolarNight)
+                return 0f;
+            if (sun.PolarDay)
+                return 1f;
+            hour = Mathf.Repeat(hour, 24f);
+            for (var offset = -1; offset <= 1; offset++)
+            {
+                var day = RoomDaylight.ForDate(sun.Date.AddDays(offset), sun.Latitude, sun.Longitude,
+                    TimeSpan.FromHours(sun.UtcOffsetHours));
+                if (!day.HasSunrise)
+                    continue;
+                var rise = day.SunriseHour + offset * 24d;
+                var set = day.SunsetHour + offset * 24d;
+                if (hour < rise || hour > set)
+                    continue;
+                var t = Mathf.Clamp01((float)((hour - rise) / Math.Max(0.01d, set - rise)));
+                return Mathf.Sin(t * Mathf.PI);
+            }
+
+            return 0f;
         }
 
         /// <summary>The beam's lean: the far end slides from right in the morning to left in the evening (fraction of its length).</summary>

@@ -24,7 +24,17 @@ namespace AICompanion.NewUI
         /// <summary>Moves the beam for the hour; rebuilds only when it changed enough to see.</summary>
         public void Set(float hour)
         {
-            var strength = RoomLighting.Sun(hour);
+            Set(hour, RoomLighting.Sun(hour));
+        }
+
+        /// <summary>JUH-262: the beam follows the day's solar interval, not the wall clock.</summary>
+        public void Set(RoomSun sun, float hour)
+        {
+            Set(hour, RoomLighting.Sun(sun, hour));
+        }
+
+        void Set(float hour, float strength)
+        {
             if (Mathf.Abs(hour - _hour) < 0.02f && Mathf.Abs(strength - _strength) < 0.01f)
                 return;
             _hour = hour;

@@ -62,21 +62,144 @@ namespace AICompanion.Core
             new Key(24f, NightTint, NightSky),
         };
 
-        /// <summary>The lamp is on from this hour…</summary>
+        /// <summary>The lamp is on from this hourâ€¦</summary>
         public const float LampOnHour = 18.5f;
 
-        /// <summary>…until this hour.</summary>
+        /// <summary>â€¦until this hour.</summary>
         public const float LampOffHour = 7f;
 
-        /// <summary>Bedtime starts…</summary>
+        /// <summary>Bedtime startsâ€¦</summary>
         public const float NightStartHour = 22.5f;
 
-        /// <summary>…and ends.</summary>
+        /// <summary>â€¦and ends.</summary>
         public const float NightEndHour = 6.5f;
 
         public static RoomLight At(DateTime localTime)
         {
             return AtHour((float)localTime.TimeOfDay.TotalHours);
+        }
+
+        /// <summary>
+        /// JUH-262: the same colour keys, placed relative to the day's sunrise and sunset. The
+        /// lamp comes on half an hour before sunset; bedtime stays on the fixed routine hours.
+        /// </summary>
+        public static RoomLight At(DateTime localTime, RoomSun sun)
+        {
+            return AtHour((float)localTime.TimeOfDay.TotalHours, sun);
+        }
+
+        public static RoomLight AtHour(float hour, RoomSun sun)
+        {
+            hour = Mathf.Repeat(hour, 24f);
+            var light = new RoomLight();
+            light.Night = hour >= NightStartHour || hour < NightEndHour;
+            if (sun.PolarDay)
+            {
+                light.Tint = DayTint;
+                light.Sky = DaySky;
+                light.Lamp = 0f;
+                return light;
+            }
+
+            if (sun.PolarNight)
+            {
+                light.Tint = NightTint;
+                light.Sky = NightSky;
+                light.Lamp = 1f;
+                return light;
+            }
+
+            // A solar interval can cross midnight (a Lapland June sunset is after midnight).
+            // Look at yesterday, today and tomorrow so both sides of midnight use one interval.
+            for (var offset = -1; offset <= 1; offset++)
+            {
+                var date = sun.Date.AddDays(offset);
+                var day = RoomDaylight.ForDate(date, sun.Latitude, sun.Longitude,
+                    TimeSpan.FromHours(sun.UtcOffsetHours));
+                if (!day.HasSunrise)
+                    continue;
+                var rise = day.SunriseHour + offset * 24d;
+                var set = day.SunsetHour + offset * 24d;
+                if (hour < rise || hour > set)
+                    continue;
+                var phase = Phase((float)hour, (float)rise, (float)set);
+                phase.Night = light.Night;
+                return phase;
+            }
+
+            light.Tint = NightTint;
+            light.Sky = NightSky;
+            light.Lamp = 1f;
+            return light;
+        }
+
+        static RoomLight Phase(float hour, float sunrise, float sunset)
+        {
+            var light = new RoomLight();
+            var dawn = sunrise - 1.5f;
+            var morning = sunrise;
+            var dayStart = sunrise + 1.5f;
+            var dayEnd = Mathf.Max(dayStart, sunset - 1.5f);
+            var dusk = Mathf.Max(dayEnd, sunset);
+            var night = sunset + 1.5f;
+
+            if (hour < dawn)
+                Set(ref light, NightTint, NightSky);
+            else if (hour < morning)
+                Set(ref light, Blend(NightTint, MorningTint, Smooth(dawn, morning, hour)),
+                    Blend(NightSky, MorningSky, Smooth(dawn, morning, hour)));
+            else if (hour < dayStart)
+                Set(ref light, Blend(MorningTint, DayTint, Smooth(morning, dayStart, hour)),
+                    Blend(MorningSky, DaySky, Smooth(morning, dayStart, hour)));
+            else if (hour < dayEnd)
+                Set(ref light, DayTint, DaySky);
+            else if (hour < dusk)
+                Set(ref light, Blend(DayTint, DuskTint, Smooth(dayEnd, dusk, hour)),
+                    Blend(DaySky, DuskSky, Smooth(dayEnd, dusk, hour)));
+            else if (hour < night)
+                Set(ref light, Blend(DuskTint, NightTint, Smooth(dusk, night, hour)),
+                    Blend(DuskSky, NightSky, Smooth(dusk, night, hour)));
+            else
+                Set(ref light, NightTint, NightSky);
+
+            // The lamp starts half an hour before this solar sunset.
+            light.Lamp = hour >= sunset - 0.5f
+                ? Mathf.Clamp01((hour - (sunset - 0.5f)) / 0.5f)
+                : 0f;
+            return light;
+        }
+
+        static void Set(ref RoomLight light, Color tint, Color sky)
+        {
+            light.Tint = tint;
+            light.Sky = sky;
+        }
+
+        static Color Blend(Color a, Color b, float t) => Color.Lerp(a, b, t);
+
+        static float Smooth(float from, float to, float hour)
+        {
+            if (to <= from)
+                return 0f;
+            var t = Mathf.Clamp01((hour - from) / (to - from));
+            return t * t * (3f - 2f * t);
+        }
+
+        static float LampLevel(float hour, float on, float off)
+        {
+            const float fade = 0.5f;
+            if (on > off)
+            {
+                if (hour >= on)
+                    return Mathf.Clamp01((hour - on) / fade);
+                if (hour < off)
+                    return Mathf.Clamp01((off - hour) / fade);
+                return 0f;
+            }
+
+            if (hour >= on && hour < off)
+                return Mathf.Clamp01(Mathf.Min(hour - on, off - hour) / fade);
+            return 0f;
         }
 
         public static RoomLight AtHour(float hour)
