@@ -127,6 +127,12 @@ namespace AICompanion.Settings
         /// </summary>
         public string LocalVisionModel = string.Empty;
 
+        /// <summary>JUH-262: "auto" uses the Windows region country; "manual" uses RoomLatitude.</summary>
+        public string RoomLatitudeMode = AICompanion.Core.RoomLatitude.Automatic;
+
+        /// <summary>Manual latitude for the room daylight, -90 to 90.</summary>
+        public float RoomLatitude = (float)AICompanion.Core.RoomLatitude.DefaultLatitude;
+
         /// <summary>True captures a whole display instead of the selected window.</summary>
         public bool ScreenCaptureWholeMonitor;
 
@@ -353,6 +359,11 @@ namespace AICompanion.Settings
             BaseUrl = CleanUrl(BaseUrl, ChatDefaults.BaseUrl);
             LocalModel = CleanToken(LocalModel, ChatDefaults.LocalModel, MaxModelLength);
             LocalVisionModel = CleanToken(LocalVisionModel, string.Empty, MaxModelLength);
+            RoomLatitudeMode = string.Equals(RoomLatitudeMode, AICompanion.Core.RoomLatitude.Manual,
+                StringComparison.OrdinalIgnoreCase)
+                ? AICompanion.Core.RoomLatitude.Manual
+                : AICompanion.Core.RoomLatitude.Automatic;
+            RoomLatitude = Math.Min(90f, Math.Max(-90f, RoomLatitude));
             GameFrequency = GameFrequencyNames.Normalize(GameFrequency);
             CloudVision = VisionCapability.NormalizeMode(CloudVision);
             GsiPort = GameFrequencyNames.NormalizePort(GsiPort);
@@ -853,6 +864,10 @@ namespace AICompanion.Settings
                 settings.ScreenCloudConsent = flag;
             if (TryString(json, "localVisionModel", out text))
                 settings.LocalVisionModel = text;
+            if (TryString(json, "roomLatitudeMode", out text))
+                settings.RoomLatitudeMode = text;
+            if (TryNumber(json, "roomLatitude", out number))
+                settings.RoomLatitude = (float)number;
             if (TryBool(json, "screenWholeMonitorConsent", out flag))
                 settings.ScreenWholeMonitorConsent = flag;
             if (TryBool(json, "screenCaptureWholeMonitor", out flag))
@@ -1068,6 +1083,8 @@ namespace AICompanion.Settings
             Bool(sb, "screenLookEnabled", source.ScreenLookEnabled);
             Bool(sb, "screenCloudConsent", source.ScreenCloudConsent);
             String(sb, "localVisionModel", source.LocalVisionModel);
+            String(sb, "roomLatitudeMode", source.RoomLatitudeMode);
+            Number(sb, "roomLatitude", source.RoomLatitude, false);
             Bool(sb, "screenWholeMonitorConsent", source.ScreenWholeMonitorConsent);
             Bool(sb, "screenCaptureWholeMonitor", source.ScreenCaptureWholeMonitor);
             String(sb, "screenMonitorDevice", source.ScreenMonitorDevice);

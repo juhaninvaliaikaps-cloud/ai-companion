@@ -2035,6 +2035,17 @@ namespace AICompanion.NewUI
                     () => Change(s => s.ClickThrough = value));
             }
             Note(SettingsPresenter.ClickThroughHelp(S.ClickThrough));
+            Section("Her room daylight");
+            var autoLatitude = string.Equals(S.RoomLatitudeMode, AICompanion.Core.RoomLatitude.Automatic,
+                StringComparison.OrdinalIgnoreCase);
+            Choice("Automatic (Windows region)", autoLatitude,
+                () => Change(s => s.RoomLatitudeMode = AICompanion.Core.RoomLatitude.Automatic));
+            Choice("Manual latitude", !autoLatitude,
+                () => Change(s => s.RoomLatitudeMode = AICompanion.Core.RoomLatitude.Manual));
+            if (!autoLatitude)
+                Slider(v => "Latitude " + Mathf.RoundToInt(v) + "°", S.RoomLatitude, -90f, 90f, false,
+                    v => Change(s => s.RoomLatitude = Mathf.RoundToInt(v)));
+            Note("The room uses this only for sunrise, sunset and the seasonal window. It is read offline from the Windows region unless you set a manual latitude; no location service or network is used.");
             Section("Performance");
             if (Disclosure("idle frame rate"))
                 Slider(v => "Idle frame rate " + Mathf.RoundToInt(v), S.IdleFrameRate, 1f, OverlayFrameRate.Active, true,

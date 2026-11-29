@@ -25,7 +25,10 @@ Her Room is a small 2D top-down room that she and the player share. It is reache
 | `RoomPaths` | The shortest walk over free floor in four directions. A click on furniture or on an unreachable tile walks to the reachable free tile closest to it. Its buffers are reused between calls. |
 | `RoomWalker` | One figure: walks a path at about 2.6 tiles per second, and faces down, up, left or right for the animation rows. A new click in the middle of a step finishes that step first. An arrow key steps one free tile, or only turns when the tile is blocked. `Tick` does not allocate. |
 | `RoomDoor` | Closed, opening, open, closing. A close while opening turns the door around from where it is. `Tick` reports `Opened` and `Closed` once each, and `Angle` is the eased swing of the door panel. |
-| `RoomClock` | From the local time: a tint that blends smoothly between night, morning (from 05:30), day (09:00–17:00), dusk (to 21:00) and night. Also the sky colour, the lamp (on 18:30–07:00, with half-hour fades) and bedtime (22:30–06:30). |
+| `RoomClock` | From the local time and that day's sunrise/sunset: a tint that blends smoothly between night, dawn, day, dusk and night, plus the sky colour, the lamp (on half an hour before sunset, with a half-hour fade) and the fixed bedtime (22:30–06:30). |
+| `RoomSeason` | The four Finnish seasons by date: winter Dec–Feb, spring Mar–May, summer Jun–Aug, autumn Sep–Nov; shifted six months in the southern hemisphere. |
+| `RoomDaylight` | Sunrise and sunset from latitude, longitude, the local UTC offset and the day of year, using the standard solar declination/hour-angle formula; polar day and polar night are clamped. |
+| `RoomLatitude` | Offline country table for the Windows region, with a manual latitude override. No location service, IP lookup or network. |
 | `RoomWindowSize` | Keeps the square window between 480 px and the work-area height, and converts a click in the window to a point on the room picture. |
 
 Tests: `RoomLogicTests`, `RoomWanderTests`, `WallpaperCropTests`, `RoomArtTests`, `RoomActivityTests`, `RoomViewLogicTests` and `RoomChatDockTests`.
@@ -97,6 +100,8 @@ Tests: `RoomLogicTests`, `RoomWanderTests`, `WallpaperCropTests`, `RoomArtTests`
   - While the lamp is on, its texture leaves a soft pool of light around the lamp (baked once, `PoolCover`).
 - **Lamp glow:** the glow picture on the lamp shade, faded by the clock's lamp level.
 - The lighting is worked out twice a second, not every frame.
+- **Seasonal window:** if `Resources/HerRoom/window/window_<season>.png` exists, it replaces the sky picture and is tinted by the clock's sky colour; otherwise the existing sky picture stays. The season follows the date and the hemisphere.
+- **Latitude:** Settings → Appearance → Window → Her room daylight is Automatic from the Windows region, or a manual latitude. The daylight calculation is local and offline.
 
 **Pathing:** the blocked tiles match the art. The desk is now columns 8–10, the desk chair is (9,1), the pouf (8,3) and the piano bench (9,7). `RoomArtTests` checks that every floor piece stands on a blocked tile.
 
