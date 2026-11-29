@@ -54,7 +54,6 @@ namespace AICompanion.NewUI
         static readonly Color NightShade = RoomLitLights.NightShade;
 
         /// <summary>JUH-239: the gap between the room window and the docked chat box, and the bubble's limits.</summary>
-        const float ChatGap = 10f;
         const int BubbleChars = 140;
         const float BubbleWidth = 0.46f;
         const float BubblePad = 7f;
@@ -863,9 +862,9 @@ namespace AICompanion.NewUI
             // JUH-239: leave space beside the room for the chat box when it shows (shrinking the
             // room down to its minimum if needed); otherwise the chat box sits over its lower edge.
             var chat = HerRoomNow.ChatSeenFrame >= Time.frameCount - 2 ? HerRoomNow.ChatSize : Vector2.zero;
-            var gap = ChatGap * _scale;
+            var gap = HappiTheme.Current.ChatSideGap * _scale;
             var beside = RoomChatDock.FitBeside(area.width, artWidth, pad, chat.x, gap,
-                RoomWindowSize.Min * _scale * ArtAspect, out var besideWidth);
+                RoomWindowSize.Min * _scale * ArtAspect, out var besideWidth, pad + 1f);
             if (beside)
                 artWidth = besideWidth;
             var artHeight = artWidth / ArtAspect;
@@ -1434,6 +1433,18 @@ namespace AICompanion.NewUI
                     yield return new WaitForEndOfFrame();
                     SaveShot(Path.Combine(folder, "walk-" + (frame++).ToString("D3") + ".png"));
                 }
+            }
+
+            foreach (var piece in new[] { "room_bed", "room_hearth_cushion_oatmeal" })
+            {
+                if (!_routine.Request(RoomActivity.Read, _playerWalk.Tile, false, out var goal, _hourOverride, piece))
+                    continue;
+                _herWalk.WalkTo(goal);
+                _herWalk.Tick(60f);
+                _routine.TryNext(Time.unscaledTime, _herWalk.Tile, false, _playerWalk.Tile, RoomActivity.None,
+                    _hourOverride, false, CompanionMoodNow.Effective, out _);
+                yield return new WaitForEndOfFrame();
+                SaveShot(Path.Combine(folder, "reading-" + piece + ".png"));
             }
         }
 
