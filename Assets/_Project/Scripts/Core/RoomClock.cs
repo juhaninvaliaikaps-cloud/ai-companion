@@ -120,6 +120,7 @@ namespace AICompanion.Core
                 if (hour < span.Rise || hour > span.Set)
                     continue;
                 var phase = Phase((float)hour, (float)span.Rise, (float)span.Set);
+                phase.Lamp = LampFor((float)hour, sun);
                 phase.Night = light.Night;
                 return phase;
             }
@@ -140,6 +141,7 @@ namespace AICompanion.Core
                     continue;
                 bestDistance = distance;
                 twilight = Phase((float)hour, (float)span.Rise, (float)span.Set);
+                twilight.Lamp = LampFor((float)hour, sun);
                 twilight.Night = light.Night;
             }
 
@@ -169,6 +171,29 @@ namespace AICompanion.Core
                 Rise = day.SunriseHour + offset * 24d,
                 Set = day.SunsetHour + offset * 24d,
             };
+        }
+
+        /// <summary>
+        /// The lamp stays on through the dark morning: it fades out after sunrise, not before
+        /// dawn, and comes on half an hour before sunset.
+        /// </summary>
+        static float LampFor(float hour, RoomSun sun)
+        {
+            for (var offset = -1; offset <= 1; offset++)
+            {
+                var span = SpanFor(sun, offset);
+                if (!span.HasSunrise)
+                    continue;
+                if (hour < span.Rise || hour > span.Set)
+                    continue;
+                if (hour < span.Rise + 0.5d)
+                    return Mathf.Clamp01((float)((span.Rise + 0.5d - hour) / 0.5d));
+                if (hour >= span.Set - 0.5d)
+                    return Mathf.Clamp01((float)((hour - (span.Set - 0.5d)) / 0.5d));
+                return 0f;
+            }
+
+            return 1f;
         }
 
         static RoomLight Phase(float hour, float sunrise, float sunset)

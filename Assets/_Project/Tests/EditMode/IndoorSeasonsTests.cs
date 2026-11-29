@@ -150,6 +150,18 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void DawnKeepsTheLampOnUntilTheSkyIsBright()
+        {
+            var winter = RoomDaylight.ForDate(Winter, 60.17, 24.94, HelsinkiWinter);
+            var beforeDawn = RoomClock.AtHour(8f, winter);
+            Assert.Greater(beforeDawn.Lamp, 0.9f, "the lamp is still on before dawn");
+            Assert.Less(beforeDawn.Sky.r, 0.2f, "the sky is still dark before dawn");
+
+            var afterSunrise = RoomClock.AtHour(10f, winter);
+            Assert.AreEqual(0f, afterSunrise.Lamp, 0.001f, "the lamp is off once the sky is bright");
+        }
+
+        [Test]
         public void Clock_FollowsTheSunAndKeepsBedtimeFixed()
         {
             var sun = RoomDaylight.ForDate(Winter, 60.17, 24.94, HelsinkiWinter);
