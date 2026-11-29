@@ -152,6 +152,12 @@ namespace AICompanion.Core
         public const string WarmthHigh = "let your warmth and affection for them show in how you respond to what they said, in your own words; don't repeat an affectionate phrase from your earlier replies";
         public const string WarmthLow = "keep it reserved and matter-of-fact, with no affectionate words or effusive encouragement";
 
+        /// <summary>
+        /// JUH-261: low Confidence faded over a long cloud chat (50% to 80% of replies sounded sure of
+        /// herself). Like <see cref="WarmthHigh"/>, it describes the effect, not a phrase to repeat.
+        /// </summary>
+        public const string ConfidenceLow = "let some self-doubt show in how you answer, holding your view loosely and checking that you read them right, in your own words; don't reuse a hedge from your earlier replies";
+
         /// <summary>The instruction for this turn on the local route, or empty.</summary>
         public static string ForLocal(TemperamentAxes axes)
         {
@@ -206,18 +212,21 @@ namespace AICompanion.Core
         /// <summary>
         /// JUH-248: the instruction for this turn on the cloud route (the Cloud AI API), or empty.
         /// The system prompt's lines work there for everything else, so this covers only what a
-        /// cached voice reading still outranked: Warmth at both ends.
+        /// cached voice reading still outranked: Warmth at both ends, and (JUH-261) low Confidence,
+        /// which faded over a long chat. Both in one line when both apply.
         /// </summary>
         public static string ForCloud(TemperamentAxes axes)
         {
             if (axes == null)
                 return string.Empty;
             var warmth = axes.Value(TemperamentAxes.Warmth);
-            if (warmth >= PersonaManner.High)
-                return "(For this reply: " + WarmthHigh + ".)";
-            if (warmth <= PersonaManner.Low)
-                return "(For this reply: " + WarmthLow + ".)";
-            return string.Empty;
+            var warmthRule = warmth >= PersonaManner.High ? WarmthHigh : warmth <= PersonaManner.Low ? WarmthLow : string.Empty;
+            // JUH-261: low Confidence only; the high end held over a long chat.
+            var confidenceRule = axes.Value(TemperamentAxes.Confidence) <= PersonaManner.Low ? ConfidenceLow : string.Empty;
+            if (warmthRule.Length == 0 && confidenceRule.Length == 0)
+                return string.Empty;
+            var both = warmthRule.Length > 0 && confidenceRule.Length > 0;
+            return "(For this reply: " + warmthRule + (both ? "; " : string.Empty) + confidenceRule + ".)";
         }
 
         /// <summary>

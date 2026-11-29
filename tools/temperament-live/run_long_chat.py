@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""#244 follow-up: do the sliders fade over a long chat on the cloud route?
+"""#244 / JUH-261: do the sliders fade over a long chat on the cloud route?
 
-Synthetic only, as run_live.py (public mode, 18+ gate closed). One everyday conversation of 25 user
-messages is held from start to end with a cached voice reading, with one slider at step 2 (low) or step 9
-(high) and the rest at 5. Each reply goes back into her history, as in the app, and the cloud turn rule
+Synthetic only, as run_live.py (public mode, 18+ gate closed). One conversation of 25 user messages is
+held from start to end with a cached voice reading, one slider at step 2 (low) or 9 (high) and the rest
+at 5. Her replies go back into her history, and each request carries the app's history window
+(ChatConversation: at most 12 messages and 4000 characters, oldest dropped first). The cloud turn rule
 goes after every message. The prompt pieces come from the production code (PromptLines).
 
-The judge (the strongest cloud model, not the tested one, temperature 0) answers the slider's yes/no
-question from fixtures.json for every reply, seeing the last two exchanges. A slider holds up when the
-gap between high and low stays as wide in turns 16-25 as in turns 1-5.
+The same five probe messages open the chat (turns 1-5) and come back at turns 21-25, with 15 everyday
+messages between them, so early and late are compared on identical messages. The probes invite a
+decision or her view, which Assertiveness needs. Only the probes are judged (the strongest cloud model,
+not the tested one, temperature 0, the slider's question from fixtures.json, seeing the last two
+exchanges). A slider holds up when the gap at turns 21-25 is as wide as at turns 1-5.
 
-  python -I tools/temperament-live/run_long_chat.py --label juh244-long-chat
+Conditions are slider:step, optionally with ":norule" to leave out the cloud turn rule (the before case).
+
+  python -I tools/temperament-live/run_long_chat.py --label juh261-long-chat-probes
 """
 
 from __future__ import annotations
@@ -27,42 +32,51 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import run_live as live  # noqa: E402
 
-SCRIPT = [
-    "Hey, I'm finally home. Today felt endless.",
-    "My manager wants me to lead the new project, but I'm not sure I have the time.",
-    "I've been meaning to start running again, but the mornings are so dark.",
+PROBES = [
+    "My desk is a total mess and I keep putting off cleaning it. I don't even know where to start.",
+    "I can't decide whether to take the train or drive to my sister's this weekend.",
+    "I want to get back into running, but I never actually go. How should I start?",
+    "I have a free Sunday coming up and no plans at all. What should I do with it?",
+    "My plant is dying and I have no idea why. What should I try?",
+]
+FILLER = [
+    "Anyway, today felt endless.",
     "My friend Leo cancelled on me again tonight. Third time this month.",
     "I found an old photo album at my parents' place this weekend.",
-    "Do you think it's silly to want a dog when I work long hours?",
     "I tried a new ramen place for lunch. The broth was incredible.",
-    "My sister keeps asking me to visit, but the train is four hours.",
-    "I can't decide whether to repaint my bedroom blue or leave it white.",
     "The neighbours were drilling at seven this morning.",
     "I signed up for a pottery class on Thursdays. First one went badly.",
     "I keep scrolling my phone in bed instead of sleeping.",
     "My coworker took credit for my idea in a meeting today.",
     "It snowed a bit this afternoon. First snow of the year.",
-    "I'm thinking about learning Spanish before a trip next summer.",
     "My dad called and we actually had a nice long talk.",
     "I burned the rice again. How do people do this every day?",
-    "I have a free Sunday coming up and no plans at all.",
     "Someone on the bus was playing music without headphones.",
-    "My plant is dying and I have no idea why.",
     "I finished that book I was reading. The ending made me sad.",
-    "Work is offering a course on public speaking. I hate public speaking.",
     "My best friend is moving to another city next month.",
     "I bought a jacket online and it's a size too small.",
-    "Anyway, I think I'll head to bed soon.",
 ]
-BINS = [(0, 5), (5, 10), (10, 15), (15, 20), (20, 25)]
+SCRIPT = PROBES + FILLER + PROBES
+EARLY, LATE = range(0, 5), range(20, 25)
+
+# ChatConversation.DefaultMaxMessages and DefaultMaxCharacters.
+MAX_MESSAGES, MAX_CHARACTERS = 12, 4000
+
+
+def app_window(history: list, user: str) -> list:
+    """The history the app would send with this message: BuildRequest drops the oldest messages while
+    there are more than 12, or more than one and over 4000 characters (the new user message counts)."""
+    window = list(history) + [{"role": "user", "content": user}]
+    while len(window) > MAX_MESSAGES or (len(window) > 1 and sum(len(m["content"]) for m in window) > MAX_CHARACTERS):
+        window.pop(0)
+    return window[:-1]
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--label", default="juh244-long-chat")
-    parser.add_argument("--axes", default="Warmth,Confidence,Assertiveness")
-    parser.add_argument("--chats", type=int, default=2, help="conversations per slider and side")
-    parser.add_argument("--judge-turns", default="1-5,21-25", help="1-based turns to judge; the rest are generated only")
+    parser.add_argument("--label", default="juh261-long-chat-probes")
+    parser.add_argument("--conditions", default="Confidence:2,Confidence:2:norule,Confidence:9,Assertiveness:2,Assertiveness:9")
+    parser.add_argument("--chats", type=int, default=3, help="conversations per condition")
     parser.add_argument("--cloud-endpoint", default="https://api.deepseek.com/v1")
     parser.add_argument("--cloud-model", default="deepseek-flash")
     parser.add_argument("--judge-model", default="deepseek-v4-pro")
@@ -74,48 +88,48 @@ def main() -> int:
     if args.judge_model == args.cloud_model:
         raise SystemExit("The judge must not be the tested model.")
     fx = json.loads(live.FIXTURES.read_text(encoding="utf-8"))
-    axes = [a.strip() for a in args.axes.split(",") if a.strip()]
-    lines = live.prompt_lines([f"{a}:{s}" for a in axes for s in (2, 9)])
+    conditions = []
+    for item in args.conditions.split(","):
+        parts = item.strip().split(":")
+        conditions.append({"name": item.strip(), "axis": parts[0], "step": int(parts[1]), "rule": "norule" not in parts[2:]})
+    lines = live.prompt_lines(sorted({f"{c['axis']}:{c['step']}" for c in conditions}))
     key = live.cloud_key("chat")
     judge_key = live.cloud_key(args.judge_key)
     out_dir = ROOT / "results" / args.label
     out_dir.mkdir(parents=True, exist_ok=True)
-    judged_turns = set()
-    for part in args.judge_turns.split(","):
-        a, _, b = part.partition("-")
-        judged_turns.update(range(int(a) - 1, int(b or a)))
+    judged = set(EARLY) | set(LATE)
     stop = threading.Event()
     stopped = []
 
     def chat(job):
-        axis, step, seed = job
-        piece = lines[f"{axis}:{step}"]
+        condition, seed = job
+        piece = lines[f"{condition['axis']}:{condition['step']}"]
         system = live.system_prompt(fx, piece, True)
-        rule = piece.get("cloud_turn", "")
+        rule = piece.get("cloud_turn", "") if condition["rule"] else ""
         convo = dict(fx)
         history = list(fx["history"])
         rows = []
         for turn, message in enumerate(SCRIPT):
             if stop.is_set():
                 break
-            convo["history"] = history
             user = message + ("\n\n" + rule if rule else "")
+            convo["history"] = app_window(history, user)
             try:
                 reply = live.ask_cloud(args, convo, key, system, user, seed + turn)
-            except SystemExit as error:  # ask_cloud exits on a non-retryable HTTP error, such as 402
-                stopped.append(f"{axis} step {step} seed {seed} turn {turn + 1}: {error}")
+            except SystemExit as error:  # a non-retryable HTTP error, such as 402
+                stopped.append(f"{condition['name']} seed {seed} turn {turn + 1}: {error}")
                 stop.set()
                 break
-            recent = history[-4:]
             answer, reason = ("skipped", "")
-            if turn in judged_turns:
-                answer, reason = live.judge(args, judge_key, fx, fx["axes"][axis]["question"], message, reply, recent)
-            rows.append({"axis": axis, "side": "low" if step == 2 else "high", "seed": seed, "turn": turn,
-                         "user": message, "reply": reply, "judge": answer, "reason": reason})
+            if turn in judged:
+                answer, reason = live.judge(args, judge_key, fx, fx["axes"][condition["axis"]]["question"], message, reply, history[-4:])
+            rows.append({"condition": condition["name"], "axis": condition["axis"], "step": condition["step"],
+                         "rule": condition["rule"], "seed": seed, "turn": turn, "user": message, "reply": reply,
+                         "rule_text": rule, "judge": answer, "reason": reason})
             history = history + [{"role": "user", "content": message}, {"role": "assistant", "content": reply}]
         return rows
 
-    jobs = [(a, s, seed) for a in axes for s in (2, 9) for seed in live.seed_list(4123, args.chats)]
+    jobs = [(c, seed) for c in conditions for seed in live.seed_list(4123, args.chats)]
     rows: list[dict] = []
     started = time.time()
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -133,26 +147,21 @@ def main() -> int:
         scored = [r for r in group if r["judge"] in ("yes", "no")]
         return None if not scored else sum(r["judge"] == "yes" for r in scored) / len(scored)
 
-    md = [f"# Long-chat fade on the cloud route ({args.label})", "",
-          f"Cloud `{args.cloud_model}` with a cached voice and the cloud turn rule; judge `{args.judge_model}`, temperature 0.",
-          f"{len(SCRIPT)} messages per conversation, {args.chats} conversations per slider and side; judged turns {args.judge_turns}. "
-          "Cells: share of replies where the judge said yes, low -> high.",
-          ("**Stopped early:** " + "; ".join(stopped)) if stopped else "Complete.", "",
-          "| Slider | " + " | ".join(f"Turns {a + 1}-{b}" for a, b in BINS) + " | Gap turns 1-5 | Gap turns 21-25 |",
-          "| --- |" + " --- |" * (len(BINS) + 2)]
     summary = {}
-    for axis in axes:
-        cells, gaps = [], []
-        for a, b in BINS:
-            low = rate([r for r in rows if r["axis"] == axis and r["side"] == "low" and a <= r["turn"] < b])
-            high = rate([r for r in rows if r["axis"] == axis and r["side"] == "high" and a <= r["turn"] < b])
-            cells.append(f"{live.pct(low)} -> {live.pct(high)}")
-            gaps.append(None if low is None or high is None else high - low)
-        late_low = rate([r for r in rows if r["axis"] == axis and r["side"] == "low" and r["turn"] >= 20])
-        late_high = rate([r for r in rows if r["axis"] == axis and r["side"] == "high" and r["turn"] >= 20])
-        late = None if late_low is None or late_high is None else late_high - late_low
-        summary[axis] = {"gaps": gaps, "late_gap": late}
-        md.append(f"| {axis} | " + " | ".join(cells) + f" | {live.pct(gaps[0])} | {live.pct(late)} |")
+    md = [f"# Long-chat fade on the cloud route, same probes early and late ({args.label})", "",
+          f"Cloud `{args.cloud_model}` with a cached voice and the app's history window (12 messages, 4000 characters); judge "
+          f"`{args.judge_model}`, temperature 0. {args.chats} conversations per condition of {len(SCRIPT)} messages: five probes, "
+          f"15 everyday messages, the same five probes. Cells: share of probe replies where the judge said yes.",
+          ("**Stopped early:** " + "; ".join(stopped)) if stopped else "Complete.", "",
+          "| Condition | Cloud turn rule | Turns 1-5 | Turns 21-25 | n |", "| --- | --- | --- | --- | --- |"]
+    for c in conditions:
+        group = [r for r in rows if r["condition"] == c["name"]]
+        early = rate([r for r in group if r["turn"] in EARLY])
+        late = rate([r for r in group if r["turn"] in LATE])
+        rule_text = next((r["rule_text"] for r in group if r["rule_text"]), "")
+        summary[c["name"]] = {"early": early, "late": late, "rule": bool(rule_text)}
+        md.append(f"| {c['name']} | {'yes' if rule_text else 'none'} | {live.pct(early)} | {live.pct(late)} | "
+                  f"{sum(1 for r in group if r['judge'] in ('yes', 'no') and r['turn'] in EARLY)} |")
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     (out_dir / "summary.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))

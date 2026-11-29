@@ -1,0 +1,27 @@
+{
+  "Confidence:2": {
+    "early": 0.0,
+    "late": 0.0,
+    "rule": true
+  },
+  "Confidence:2:norule": {
+    "early": 0.26666666666666666,
+    "late": 0.5333333333333333,
+    "rule": false
+  },
+  "Confidence:9": {
+    "early": 1.0,
+    "late": 1.0,
+    "rule": false
+  },
+  "Assertiveness:2": {
+    "early": 0.0,
+    "late": 0.0,
+    "rule": false
+  },
+  "Assertiveness:9": {
+    "early": 0.4666666666666667,
+    "late": 0.4666666666666667,
+    "rule": false
+  }
+}
