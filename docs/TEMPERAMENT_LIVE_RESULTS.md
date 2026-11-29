@@ -376,3 +376,28 @@ The new Confidence line also applies outside intimate scenes. `results/juh247-co
 | local | cached | 0% | 100% | noticeable |
 
 Before, cloud with a cached voice read 100% → 100% (JUH-248). Noise is 0% in every cell.
+
+### JUH-248: chat lines for Warmth and Energy, stricter low Directness and Assertiveness (2026-11-29)
+
+Changes (`PersonaManner.ConversationLine`, after the voice block; the mood engine is unchanged): Warmth and Energy lines at the ends, and stricter low lines for Directness ("your first sentence holds no opinion or recommendation") and Assertiveness ("Do not propose a specific action or plan of your own"). Same fixtures, 20 replies a cell, `deepseek-v4-pro` judging. Results: `results/juh248-chat-lines/`; "before" is `results/juh248-12b/`.
+
+**With a cached voice** (the path these changes are for):
+
+| Model | Slider | Before (low → high) | After (low → high) | Noise after | Verdict after |
+| --- | --- | --- | --- | --- | --- |
+| cloud | Warmth | prompt identical | 20% → 40% | 0% | **not noticeable** |
+| cloud | Energy | prompt identical | 0% → 50% | 0% | noticeable |
+| cloud | Directness | 70% → 100% | 55% → 100% | 10% | weak |
+| cloud | Assertiveness | 40% → 80% | **0% → 95%** | 0% | **noticeable** |
+| local | Warmth | prompt identical | 35% → 100% | 0% | noticeable |
+| local | Energy | prompt identical | 0% → 100% | 20% | noticeable |
+| local | Directness | 15% → 85% | 40% → 85% | 30% | weak |
+| local | Assertiveness | 0% → 95% | 0% → 95% | 0% | noticeable |
+
+**Without a cached voice** nothing got worse: every cell is still noticeable. Cloud Warmth 20% → 80% became 0% → 85%, cloud Assertiveness 15% → 100% became 0% → 100%, and cloud Directness 50% → 100% became 30% → 100%.
+
+- **Assertiveness is fixed on cloud with a cached voice** (0% → 95%, from weak).
+- **Energy and Warmth now reach chat with a cached voice.** Both work on local. On cloud, Energy works but only half the high-end replies read as lively, and **cloud Warmth is still not noticeable**: at the high end only 40% of replies are clearly affectionate, and 20% at the low end. deepseek-flash seems to keep the voice reading's tone over the Warmth line.
+- **Directness with a cached voice is still weak on both.** Cloud's low end improved (70% → 55% open with their take), but more than half still do. Local's low end went from 15% to 40%, but its noise is 30%, so that cell can't tell a real change from chance.
+
+**Left open:** cloud Warmth and both Directness cells with a cached voice. The next try would be a per-turn rule for the cloud route too, or wording in the voice block itself (`VoicePrompt.Block` changes need Jussi's OK). The in-between steps (3, 4, 7, 8) and the long-chat fade check are still not measured.
