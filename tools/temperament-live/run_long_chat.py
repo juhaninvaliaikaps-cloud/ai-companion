@@ -19,6 +19,7 @@ import argparse
 import concurrent.futures
 import json
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -59,8 +60,9 @@ BINS = [(0, 5), (5, 10), (10, 15), (15, 20), (20, 25)]
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--label", default="juh244-long-chat")
-    parser.add_argument("--axes", default="Warmth,Confidence,Assertiveness,Directness,Curiosity")
-    parser.add_argument("--chats", type=int, default=3, help="conversations per slider and side")
+    parser.add_argument("--axes", default="Warmth,Confidence,Assertiveness")
+    parser.add_argument("--chats", type=int, default=2, help="conversations per slider and side")
+    parser.add_argument("--judge-turns", default="1-5,21-25", help="1-based turns to judge; the rest are generated only")
     parser.add_argument("--cloud-endpoint", default="https://api.deepseek.com/v1")
     parser.add_argument("--cloud-model", default="deepseek-flash")
     parser.add_argument("--judge-model", default="deepseek-v4-pro")
@@ -78,6 +80,12 @@ def main() -> int:
     judge_key = live.cloud_key(args.judge_key)
     out_dir = ROOT / "results" / args.label
     out_dir.mkdir(parents=True, exist_ok=True)
+    judged_turns = set()
+    for part in args.judge_turns.split(","):
+        a, _, b = part.partition("-")
+        judged_turns.update(range(int(a) - 1, int(b or a)))
+    stop = threading.Event()
+    stopped = []
 
     def chat(job):
         axis, step, seed = job
@@ -88,11 +96,20 @@ def main() -> int:
         history = list(fx["history"])
         rows = []
         for turn, message in enumerate(SCRIPT):
+            if stop.is_set():
+                break
             convo["history"] = history
             user = message + ("\n\n" + rule if rule else "")
-            reply = live.ask_cloud(args, convo, key, system, user, seed + turn)
+            try:
+                reply = live.ask_cloud(args, convo, key, system, user, seed + turn)
+            except SystemExit as error:  # ask_cloud exits on a non-retryable HTTP error, such as 402
+                stopped.append(f"{axis} step {step} seed {seed} turn {turn + 1}: {error}")
+                stop.set()
+                break
             recent = history[-4:]
-            answer, reason = live.judge(args, judge_key, fx, fx["axes"][axis]["question"], message, reply, recent)
+            answer, reason = ("skipped", "")
+            if turn in judged_turns:
+                answer, reason = live.judge(args, judge_key, fx, fx["axes"][axis]["question"], message, reply, recent)
             rows.append({"axis": axis, "side": "low" if step == 2 else "high", "seed": seed, "turn": turn,
                          "user": message, "reply": reply, "judge": answer, "reason": reason})
             history = history + [{"role": "user", "content": message}, {"role": "assistant", "content": reply}]
@@ -104,7 +121,10 @@ def main() -> int:
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
         for part in pool.map(chat, jobs):
             rows.extend(part)
-    print(f"{len(rows)} replies in {time.time() - started:.0f} s", flush=True)
+    print(f"{len(rows)} replies in {time.time() - started:.0f} s; judged {sum(r['judge'] in ('yes', 'no') for r in rows)}, "
+          f"judge errors {sum(r['judge'] == 'error' for r in rows)}", flush=True)
+    if stopped:
+        print("STOPPED: " + "; ".join(stopped), flush=True)
     with (out_dir / "replies.jsonl").open("w", encoding="utf-8") as f:
         for row in rows:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -115,8 +135,10 @@ def main() -> int:
 
     md = [f"# Long-chat fade on the cloud route ({args.label})", "",
           f"Cloud `{args.cloud_model}` with a cached voice and the cloud turn rule; judge `{args.judge_model}`, temperature 0.",
-          f"{len(SCRIPT)} messages per conversation, {args.chats} conversations per slider and side. Cells: share of replies where the judge said yes, low -> high.", "",
-          "| Slider | " + " | ".join(f"Turns {a + 1}-{b}" for a, b in BINS) + " | Gap first 5 | Gap last 10 |",
+          f"{len(SCRIPT)} messages per conversation, {args.chats} conversations per slider and side; judged turns {args.judge_turns}. "
+          "Cells: share of replies where the judge said yes, low -> high.",
+          ("**Stopped early:** " + "; ".join(stopped)) if stopped else "Complete.", "",
+          "| Slider | " + " | ".join(f"Turns {a + 1}-{b}" for a, b in BINS) + " | Gap turns 1-5 | Gap turns 21-25 |",
           "| --- |" + " --- |" * (len(BINS) + 2)]
     summary = {}
     for axis in axes:
@@ -126,8 +148,8 @@ def main() -> int:
             high = rate([r for r in rows if r["axis"] == axis and r["side"] == "high" and a <= r["turn"] < b])
             cells.append(f"{live.pct(low)} -> {live.pct(high)}")
             gaps.append(None if low is None or high is None else high - low)
-        late_low = rate([r for r in rows if r["axis"] == axis and r["side"] == "low" and r["turn"] >= 15])
-        late_high = rate([r for r in rows if r["axis"] == axis and r["side"] == "high" and r["turn"] >= 15])
+        late_low = rate([r for r in rows if r["axis"] == axis and r["side"] == "low" and r["turn"] >= 20])
+        late_high = rate([r for r in rows if r["axis"] == axis and r["side"] == "high" and r["turn"] >= 20])
         late = None if late_low is None or late_high is None else late_high - late_low
         summary[axis] = {"gaps": gaps, "late_gap": late}
         md.append(f"| {axis} | " + " | ".join(cells) + f" | {live.pct(gaps[0])} | {live.pct(late)} |")
