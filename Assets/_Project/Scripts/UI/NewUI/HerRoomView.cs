@@ -572,7 +572,7 @@ namespace AICompanion.NewUI
             for (var i = 0; i < _tinted.Count; i++)
                 _tinted[i].color = light.Tint;
             _sky.color = RoomLighting.SkyTint(light.Sky);
-            _beam.Set(hour);
+            _beam.Set(sun, hour);
 
             var shade = RoomLighting.Shade(light.Tint);
             var lamp = Mathf.Clamp01(light.Lamp);

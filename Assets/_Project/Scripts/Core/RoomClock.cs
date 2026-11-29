@@ -92,12 +92,12 @@ namespace AICompanion.Core
         {
             hour = Mathf.Repeat(hour, 24f);
             var light = new RoomLight();
+            light.Night = hour >= NightStartHour || hour < NightEndHour;
             if (sun.PolarDay)
             {
                 light.Tint = DayTint;
                 light.Sky = DaySky;
                 light.Lamp = 0f;
-                light.Night = hour >= NightStartHour || hour < NightEndHour;
                 return light;
             }
 
@@ -106,20 +106,42 @@ namespace AICompanion.Core
                 light.Tint = NightTint;
                 light.Sky = NightSky;
                 light.Lamp = 1f;
-                light.Night = hour >= NightStartHour || hour < NightEndHour;
                 return light;
             }
 
-            var sunrise = Mathf.Clamp((float)sun.SunriseHour, 0f, 24f);
-            var sunset = Mathf.Clamp((float)sun.SunsetHour, 0f, 24f);
-            var dawn = Mathf.Max(0f, sunrise - 1.5f);
+            // A solar interval can cross midnight (a Lapland June sunset is after midnight).
+            // Look at yesterday, today and tomorrow so both sides of midnight use one interval.
+            for (var offset = -1; offset <= 1; offset++)
+            {
+                var date = sun.Date.AddDays(offset);
+                var day = RoomDaylight.ForDate(date, sun.Latitude, sun.Longitude,
+                    TimeSpan.FromHours(sun.UtcOffsetHours));
+                if (!day.HasSunrise)
+                    continue;
+                var rise = day.SunriseHour + offset * 24d;
+                var set = day.SunsetHour + offset * 24d;
+                if (hour < rise || hour > set)
+                    continue;
+                var phase = Phase((float)hour, (float)rise, (float)set);
+                phase.Night = light.Night;
+                return phase;
+            }
+
+            light.Tint = NightTint;
+            light.Sky = NightSky;
+            light.Lamp = 1f;
+            return light;
+        }
+
+        static RoomLight Phase(float hour, float sunrise, float sunset)
+        {
+            var light = new RoomLight();
+            var dawn = sunrise - 1.5f;
             var morning = sunrise;
-            var dayStart = Mathf.Min(24f, sunrise + 1.5f);
+            var dayStart = sunrise + 1.5f;
             var dayEnd = Mathf.Max(dayStart, sunset - 1.5f);
             var dusk = Mathf.Max(dayEnd, sunset);
-            var night = Mathf.Min(24f, sunset + 1.5f);
-            if (night <= dusk)
-                night = Mathf.Min(24f, dusk + 0.01f);
+            var night = sunset + 1.5f;
 
             if (hour < dawn)
                 Set(ref light, NightTint, NightSky);
@@ -140,8 +162,10 @@ namespace AICompanion.Core
             else
                 Set(ref light, NightTint, NightSky);
 
-            light.Lamp = LampLevel(hour, sunset - 0.5f, sunrise + 0.5f);
-            light.Night = hour >= NightStartHour || hour < NightEndHour;
+            // The lamp starts half an hour before this solar sunset.
+            light.Lamp = hour >= sunset - 0.5f
+                ? Mathf.Clamp01((hour - (sunset - 0.5f)) / 0.5f)
+                : 0f;
             return light;
         }
 

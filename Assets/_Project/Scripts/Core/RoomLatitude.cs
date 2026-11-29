@@ -94,19 +94,22 @@ namespace AICompanion.Core
             return new RoomGeo(DefaultLatitude, DefaultLongitude);
         }
 
-        /// <summary>
-        /// Resolve the automatic region or the manual latitude. Manual longitude is the local
-        /// time zone's standard meridian (15 degrees per offset hour); latitude is what the user
-        /// controls, and the UI says so.
-        /// </summary>
+        /// <summary>Manual coordinates using the zone's base offset, not the current DST offset.</summary>
+        public static RoomGeo ManualGeo(float manualLatitude, TimeSpan baseOffset)
+        {
+            var latitude = Math.Min(90d, Math.Max(-90d, manualLatitude));
+            return new RoomGeo(latitude, Math.Min(180d, Math.Max(-180d, baseOffset.TotalHours * 15d)));
+        }
+
+        /// <summary>Resolve the automatic region or the manual latitude. Manual longitude is the local
+        /// time zone's standard meridian (15 degrees per base-offset hour), not the DST-adjusted
+        /// clock; the solar calculation applies the date's own offset separately.</summary>
         public static RoomGeo Resolve(string mode, float manualLatitude, out string source)
         {
             if (string.Equals(mode, Manual, StringComparison.OrdinalIgnoreCase))
             {
-                var latitude = Math.Min(90d, Math.Max(-90d, manualLatitude));
-                var offset = TimeZoneInfo.Local.GetUtcOffset(DateTime.Now).TotalHours;
                 source = "manual";
-                return new RoomGeo(latitude, Math.Min(180d, Math.Max(-180d, offset * 15d)));
+                return ManualGeo(manualLatitude, TimeZoneInfo.Local.BaseUtcOffset);
             }
 
             var country = CurrentCountry();

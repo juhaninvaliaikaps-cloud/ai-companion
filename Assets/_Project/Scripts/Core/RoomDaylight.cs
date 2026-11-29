@@ -7,6 +7,7 @@ namespace AICompanion.Core
         public DateTime Date;
         public double Latitude;
         public double Longitude;
+        public double UtcOffsetHours;
         public double SunriseHour;
         public double SunsetHour;
         public bool PolarDay;
@@ -44,6 +45,7 @@ namespace AICompanion.Core
                 Date = date,
                 Latitude = latitude,
                 Longitude = longitude,
+                UtcOffsetHours = utcOffset.TotalHours,
             };
 
             if (cosHour >= 1d)

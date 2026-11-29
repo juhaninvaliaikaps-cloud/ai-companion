@@ -50,6 +50,44 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void LaplandMidnight_StaysInTheSameSolarDusk()
+        {
+            var sun = RoomDaylight.ForDate(Summer, 65.5, 25.7, HelsinkiSummer);
+            Assert.Greater(sun.SunsetHour, 24d, "the June sun sets after midnight");
+
+            var before = RoomClock.AtHour(23.99f, sun);
+            var after = RoomClock.AtHour(0.01f, sun);
+            Assert.Less(Math.Abs(before.Sky.r - after.Sky.r), 0.1f, "no sky jump at midnight");
+            Assert.Less(Math.Abs(before.Tint.r - after.Tint.r), 0.1f, "no tint jump at midnight");
+            Assert.Greater(before.Sky.r, 0.1f, "the midnight sky is still dusk, not night");
+            Assert.Greater(RoomLighting.Sun(sun, 0.01f), 0f, "the sun beam crosses midnight");
+        }
+
+        [Test]
+        public void PolarNightAndAfterSunset_HaveNoDirectSun()
+        {
+            var polar = RoomDaylight.ForDate(Winter, 78, 15, TimeSpan.FromHours(1));
+            Assert.IsTrue(polar.PolarNight);
+            Assert.AreEqual(0f, RoomLighting.Sun(polar, 12f), 0.001f, "no noon beam in polar night");
+            Assert.Less(RoomClock.AtHour(12f, polar).Sky.r, 0.2f, "the polar-night sky is dark");
+
+            var winter = RoomDaylight.ForDate(Winter, 60.17, 24.94, HelsinkiWinter);
+            Assert.AreEqual(0f, RoomLighting.Sun(winter, 20f), 0.001f, "no beam after sunset");
+        }
+
+        [Test]
+        public void ManualLongitude_UsesTheZoneBaseOffset()
+        {
+            var summer = RoomLatitude.ManualGeo(60f, TimeSpan.FromHours(2));
+            Assert.AreEqual(30d, summer.Longitude, 0.001d, "Finland's standard meridian stays 30E in summer");
+            Assert.AreEqual(60d, summer.Latitude, 0.001d);
+
+            var east = RoomDaylight.ForDate(Summer, 60.17, 30d, HelsinkiSummer);
+            Assert.IsTrue(east.HasSunrise);
+            Assert.AreEqual(3.5, east.SunriseHour, 0.35, "date-specific UTC+3 is still applied to the sun");
+        }
+
+        [Test]
         public void PolarDayAndNight_AreClamped()
         {
             var day = RoomDaylight.ForDate(Summer, 78, 15, TimeSpan.FromHours(1));
