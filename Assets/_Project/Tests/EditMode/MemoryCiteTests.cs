@@ -83,35 +83,13 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
-        public void Verify_RejectsAnEntrySavedThisSessionFromWhatTheUserSaid()
-        {
-            var sources = new ChatMemorySources("memory-happi.json");
-            sources.Add("id1", "The user bought a teal Vespa.", false, false, savedThisSession: true);
-            var spans = new List<MemoryCiteSpan> { new MemoryCiteSpan { Alias = 1, Phrase = "your teal Vespa" } };
-
-            Assert.IsNull(sources.Verify("How is your teal Vespa?", spans,
-                new[] { "I bought a teal Vespa today.", "Guess what I rode?" }, null));
-        }
-
-        [Test]
-        public void Verify_AcceptsAnOlderEntryEvenWhenTheUserNamedIt()
+        public void Verify_RejectsWhatTheUserSaidThisSession()
         {
             var sources = Sources("The neighbour restores a teal Vespa.");
             var spans = new List<MemoryCiteSpan> { new MemoryCiteSpan { Alias = 1, Phrase = "your teal Vespa" } };
 
-            var links = sources.Verify("How is your teal Vespa?", spans, new[] { "Remember the teal Vespa?" }, null);
-
-            Assert.AreEqual("id1", links[0].id);
-        }
-
-        [Test]
-        public void SavedSince_TreatsChangedOrUnreadableStampsAsNew()
-        {
-            var start = new System.DateTime(2026, 11, 28, 20, 0, 0, System.DateTimeKind.Utc);
-            Assert.IsFalse(MemoryChatProvider.SavedSince(start, "2026-11-24T18:00:00Z", ""));
-            Assert.IsTrue(MemoryChatProvider.SavedSince(start, "2026-11-24T18:00:00Z", "2026-11-28T21:00:00.0000000Z"));
-            Assert.IsTrue(MemoryChatProvider.SavedSince(start, "not a date"));
-            Assert.IsFalse(MemoryChatProvider.SavedSince(start));
+            Assert.IsNull(sources.Verify("How is your teal Vespa?", spans,
+                new[] { "I bought a teal Vespa today.", "Guess what I rode?" }, null));
         }
 
         [Test]

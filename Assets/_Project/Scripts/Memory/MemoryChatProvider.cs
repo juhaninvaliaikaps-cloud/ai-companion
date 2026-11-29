@@ -54,39 +54,6 @@ namespace AICompanion.Memory
             get { return _inner.IsConfigured; }
         }
 
-        /// <summary>
-        /// JUH-221: when this app session began. An entry saved or changed after it may hold what
-        /// the user said in this chat, so its citations are checked against the user's words.
-        /// </summary>
-        public DateTime SessionStartUtc { get; set; } = AppStartUtc();
-
-        static DateTime AppStartUtc()
-        {
-            try
-            {
-                return System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime();
-            }
-            catch (Exception)
-            {
-                return DateTime.UtcNow;
-            }
-        }
-
-        /// <summary>True when any stamp is at or after <paramref name="sessionStartUtc"/>. Unreadable stamps count as new; empty ones as old.</summary>
-        public static bool SavedSince(DateTime sessionStartUtc, params string[] stamps)
-        {
-            foreach (var stamp in stamps)
-            {
-                if (string.IsNullOrWhiteSpace(stamp))
-                    continue;
-                if (!DateTime.TryParse(stamp, System.Globalization.CultureInfo.InvariantCulture,
-                        System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var when)
-                    || when >= sessionStartUtc)
-                    return true;
-            }
-            return false;
-        }
-
         public bool IsLocal
         {
             get { return string.Equals(_inner.ProviderId, ChatDefaults.LocalId, StringComparison.OrdinalIgnoreCase); }
@@ -166,11 +133,9 @@ namespace AICompanion.Memory
             var sources = request.MemorySources != null && !extraction && store != null
                 ? new AICompanion.Core.ChatMemorySources(System.IO.Path.GetFileName(store.Path)) : null;
             Func<MemoryEntry, string> memoryRef = sources == null ? null
-                : entry => sources.Add(entry.id, entry.text, false, entry.isPrivate,
-                    SavedSince(SessionStartUtc, entry.createdAtUtc, entry.updatedAtUtc));
+                : entry => sources.Add(entry.id, entry.text, false, entry.isPrivate);
             Func<TimelineEntry, string> timelineRef = sources == null ? null
-                : entry => sources.Add(entry.id, entry.summary, true, entry.isPrivate,
-                    SavedSince(SessionStartUtc, entry.createdAtUtc, entry.updatedAtUtc, entry.lastSeenAtUtc));
+                : entry => sources.Add(entry.id, entry.summary, true, entry.isPrivate);
             var memoryBlock = MemoryPrompt.Build(memories, DateTime.UtcNow, memoryRef);
             var timelineBlock = MemoryPrompt.BuildTimeline(timelineHits, DateTime.UtcNow, timelineRef);
             if (memoryBlock.Length > 0 && !extraction)
@@ -214,9 +179,12 @@ namespace AICompanion.Memory
                 request.MemorySources(sources);
                 builder.Append("\n\n").Append(InlineCiteInstruction);
                 // Local models follow the newest turn more than the system prompt (JUH-122).
+                // Earlier replies keep their citations on the local route only; the transcript stays clean.
                 if (IsLocal)
+                {
+                    messages = WithHistoryCitations(messages, request.HistoryMemoryLinks, sources);
                     messages = WithReminder(messages, InlineCiteReminder);
-                messages = WithHistoryCitations(messages, request.HistoryMemoryLinks, sources);
+                }
             }
 
             return new ChatRequest

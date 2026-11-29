@@ -93,6 +93,60 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public async Task RibbonReply_WithAClashSpanAndAMemorySpan_LinksBothAndNeverShowsAMarker()
+        {
+            _store.AddFact("Likes coffee with oat milk", privateMode: false);
+            var inner = new FakeProvider(ChatDefaults.LocalId)
+            {
+                Deltas = new[]
+                {
+                    "<animation emotion=\"happy\" />", "\nI'm not [[cla", "sh:hints-not-demands]]saying you must[[/cl",
+                    "ash]], but your [[me", "m:r1]]oat milk[[/mem", "]] is waiting."
+                }
+            };
+            var provider = new MemoryChatProvider(inner, _store);
+            var conversation = new ChatConversation();
+            var exchange = new ChatExchange(conversation) { IncludeMemoryLinks = true, ClashAllowedId = "hints-not-demands" };
+            var spoken = new List<string>();
+            exchange.SpokenDelta = spoken.Add;
+
+            var result = await exchange.Run(provider, "coffee?", "Be kind.", .5f, 128, CancellationToken.None);
+
+            const string clean = "I'm not saying you must, but your oat milk is waiting.";
+            Assert.AreEqual(clean, result.Text);
+            Assert.AreEqual(clean, conversation.Lines[1].Text);
+            // Spoken pieces are the same pieces the transcript received while streaming.
+            Assert.AreEqual(clean, string.Concat(spoken).Trim());
+            foreach (var piece in spoken)
+                StringAssert.DoesNotContain("[[", piece);
+            var links = conversation.Lines[1].MemoryLinks;
+            Assert.AreEqual(2, links.Count);
+            Assert.IsFalse(links[0].clash);
+            Assert.AreEqual("oat milk", links[0].phrase);
+            Assert.IsTrue(links[1].clash);
+            Assert.AreEqual("saying you must", links[1].phrase);
+        }
+
+        [Test]
+        public async Task RibbonRecall_CloudRouteKeepsTheHistoryPlain()
+        {
+            _store.AddFact("Likes coffee with oat milk", privateMode: false);
+            var inner = new FakeProvider(ChatDefaults.GrokId)
+            {
+                Deltas = new[] { "<animation emotion=\"happy\" />", "\nYour [[mem:r1]]oat milk[[/mem]] again?" }
+            };
+            var provider = new MemoryChatProvider(inner, _store);
+            var conversation = new ChatConversation();
+            var exchange = new ChatExchange(conversation) { IncludeMemoryLinks = true };
+
+            await exchange.Run(provider, "coffee?", "Be kind.", .5f, 128, CancellationToken.None);
+            await exchange.Run(provider, "More coffee?", "Be kind.", .5f, 128, CancellationToken.None);
+
+            Assert.AreEqual(1, conversation.Lines[1].MemoryLinks.Count);
+            Assert.AreEqual("Your oat milk again?", inner.LastRequest.Messages[1].Content);
+        }
+
+        [Test]
         public async Task RibbonRecall_LocalRouteGetsTheReminderAndSkipsWhatTheUserSaidThisSession()
         {
             _store.AddFact("Likes coffee with oat milk", privateMode: false);
@@ -110,32 +164,13 @@ namespace AICompanion.Tests.EditMode
             StringAssert.EndsWith(MemoryChatProvider.InlineCiteReminder, outgoing);
             Assert.AreEqual(1, conversation.Lines[1].MemoryLinks.Count);
 
-            // The fact was saved during this session (by the test), so once the user has said the
-            // detail, repeating it is not a recollection.
+            // Once the user has said the detail in this session, repeating it is not a recollection.
             await exchange.Run(provider, "I switched to oat milk in my coffee last week.", "Be kind.", .5f, 128, CancellationToken.None);
 
             // The earlier reply keeps its citation in the request, numbered for this turn.
             Assert.AreEqual("Your [[mem:r1]]oat milk[[/mem]] again?", inner.LastRequest.Messages[1].Content);
             Assert.AreEqual("Your oat milk again?", conversation.Lines[3].Text);
             Assert.IsTrue(conversation.Lines[3].MemoryLinks == null || conversation.Lines[3].MemoryLinks.Count == 0);
-        }
-
-        [Test]
-        public async Task RibbonRecall_CreditsAnOlderMemoryEvenWhenTheUserNamedItThisSession()
-        {
-            _store.AddFact("Likes coffee with oat milk", privateMode: false);
-            var inner = new FakeProvider(ChatDefaults.LocalId)
-            {
-                Deltas = new[] { "<animation emotion=\"happy\" />", "\nYour [[mem:r1]]oat milk[[/mem]] again?" }
-            };
-            // Everything in the store predates this session.
-            var provider = new MemoryChatProvider(inner, _store) { SessionStartUtc = DateTime.UtcNow.AddHours(1) };
-            var conversation = new ChatConversation();
-            var exchange = new ChatExchange(conversation) { IncludeMemoryLinks = true };
-
-            await exchange.Run(provider, "Remember my coffee with oat milk?", "Be kind.", .5f, 128, CancellationToken.None);
-
-            Assert.AreEqual(1, conversation.Lines[1].MemoryLinks.Count);
         }
 
         [Test]
