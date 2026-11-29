@@ -12,7 +12,7 @@ namespace AICompanion.Core
     /// </summary>
     public sealed class RoomRoutine
     {
-        public const int ActivityCount = 8;
+        public const int ActivityCount = 9;
 
         /// <summary>How much less likely she is to do the same thing twice in a row.</summary>
         public const float RepeatFactor = 0.2f;
@@ -127,11 +127,32 @@ namespace AICompanion.Core
         {
             target = default(RoomTile);
             RoomSlot slot;
-            if (night || activity == RoomActivity.None || activity == RoomActivity.Sleep
+            if (night || activity == RoomActivity.None || activity == RoomActivity.Sleep || activity == RoomActivity.SitWithYou
                 || !_slots.TryGet(activity, out slot) || Taken(slot, player))
                 return false;
             _doing = RoomActivity.None;
             _heading = activity;
+            target = slot.Stand;
+            return true;
+        }
+
+        /// <summary>
+        /// JUH-250: she comes to sit beside the player on the rug (<see cref="RoomNotice"/> decided it).
+        /// She drops what she is doing and walks to <see cref="RoomSlots.BesideYou"/>. Refused at night
+        /// (bedtime wins, see <see cref="RoomBedtime"/>), or when this room has no spot beside him.
+        /// </summary>
+        public bool Join(bool night, out RoomTile target)
+        {
+            target = default(RoomTile);
+            RoomSlot slot;
+            if (night || !_slots.TryGet(RoomActivity.SitWithYou, out slot))
+                return false;
+            if (_doing == RoomActivity.SitWithYou)
+                return false;
+            if (_doing != RoomActivity.None)
+                _last = _doing;
+            _doing = RoomActivity.None;
+            _heading = RoomActivity.SitWithYou;
             target = slot.Stand;
             return true;
         }
@@ -200,7 +221,7 @@ namespace AICompanion.Core
 
         /// <summary>
         /// How likely each activity is now (index = <see cref="RoomActivity"/>; None is a stroll).
-        /// Sleep is never picked here: bedtime handles it.
+        /// Sleep is never picked here: bedtime handles it. Nor is sitting beside him: <see cref="RoomNotice"/> decides that.
         /// </summary>
         public static void Weights(float hour, CompanionMood mood, RoomActivity last, RoomActivity playerDoing, float[] weights)
         {
@@ -261,6 +282,7 @@ namespace AICompanion.Core
             if (playerDoing != RoomActivity.None)
                 weights[(int)playerDoing] = 0f;
             weights[(int)RoomActivity.Sleep] = 0f;
+            weights[(int)RoomActivity.SitWithYou] = 0f;
         }
 
         static void Set(float[] w, float stroll, float sit, float read, float pc, float window, float wardrobe, float hobby)

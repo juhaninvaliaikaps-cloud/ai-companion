@@ -117,6 +117,11 @@ namespace AICompanion.NewUI
         RoomSlots _slots;
         RoomRoutine _routine;
         readonly RoomPlayerUse _playerUse = new RoomPlayerUse();
+        // JUH-250: she notices him sit on the rug (one decision per sit-down), and the chat snapshot's events.
+        RoomNotice _notice;
+        RelationshipKeeper _relationship;
+        RoomEvent _loggedEvent;
+        float _loggedEventAt = -1f;
         RoomHobby _hobby;
         RoomActivity _herPosed;
         List<RoomPiece> _room;
@@ -148,12 +153,13 @@ namespace AICompanion.NewUI
             _settingsView = GetComponent<HappiSettingsView>();
             _settingsPanel = GetComponent<SettingsPanel>();
             _wheel = GetComponent<HappiWheelHost>();
+            _relationship = GetComponent<RelationshipKeeper>();
             _wantedSide = PlayerPrefs.GetFloat(SidePref, RoomWindowSize.Default);
             var args = Environment.GetCommandLineArgs();
             _lighting = RoomLightingChoice.Choose(args, PlayerPrefs.GetString(RoomLightingChoice.PrefKey, string.Empty));
             var shots = ShotsDirectory(args);
             if (!string.IsNullOrEmpty(shots))
-                StartCoroutine(TakeShots(shots));
+                StartCoroutine(SitScene(args) ? TakeSitShots(shots) : TakeShots(shots));
         }
 
         /// <summary>JUH-259: the light button and the L key: old layers or the new lit look, saved.</summary>
@@ -230,6 +236,8 @@ namespace AICompanion.NewUI
                 _playerWalk.Place(_layout.PlayerEntry, RoomFacing.Up);
                 _herWalk.WalkTo(new RoomTile(_layout.HerEntry.X, _layout.HerEntry.Y - 2));
                 _routine = new RoomRoutine(_layout, _slots, Environment.TickCount, Time.unscaledTime);
+                _notice = new RoomNotice(Environment.TickCount ^ 0x250);
+                _notice.Reset(Time.unscaledTime);
                 _playerUse.Cancel();
                 _herPosed = RoomActivity.None;
                 if (_wardrobe != null)
@@ -621,6 +629,7 @@ namespace AICompanion.NewUI
 
             if (!_door.IsOpen || _holdFigures)
             {
+                PublishScene();
                 PlaceFigures();
                 return;
             }
@@ -665,7 +674,70 @@ namespace AICompanion.NewUI
             if (_playerUse.Arrive(_slots, _playerWalk.Tile, _playerWalk.Walking, out slot))
                 _playerWalk.Place(slot.Stand, slot.Facing);
 
+            Notice(night);
+            PublishScene();
             PlaceFigures();
+        }
+
+        /// <summary>
+        /// JUH-250: she notices him sit down on the rug. <see cref="RoomNotice"/> decides once per
+        /// sit-down from her affection and mood; this carries the step out and logs each event once.
+        /// </summary>
+        void Notice(bool night)
+        {
+            if (_relationship == null)
+                _relationship = GetComponent<RelationshipKeeper>();
+            var affection = _relationship != null ? _relationship.AffectionNow : 0f;
+            var mood = CompanionMoodNow.Effective;
+            var now = Time.unscaledTime;
+            RoomTile target;
+            switch (_notice.Tick(now, _playerUse.Doing, _routine.Doing, _routine.Heading, night, affection, mood))
+            {
+                case RoomNoticeStep.Come:
+                    if (_routine.Join(night, out target))
+                        _herWalk.WalkTo(target);
+                    break;
+                case RoomNoticeStep.Cancel:
+                    // He got up before she sat down: she stops where she is (after the step she is on).
+                    _routine.Stop(now);
+                    _herWalk.WalkTo(_herWalk.Tile);
+                    break;
+                case RoomNoticeStep.GetUp:
+                    _routine.Stop(now);
+                    break;
+            }
+
+            if (_notice.Event == _loggedEvent && _notice.EventAt == _loggedEventAt)
+                return;
+            _loggedEvent = _notice.Event;
+            _loggedEventAt = _notice.EventAt;
+            if (_notice.Event == RoomEvent.SheIsComing || _notice.Event == RoomEvent.SheStayed)
+                Debug.Log("Her room: he sat on the rug; she decided " + _notice.Choice + " (roll " + _notice.Rolls
+                    + ", chance " + _notice.LastChance.ToString("0.00") + ", affection " + affection.ToString("0") + ", mood " + mood + ").");
+            else
+                Debug.Log("Her room: " + _notice.Event + (_notice.Event == RoomEvent.UserSat ? " (" + _notice.EventSeat + ")" : string.Empty)
+                    + ", she is " + _routine.Doing + (_routine.Heading != RoomActivity.None ? " heading to " + _routine.Heading : string.Empty) + ".");
+        }
+
+        /// <summary>JUH-250: what the chat snapshot reads (a struct, so this allocates nothing).</summary>
+        void PublishScene()
+        {
+            if (_routine == null || _notice == null)
+                return;
+            HerRoomNow.Scene = new RoomScene
+            {
+                Her = _herWalk.Tile,
+                HerDoing = _routine.Doing,
+                HerHeading = _routine.Heading,
+                HerWalking = _herWalk.Walking,
+                Player = _playerWalk.Tile,
+                PlayerDoing = _playerUse.Doing,
+                PlayerWalking = _playerWalk.Walking,
+                Hobby = _hobby,
+                Event = _notice.Event,
+                EventAt = _notice.EventAt,
+                EventSeat = _notice.EventSeat,
+            };
         }
 
         /// <summary>The picture-layer lighting for this moment (option 1 in JUH-229: no engine lights).</summary>
@@ -1268,6 +1340,134 @@ namespace AICompanion.NewUI
             SetLighting(saved, false);
             yield return new WaitForSecondsRealtime(0.5f);
             Application.Quit();
+        }
+
+        /// <summary>JUH-250: <c>--room-scene=sit</c> with <c>--room-shots</c> runs the sit-down scene instead of the lighting shots.</summary>
+        const string SceneFlag = "--room-scene";
+
+        static bool SitScene(string[] args)
+        {
+            for (var i = 0; i < args.Length; i++)
+            {
+                if (string.Equals(args[i], SceneFlag + "=sit", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// JUH-250, the player check for "she notices you" (synthetic clicks don't open the door,
+        /// JUH-253). At 15:00 it opens the room, lets her settle into her routine, then seats the
+        /// player on the rug the way a click on the rug does, and saves a frame every half second
+        /// while she decides and (if she comes) walks over and sits. He stays seated to show there
+        /// is no new roll, gets up, and sits again; each sit-down is a new moment, up to
+        /// <paramref name="moments"/> of them until she has come over once. Once she has, the next
+        /// sit-down is cut short while she is walking (the cancel). Last, at 23:00 he sits at her
+        /// bedtime. Every step logs the chat snapshot the next turn would carry.
+        /// </summary>
+        IEnumerator TakeSitShots(string folder, int moments = 6)
+        {
+            Directory.CreateDirectory(folder);
+            yield return new WaitForSecondsRealtime(5f);
+            _hourOverride = 15f;
+            Open();
+            while (_built && !_door.IsOpen)
+                yield return null;
+            if (!_built)
+                yield break;
+
+            var frame = 0;
+            var came = false;
+            var cancelled = false;
+            yield return SitFrames(folder, "0-room", 6f, () => frame++, () => false);
+            for (var m = 1; m <= moments && !(came && cancelled); m++)
+            {
+                SitDown();
+                var rolls = _notice.Rolls;
+                // He walks to the rug and sits; she decides once, then follows through.
+                yield return SitFrames(folder, m + "a-sit", 25f, () => frame++,
+                    () => _routine.Doing == RoomActivity.SitWithYou
+                        || (_notice.Choice == RoomNoticeChoice.Stays && _playerUse.Doing == RoomActivity.Sit && Time.unscaledTime - _notice.EventAt > 6f)
+                        || (came && _routine.Heading == RoomActivity.SitWithYou && _herWalk.Walking));
+                LogSnapshot("moment " + m + ", " + _notice.Choice);
+
+                if (came && _routine.Heading == RoomActivity.SitWithYou)
+                {
+                    // The cancel: he gets up while she is on her way.
+                    GetUp();
+                    cancelled = true;
+                    yield return SitFrames(folder, m + "b-cancel", 4f, () => frame++, () => false);
+                    LogSnapshot("moment " + m + ", got up while she walked over");
+                    continue;
+                }
+
+                // He stays seated: no new roll.
+                yield return SitFrames(folder, m + "b-stay", 8f, () => frame++, () => false);
+                Debug.Log("Her room: rolls while he stayed seated: " + (_notice.Rolls - rolls) + " (1 means one decision, no re-roll).");
+                if (_routine.Doing == RoomActivity.SitWithYou)
+                    came = true;
+                GetUp();
+                yield return SitFrames(folder, m + "c-up", 12f, () => frame++, () => false);
+                LogSnapshot("moment " + m + ", after he got up");
+            }
+
+            // Bedtime: she goes to bed, and a sit-down on the rug is not a reason to come over.
+            _hourOverride = 23f;
+            yield return SitFrames(folder, "9a-bedtime", 20f, () => frame++,
+                () => _routine.Doing == RoomActivity.Sleep && !_herWalk.Walking);
+            SitDown();
+            yield return SitFrames(folder, "9b-bedtime-sit", 8f, () => frame++, () => false);
+            LogSnapshot("bedtime, " + _notice.Choice);
+
+            Debug.Log("Her room: sit-down scene saved to " + folder + ".");
+            _hourOverride = -1f;
+            yield return new WaitForSecondsRealtime(0.5f);
+            Application.Quit();
+        }
+
+        void SitDown()
+        {
+            RoomSlot slot;
+            if (!_slots.TryGet(RoomActivity.Sit, out slot))
+                return;
+            _playerUse.Plan(RoomActivity.Sit);
+            _playerWalk.WalkTo(slot.Stand);
+            Debug.Log("Her room: scene: he walks to the rug to sit.");
+        }
+
+        void GetUp()
+        {
+            _playerUse.Cancel();
+            _playerWalk.WalkTo(FreeNear(new RoomTile(6, 6)));
+            Debug.Log("Her room: scene: he gets up.");
+        }
+
+        void LogSnapshot(string when)
+        {
+            var text = RoomSnapshot.Text(HerRoomNow.Scene, Time.unscaledTime);
+            Debug.Log("Her room: snapshot (" + when + ", " + RoomSnapshot.Words(text) + " words): " + text);
+        }
+
+        /// <summary>Saves a frame every half second for up to <paramref name="seconds"/>, or until <paramref name="done"/>.</summary>
+        IEnumerator SitFrames(string folder, string step, float seconds, Func<int> next, Func<bool> done)
+        {
+            var end = Time.unscaledTime + seconds;
+            while (Time.unscaledTime < end && _built && _door.IsOpen)
+            {
+                yield return new WaitForEndOfFrame();
+                SaveShot(Path.Combine(folder, "sit-" + next().ToString("000") + "-" + step + ".png"));
+                if (done())
+                {
+                    // One more frame after it happened, so the result shows.
+                    yield return new WaitForSecondsRealtime(0.6f);
+                    yield return new WaitForEndOfFrame();
+                    SaveShot(Path.Combine(folder, "sit-" + next().ToString("000") + "-" + step + ".png"));
+                    yield break;
+                }
+
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
         }
 
         RoomTile FreeNear(RoomTile wanted)

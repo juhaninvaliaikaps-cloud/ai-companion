@@ -17,6 +17,17 @@ namespace AICompanion.AI
                 : ChatDefaults.LocalId;
         }
 
+        /// <summary>
+        /// JUH-250: true when a request on this provider leaves the machine for a cloud service: anything
+        /// but the local model and the private Custom server (the private route, see <see cref="ProviderId"/>).
+        /// </summary>
+        public static bool IsCloud(string providerId)
+        {
+            var id = (providerId ?? string.Empty).Trim();
+            return !string.Equals(id, ChatDefaults.LocalId, System.StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(id, ChatDefaults.CustomId, System.StringComparison.OrdinalIgnoreCase);
+        }
+
         public static string ProviderId(bool privateMode, string selected, string privateEndpointType)
         {
             if (privateMode)
