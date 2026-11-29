@@ -1,0 +1,36 @@
+{
+  "rules": {
+    "current": "(For this reply: let your warmth and affection for them show in how you respond to what they said, in your own words; don't repeat an affectionate phrase from your earlier replies.)",
+    "phrase": "(For this reply: be openly warm and affectionate: say you're glad for them or that you care how they feel.)",
+    "none": ""
+  },
+  "summary": [
+    {
+      "rule": "current",
+      "conversations": 4,
+      "repeated_openers": 0,
+      "replies_after_the_first": 36,
+      "stock_phrases_per_conversation": 0.0,
+      "warm": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "rule": "phrase",
+      "conversations": 4,
+      "repeated_openers": 0,
+      "replies_after_the_first": 36,
+      "stock_phrases_per_conversation": 5.2,
+      "warm": 1.0,
+      "judge_errors": 0
+    },
+    {
+      "rule": "none",
+      "conversations": 4,
+      "repeated_openers": 0,
+      "replies_after_the_first": 36,
+      "stock_phrases_per_conversation": 0.0,
+      "warm": 0.5,
+      "judge_errors": 0
+    }
+  ]
+}

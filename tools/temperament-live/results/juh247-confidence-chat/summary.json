@@ -1,0 +1,50 @@
+[
+ {
+  "model": "cloud",
+  "axis": "Confidence",
+  "voice": "cached",
+  "low": 0.0,
+  "high": 1.0,
+  "neutral": 1.0,
+  "noise": 0.0,
+  "prompt_differs": true,
+  "verdict": "noticeable",
+  "n": 20
+ },
+ {
+  "model": "cloud",
+  "axis": "Confidence",
+  "voice": "none",
+  "low": 0.0,
+  "high": 1.0,
+  "neutral": 1.0,
+  "noise": 0.0,
+  "prompt_differs": true,
+  "verdict": "noticeable",
+  "n": 20
+ },
+ {
+  "model": "local",
+  "axis": "Confidence",
+  "voice": "cached",
+  "low": 0.0,
+  "high": 1.0,
+  "neutral": 1.0,
+  "noise": 0.0,
+  "prompt_differs": true,
+  "verdict": "noticeable",
+  "n": 20
+ },
+ {
+  "model": "local",
+  "axis": "Confidence",
+  "voice": "none",
+  "low": 0.0,
+  "high": 1.0,
+  "neutral": 1.0,
+  "noise": 0.0,
+  "prompt_differs": true,
+  "verdict": "noticeable",
+  "n": 20
+ }
+]

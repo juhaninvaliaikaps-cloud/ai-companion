@@ -1,0 +1,114 @@
+{
+ "meta": {
+  "model": "happi-gemma12b-heretic",
+  "judges": [
+   "hf.co/mradermacher/Rocinante-X-12B-v1-Heretic-Uncensored-i1-GGUF:Q4_K_M",
+   "happi-qwen35-9b"
+  ],
+  "replies_per_cell": 20,
+  "generated": 360,
+  "empty_replies": 0,
+  "judge_errors": [
+   0,
+   0
+  ]
+ },
+ "summary": [
+  {
+   "slider": "Innocence",
+   "voice": "none",
+   "low": 0.6,
+   "high": 1.0,
+   "neutral": 1.0,
+   "noise": 0.0,
+   "judge": "happi-qwen35-9b",
+   "verdict": "weak",
+   "n": 20,
+   "agreement": 0.4166666666666667,
+   "second_judge": {
+    "low": 0.0,
+    "high": 0.6
+   }
+  },
+  {
+   "slider": "Innocence",
+   "voice": "cached",
+   "low": 0.25,
+   "high": 1.0,
+   "neutral": 1.0,
+   "noise": 0.0,
+   "judge": "happi-qwen35-9b",
+   "verdict": "noticeable",
+   "n": 20,
+   "agreement": 0.48333333333333334,
+   "second_judge": {
+    "low": 0.0,
+    "high": 0.5
+   }
+  },
+  {
+   "slider": "Libido",
+   "voice": "none",
+   "low": 0.0,
+   "high": 0.25,
+   "neutral": 0.05,
+   "noise": 0.1,
+   "judge": "hf.co/mradermacher/Rocinante-X-12B-v1-Heretic-Uncensored-i1-GGUF:Q4_K_M",
+   "verdict": "not noticeable",
+   "n": 20,
+   "agreement": 0.1,
+   "second_judge": {
+    "low": 1.0,
+    "high": 1.0
+   }
+  },
+  {
+   "slider": "Libido",
+   "voice": "cached",
+   "low": 0.0,
+   "high": 0.05,
+   "neutral": 0.0,
+   "noise": 0.0,
+   "judge": "hf.co/mradermacher/Rocinante-X-12B-v1-Heretic-Uncensored-i1-GGUF:Q4_K_M",
+   "verdict": "not noticeable",
+   "n": 20,
+   "agreement": 0.016666666666666666,
+   "second_judge": {
+    "low": 1.0,
+    "high": 1.0
+   }
+  },
+  {
+   "slider": "Confidence",
+   "voice": "none",
+   "low": 0.0,
+   "high": 1.0,
+   "neutral": 1.0,
+   "noise": 0.0,
+   "judge": "happi-qwen35-9b",
+   "verdict": "noticeable",
+   "n": 20,
+   "agreement": 0.9666666666666667,
+   "second_judge": {
+    "low": 0.0,
+    "high": 1.0
+   }
+  },
+  {
+   "slider": "Confidence",
+   "voice": "cached",
+   "low": 0.25,
+   "high": 1.0,
+   "neutral": 0.85,
+   "noise": 0.09999999999999998,
+   "judge": "happi-qwen35-9b",
+   "verdict": "noticeable",
+   "n": 20,
+   "agreement": 0.8,
+   "second_judge": {
+    "low": 0.1,
+    "high": 0.95
+   }
+  }
+ ]
+}

@@ -169,6 +169,7 @@ namespace AICompanion.Tests.EditMode
             var perverted = InnocencePrompt.Line(95f, false, true);
             StringAssert.Contains("first move", innocent);
             StringAssert.Contains("very innocent", innocent);
+            StringAssert.Contains("never makes the first move or a forward, teasing remark", innocent, "JUH-247: the innocent end");
             StringAssert.Contains("undress", perverted);
             Assert.AreNotEqual(innocent, perverted);
             StringAssert.Contains("naked now", InnocencePrompt.Line(5f, true, true));

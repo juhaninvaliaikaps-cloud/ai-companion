@@ -19,7 +19,8 @@ namespace AICompanion.Core
 
         static readonly string[] FirstMove =
         {
-            "She almost never makes the first move; she waits, and gets flustered when the user does.",
+            // JUH-247: the innocent end, sharper (she still came across as forward in a third of replies).
+            "She never makes the first move or a forward, teasing remark herself; she waits, blushes and gets flustered when the user does.",
             "She rarely makes the first move herself, and only when she feels very safe.",
             "She sometimes makes the first move when the mood is right.",
             "She often makes the first move when she wants to.",

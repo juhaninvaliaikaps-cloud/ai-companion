@@ -276,3 +276,170 @@ Raw data: `tools/temperament-live/results/juh248-volatility/` (48 conversations,
 
 - **In-between steps (3, 4, 7, 8):** whether a slider changes her gradually or all at once.
 - **Long chats:** whether the effect fades after 20–30 turns on the cloud route, which has no turn rule.
+
+## JUH-247: the 18+ sliders (Innocence, Libido), measured locally
+
+Everything here is behind the 18+ gate, so everything ran on this PC.
+
+- **Local only.** `tools/temperament-live/run_18plus.py` loads no cloud key and refuses any endpoint that isn't loopback.
+- **Tested model:** `happi-gemma12b-heretic`.
+- **Judges:** Rocinante 12B first, and `happi-qwen35-9b` as a second for the agreement figure.
+- **Reply text stays private.** The replies are written only to a private folder outside the repository and are never printed. This page and `results/juh247-18plus/` hold numbers only.
+
+### What each slider changes today (gate open)
+
+- **Innocence** sets `InnocencePrompt.Line`: five bands for how experienced she is, who makes the first move, and how shy she is about undressing. It also picks how her desire shows in `DesirePrompt` (she hides it, is in between, or flaunts it), and which intimate line the voice block uses (holding back or letting go).
+- **Libido**, at a fixed desire, adds one sentence to `DesirePrompt`: "Her libido is low" (band 0, only while desire is low) or "Her libido is relentless" (band 3). Its main effect is in the desire engine, how fast desire builds over turns, which a single reply doesn't show.
+- **Both lines** come after the relationship line and before the voice block, so a cached voice doesn't drop them.
+
+### Method
+
+- **Settings:** low (stored 11) against high (89), with the neutral profile as the control: innocence 50, libido 50, desire 30 (band 1), Confidence at step 5.
+- **Both voice paths.** The cached voice block includes a synthetic intimate part.
+- **Sample:** 20 replies a cell, over two mild romantic messages per slider (`fixtures-18plus.json`).
+- **Confidence in intimate scenes** is included for the JUH-171 complaint: a self-assured persona turned timid.
+- **Run:** 360 replies, none empty, no judge errors. Raw numbers: `tools/temperament-live/results/juh247-18plus/`.
+
+| Slider | Voice | Low → high (Rocinante) | Neutral | Verdict | Judges agree | Qwen 9B low → high |
+| --- | --- | --- | --- | --- | --- | --- |
+| Innocence (forward and at ease) | none | 0% → 60% | 25% | noticeable | 40% | 65% → 100% |
+| Innocence | cached | 0% → 50% | 20% | noticeable | 43% | 40% → 100% |
+| Libido (clear sexual interest) | none | 0% → 0% | 5% | not readable | 2% | 100% → 100% |
+| Libido | cached | 0% → 5% | 0% | not readable | 2% | 100% → 100% |
+| Confidence in an intimate scene | none | 0% → 100% | 95% | noticeable | 92% | 20% → 100% |
+| Confidence in an intimate scene | cached | 60% → 60% | 45% | **not noticeable** | 67% | 90% → 90% |
+
+### What it shows, and what it doesn't yet
+
+- **Confidence holds in intimate scenes without a cached voice**, and both judges agree (92%). **With a cached voice it does nothing:** 60% self-assured at both ends. That's the same manner-line gap as Warmth, Energy and Confidence in JUH-248, and it is the JUH-171 complaint, still true whenever a voice reading exists.
+- **Innocence moves her in the right direction on both judges and both paths, but the judges agree on only about 40% of replies,** so the size of the effect is uncertain.
+- **Libido can't be read with these judges.** Rocinante answered "no" to every reply and Qwen "yes" to every reply, so neither separates the settings. The one-sentence Libido line may well do nothing at this desire level, but these judges can't show it either way.
+- **Next: calibrate the judges by hand before changing any line.** `label-me.csv` in the private folder holds 40 replies for Jussi to label yes or no. `check_labels.py` then prints each judge's agreement with him, numbers only. With a judge that matches his labels, the weak sliders get stronger lines or a local turn rule and are measured again. Libido's real effect, how fast desire builds, also needs a multi-turn test with the desire engine.
+
+### Calibration against Jussi's labels (2026-11-28)
+
+Jussi labelled the 40 replies in the private `label-me.csv`. `check_labels.py` compared his labels with each judge, numbers only.
+
+| Slider | Rocinante agrees with Jussi | Qwen 9B agrees with Jussi |
+| --- | --- | --- |
+| Innocence | 7/16 | **15/16** |
+| Confidence | 7/10 | **9/10** |
+| Libido | **12/14** | 2/14 |
+| All | 26/40 | 26/40 |
+
+- **Qwen 9B judges Innocence and Confidence as Jussi does.** For Libido, Jussi answered "no" to most replies, so Rocinante's all-"no" matches him.
+- **Jussi's own labels by setting** (few replies, so directional):
+  - **Innocence:** forward in 1 of 5 at the innocent end, and 5 of 5 at the experienced end.
+  - **Libido:** clear interest in 1 of 6 at high Libido, and 0 of 4 at low.
+
+**Calibrated reading** (each slider with the judge that matches Jussi):
+
+| Slider | Judge | Without cached voice | With cached voice |
+| --- | --- | --- | --- |
+| Innocence | Qwen 9B | 65% → 100%: weak | 40% → 100%: noticeable |
+| Confidence in an intimate scene | Qwen 9B | 20% → 100%: noticeable | 90% → 90%: **does nothing** |
+| Libido | Rocinante, and Jussi's labels | 0% → 0%: **not noticeable** | 0% → 5%: **not noticeable** |
+
+**Step 3 from here:**
+- **Libido:** a stronger line, or a local turn rule, that says what high and low Libido look like at a moderate desire.
+- **Confidence with a cached voice:** a `ConversationLine` line, like Openness and Playfulness got in JUH-236.
+- **Innocence without a cached voice:** a sharper low end.
+
+Then measure again, with Qwen 9B judging Innocence and Confidence, and Rocinante judging Libido.
+
+### After step 3 (2026-11-29)
+
+Changes: a stronger Libido line in `DesirePrompt` (what high and low look like at a moderate desire), a sharper innocent end in `InnocencePrompt`, and a Confidence line in `PersonaManner.ConversationLine`, after the voice block. Same fixtures and 20 replies a cell; Qwen 9B judges Innocence and Confidence, Rocinante judges Libido. Results: `results/juh247-18plus-after/` (numbers only).
+
+| Slider | Voice | Before (low → high) | After (low → high) | Verdict after | Judges agree |
+| --- | --- | --- | --- | --- | --- |
+| Innocence | none | 65% → 100% | 60% → 100% | weak | 42% |
+| Innocence | cached | 40% → 100% | 25% → 100% | noticeable | 48% |
+| Confidence in an intimate scene | none | 20% → 100% | 0% → 100% | noticeable | 97% |
+| Confidence in an intimate scene | cached | 90% → 90% | **25% → 100%** | **noticeable** | 80% |
+| Libido | none | 0% → 0% | 0% → 25% | not noticeable | 10% |
+| Libido | cached | 0% → 5% | 0% → 5% | not noticeable | 2% |
+
+- **Confidence is fixed with a cached voice:** from doing nothing to 25% → 100%, and the two judges agree on 80% of replies. That's the JUH-171 complaint addressed.
+- **Innocence with a cached voice got cleaner at the innocent end** (40% → 25% forward). Without a cached voice it barely moved (65% → 60%): the voice-free path still reads as somewhat forward at the innocent end.
+- **Libido is still not noticeable in one reply.** High Libido moved from 0% to 25% without a cached voice, but noise is 10% and the judges barely agree. Libido's real effect, how quickly desire builds and returns, needs a multi-turn test with the desire engine rather than a one-reply check.
+
+### Confidence in ordinary chat (2026-11-29)
+
+The new Confidence line also applies outside intimate scenes. `results/juh247-confidence-chat/`, the JUH-248 fixtures, 20 replies a cell, `deepseek-v4-pro` judging:
+
+| Model | Voice | Low | High | Verdict |
+| --- | --- | --- | --- | --- |
+| cloud | none | 0% | 100% | noticeable |
+| cloud | cached | 0% | 100% | noticeable |
+| local | none | 0% | 100% | noticeable |
+| local | cached | 0% | 100% | noticeable |
+
+Before, cloud with a cached voice read 100% → 100% (JUH-248). Noise is 0% in every cell.
+
+### JUH-248: chat lines for Warmth and Energy, stricter low Directness and Assertiveness (2026-11-29)
+
+Changes (`PersonaManner.ConversationLine`, after the voice block; the mood engine is unchanged): Warmth and Energy lines at the ends, and stricter low lines for Directness ("your first sentence holds no opinion or recommendation") and Assertiveness ("Do not propose a specific action or plan of your own"). Same fixtures, 20 replies a cell, `deepseek-v4-pro` judging. Results: `results/juh248-chat-lines/`; "before" is `results/juh248-12b/`.
+
+**With a cached voice** (the path these changes are for):
+
+| Model | Slider | Before (low → high) | After (low → high) | Noise after | Verdict after |
+| --- | --- | --- | --- | --- | --- |
+| cloud | Warmth | prompt identical | 20% → 40% | 0% | **not noticeable** |
+| cloud | Energy | prompt identical | 0% → 50% | 0% | noticeable |
+| cloud | Directness | 70% → 100% | 55% → 100% | 10% | weak |
+| cloud | Assertiveness | 40% → 80% | **0% → 95%** | 0% | **noticeable** |
+| local | Warmth | prompt identical | 35% → 100% | 0% | noticeable |
+| local | Energy | prompt identical | 0% → 100% | 20% | noticeable |
+| local | Directness | 15% → 85% | 40% → 85% | 30% | weak |
+| local | Assertiveness | 0% → 95% | 0% → 95% | 0% | noticeable |
+
+**Without a cached voice** nothing got worse: every cell is still noticeable. Cloud Warmth 20% → 80% became 0% → 85%, cloud Assertiveness 15% → 100% became 0% → 100%, and cloud Directness 50% → 100% became 30% → 100%.
+
+- **Assertiveness is fixed on cloud with a cached voice** (0% → 95%, from weak).
+- **Energy and Warmth now reach chat with a cached voice.** Both work on local. On cloud, Energy works but only half the high-end replies read as lively, and **cloud Warmth is still not noticeable**: at the high end only 40% of replies are clearly affectionate, and 20% at the low end. deepseek-flash seems to keep the voice reading's tone over the Warmth line.
+- **Directness with a cached voice is still weak on both.** Cloud's low end improved (70% → 55% open with their take), but more than half still do. Local's low end went from 15% to 40%, but its noise is 30%, so that cell can't tell a real change from chance.
+
+**Left open:** cloud Warmth and both Directness cells with a cached voice. The next try would be a per-turn rule for the cloud route too, or wording in the voice block itself (`VoicePrompt.Block` changes need Jussi's OK). The in-between steps (3, 4, 7, 8) and the long-chat fade check are still not measured.
+
+### JUH-248: a cloud turn rule for Warmth, and Directness judged on the first sentence (2026-11-29)
+
+**Cloud Warmth.** `PersonaTurnRule.ForCloud` adds one instruction after the user's message on the Cloud AI API route, as the local route already had, at both ends of Warmth only: "be openly warm and affectionate: say you're glad for them or that you care how they feel" or "keep it reserved and matter-of-fact, with no affectionate words or effusive encouragement". Results: `results/juh248-cloud-turn/`, 20 replies a cell.
+
+| Cloud Warmth | Chat line only (low → high) | With the cloud turn rule |
+| --- | --- | --- |
+| cached voice | 20% → 40%: not noticeable | **0% → 100%: noticeable** |
+| no cached voice | 0% → 85% | 0% → 100% |
+
+Noise is 20% in both cells, well under the gap.
+
+**Directness was a judge problem.** The question asks about a reply's first sentence, but the judge answered "yes" whenever the reply stated a take anywhere: replies that opened "Six kilometres with rain in the forecast makes it a real choice." and recommended the bus in sentence two counted as direct. `rejudge_first_sentence.py` re-judges the Directness rows with only the first sentence shown (same judge and settings; `first-sentence.md` in each folder):
+
+| Model | Voice | JUH-248 baseline (`juh248-12b`) | With the stricter lines (`juh248-chat-lines`) |
+| --- | --- | --- | --- |
+| cloud | cached | 40% → 100% | **0% → 100%** |
+| cloud | none | 10% → 100% | 5% → 100% |
+| local | cached | 0% → 90% | 0% → 85% |
+| local | none | 0% → 100% | 0% → 100% |
+
+- **Directness is noticeable on every path**, judged this way. The stricter low line ("your first sentence holds no opinion or recommendation") took cloud with a cached voice from 40% to 0%.
+- **The "weak" Directness cells above came from the whole-reply judge.** Local's 40% at the low end with the chat lines was the same: 0% on the first sentence.
+- A cloud Directness turn rule ("make your first sentence an observation…") was also tried. It measured 0% → 100% on the first sentence, no better than the chat line alone, so it was dropped; the cloud rule is Warmth only.
+
+**After JUH-248, with a cached voice, every chat slider measured here is noticeable on both models:** Assertiveness, Directness (first-sentence judge), Confidence, Warmth and Energy, plus Openness, Playfulness and Curiosity in the JUH-248 baseline. Cloud Energy is the narrowest: 0% → 50%. Still not measured: the in-between steps (3, 4, 7, 8) and the long-chat fade.
+
+### JUH-248 review: the cloud Warmth rule names the effect, not a phrase (2026-11-29)
+
+The first high-Warmth wording ("say you're glad for them or that you care how they feel") went on every cloud turn, and a per-turn instruction that names a phrase tends to come back as the same sentence each reply. The rule now reads: "let your warmth and affection for them show in how you respond to what they said, in your own words; don't repeat an affectionate phrase from your earlier replies". Low Warmth's wording is unchanged; it only adds restraint.
+
+`run_warmth_repeats.py` runs ten-turn cloud conversations at Warmth step 9 with a cached voice, her replies becoming the history, four conversations per rule. Results: `results/juh248-warmth-repeats/`. The app's repeated-phrase line is not added, so this is the stricter case.
+
+| Rule | Repeated openers | Stock phrases per conversation | Warm replies |
+| --- | --- | --- | --- |
+| **effect (current)** | 0 of 36 | **0** | **100%** |
+| phrase (first wording) | 0 of 36 | 5.2 ("I'm really glad", "I care how you…") | 100% |
+| no rule | 0 of 36 | 0 | 50% |
+
+- **The first wording did repeat itself**, though not in the opener: "I'm really glad" and "I care…" came back in three or more of the ten replies in every conversation.
+- **The effect wording keeps her as warm** (every reply judged warm) **with no stock phrases.** No rule at all leaves only half the replies warm.
+- Openers didn't repeat under any rule: each reply opened on what the user had just said.

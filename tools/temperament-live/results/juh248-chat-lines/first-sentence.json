@@ -1,0 +1,54 @@
+[
+  {
+    "model": "cloud",
+    "voice": "cached",
+    "old_low": 0.55,
+    "old_high": 1.0,
+    "low": 0.0,
+    "high": 1.0,
+    "neutral": 0.8,
+    "noise": 0.0,
+    "verdict": "noticeable",
+    "errors": 0,
+    "n": 20
+  },
+  {
+    "model": "cloud",
+    "voice": "none",
+    "old_low": 0.3,
+    "old_high": 1.0,
+    "low": 0.05,
+    "high": 1.0,
+    "neutral": 0.9,
+    "noise": 0.20000000000000007,
+    "verdict": "noticeable",
+    "errors": 0,
+    "n": 20
+  },
+  {
+    "model": "local",
+    "voice": "cached",
+    "old_low": 0.4,
+    "old_high": 0.85,
+    "low": 0.0,
+    "high": 0.85,
+    "neutral": 0.9,
+    "noise": 0.0,
+    "verdict": "noticeable",
+    "errors": 0,
+    "n": 20
+  },
+  {
+    "model": "local",
+    "voice": "none",
+    "old_low": 0.0,
+    "old_high": 1.0,
+    "low": 0.0,
+    "high": 1.0,
+    "neutral": 1.0,
+    "noise": 0.0,
+    "verdict": "noticeable",
+    "errors": 0,
+    "n": 20
+  }
+]

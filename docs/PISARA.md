@@ -148,14 +148,20 @@ The character sheet may also carry `temperament.axes` with `axesSet: true`. When
 
 **Directness over the voice style (JUH-242).** Both Directness lines say they set how a reply opens, over any voice style above. A cached voice block's own wording (for example "clear", "plain words", "short sentences") had outranked low Directness.
 
-**The local turn rule (JUH-236, JUH-242).** On the local route only, `PersonaTurnRule` adds one plain instruction for the turn to the turn reminder, after the user's message, where local models listen most. The local route is any provider that isn't the Cloud AI API. It covers the low ends only, joined into one line:
+**The local turn rule (JUH-236, JUH-242).** On the local route, `PersonaTurnRule` adds one plain instruction for the turn to the turn reminder, after the user's message, where local models listen most. The local route is any provider that isn't the Cloud AI API. It covers the low ends only, joined into one line:
 - Openness: say nothing about your own feelings, memories or life;
 - Playfulness: no jokes or teasing;
 - Curiosity (steps 1–3): do not end with a question;
 - Directness: start with a short observation before your opinion;
 - Assertiveness: do not suggest what they should do next; leave that to them.
 
-The middle and the high ends add nothing, avatar interactions get no rule, and the cloud model keeps its own judgment. The measurements behind all of this are in [TEMPERAMENT_LIVE_RESULTS.md](TEMPERAMENT_LIVE_RESULTS.md).
+The middle and the high ends add nothing there.
+
+**The cloud turn rule (JUH-248).** The Cloud AI API gets its own rule in the same place, only for Warmth, which deepseek-flash still ignored with a cached voice reading:
+- Warmth, high: let your warmth and affection for them show in how you respond to what they said, in your own words; don't repeat an affectionate phrase from your earlier replies (the effect, not a phrase, so she doesn't open every reply the same way);
+- Warmth, low: keep it reserved and matter-of-fact, with no affectionate words or effusive encouragement.
+
+Avatar interactions get no rule on either route. The measurements behind all of this are in [TEMPERAMENT_LIVE_RESULTS.md](TEMPERAMENT_LIVE_RESULTS.md).
 
 **Temperament clashes (JUH-246).** `TemperamentClashes` carries the ten approved pairs at the 30/70 ends. At most two are active, strongest first (the weaker slider's distance from the middle); their prompt sentences follow the "Her manner" line, including when a cached voice block is used. On the local route, `PersonaTurnRule` now keeps at most three low-end rules, strongest first, so the reminder stays short. When one clash is offered, the model may wrap one sentence in `[[clash:<id>]]…[[/clash]]`; chat strips the marker, shows the sentence in gold, and uses the code-written hover text. A pair can be shown again only after 17 messages for that persona, and the first showing adds its hover text to "Traits you've discovered" on her profile.
 

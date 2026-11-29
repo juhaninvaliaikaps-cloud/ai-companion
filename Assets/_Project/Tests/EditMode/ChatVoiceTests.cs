@@ -266,6 +266,80 @@ namespace AICompanion.Tests.EditMode
             }
         }
 
+        // JUH-248: Warmth and Energy in ordinary chat, after the voice block, with the same ends.
+        [TestCase(TemperamentAxes.Warmth, 2, "Keep a cool, matter-of-fact distance")]
+        [TestCase(TemperamentAxes.Warmth, 5, "")]
+        [TestCase(TemperamentAxes.Warmth, 9, "Be openly warm and affectionate")]
+        [TestCase(TemperamentAxes.Energy, 2, "Keep it calm and low-key")]
+        [TestCase(TemperamentAxes.Energy, 5, "")]
+        [TestCase(TemperamentAxes.Energy, 9, "Be lively and animated")]
+        public void WarmthAndEnergy_HaveALineOnlyAtTheEnds(int axis, int step, string expected)
+        {
+            var axes = TemperamentAxes.Neutral();
+            axes.Set(axis, TemperamentSteps.ValueForStep(step));
+            var line = PersonaManner.ConversationLine(axes);
+            var label = axis == TemperamentAxes.Warmth ? "Warmth:" : "Energy:";
+            if (expected.Length == 0)
+                StringAssert.DoesNotContain(label, line);
+            else
+                StringAssert.Contains(expected, line);
+        }
+
+        [Test]
+        public void LowDirectnessAndAssertiveness_AreStricter()
+        {
+            // JUH-248: with a cached voice the cloud model folded its opinion into the first sentence and
+            // still proposed a plan at step 2.
+            var axes = TemperamentAxes.Neutral();
+            axes.Set(TemperamentAxes.Directness, TemperamentSteps.ValueForStep(2));
+            axes.Set(TemperamentAxes.Assertiveness, TemperamentSteps.ValueForStep(2));
+            var line = PersonaManner.ConversationLine(axes);
+            StringAssert.Contains("your first sentence holds no opinion or recommendation", line);
+            StringAssert.Contains("Do not propose a specific action or plan of your own", line);
+        }
+
+        // JUH-247: Confidence in ordinary chat, after the voice block, with the same ends.
+        [TestCase(2, "Sound a little unsure of yourself")]
+        [TestCase(3, "Sound a little unsure of yourself")]
+        [TestCase(5, "")]
+        [TestCase(7, "")]
+        [TestCase(8, "Sound sure of yourself in every scene, intimate ones included")]
+        [TestCase(9, "Sound sure of yourself in every scene, intimate ones included")]
+        public void Confidence_HasALineOnlyAtTheEnds(int step, string expected)
+        {
+            var axes = TemperamentAxes.Neutral();
+            axes.Set(TemperamentAxes.Confidence, TemperamentSteps.ValueForStep(step));
+            var line = PersonaManner.ConversationLine(axes);
+            if (expected.Length == 0)
+                StringAssert.DoesNotContain("Confidence:", line);
+            else
+                StringAssert.Contains(expected, line);
+        }
+
+        [Test]
+        public void Confidence_ReachesOrdinaryChat_WithACachedVoice()
+        {
+            var host = new GameObject("Confidence prompt test");
+            host.SetActive(false);
+            try
+            {
+                var chat = host.AddComponent<ChatPanel>();
+                var prompt = typeof(ChatPanel).GetMethod("PersonaPrompt", BindingFlags.Instance | BindingFlags.NonPublic);
+                VoiceNow.Set("Fixed voice calibration.", null, null);
+                var axes = TemperamentAxes.Neutral();
+                axes.Set(TemperamentAxes.Confidence, TemperamentSteps.ValueForStep(9));
+                PersonaMannerNow.Set(axes);
+                var built = (string)prompt.Invoke(chat, new object[] { true, false });
+                StringAssert.Contains("Fixed voice calibration.\n\nConfidence:", built, "after the voice block, so the slider wins");
+            }
+            finally
+            {
+                PersonaMannerNow.Reset();
+                VoiceNow.Reset();
+                Object.DestroyImmediate(host);
+            }
+        }
+
         // JUH-236: the local route's per-turn rule for the low ends.
         [Test]
         public void LocalTurnRule_NamesOnlyTheLowEnds()
@@ -313,6 +387,36 @@ namespace AICompanion.Tests.EditMode
                 Assert.AreEqual("(For this reply: " + expected + ".)", rule);
         }
 
+        // JUH-248: the cloud route's rule covers Warmth at both ends, nothing else.
+        [TestCase(TemperamentAxes.Warmth, 2, PersonaTurnRule.WarmthLow)]
+        [TestCase(TemperamentAxes.Warmth, 3, PersonaTurnRule.WarmthLow)]
+        [TestCase(TemperamentAxes.Warmth, 5, "")]
+        [TestCase(TemperamentAxes.Warmth, 8, PersonaTurnRule.WarmthHigh)]
+        [TestCase(TemperamentAxes.Warmth, 9, PersonaTurnRule.WarmthHigh)]
+        [TestCase(TemperamentAxes.Directness, 2, "")]
+        [TestCase(TemperamentAxes.Openness, 2, "")]
+        [TestCase(TemperamentAxes.Assertiveness, 2, "")]
+        public void CloudTurnRule_WarmthOnly(int axis, int step, string expected)
+        {
+            var axes = TemperamentAxes.Neutral();
+            axes.Set(axis, TemperamentSteps.ValueForStep(step));
+            var rule = PersonaTurnRule.ForCloud(axes);
+            if (expected.Length == 0)
+                Assert.AreEqual(string.Empty, rule);
+            else
+                Assert.AreEqual("(For this reply: " + expected + ".)", rule);
+            Assert.AreEqual(string.Empty, PersonaTurnRule.ForCloud(null));
+        }
+
+        [Test]
+        public void CloudWarmthRule_DescribesTheEffect_NotAPhrase()
+        {
+            // JUH-248 review: a per-turn rule that names a phrase gets the same sentence back every reply.
+            StringAssert.DoesNotContain("glad", PersonaTurnRule.WarmthHigh);
+            StringAssert.DoesNotContain("say ", PersonaTurnRule.WarmthHigh);
+            StringAssert.Contains("don't repeat an affectionate phrase", PersonaTurnRule.WarmthHigh);
+        }
+
         [Test]
         public void DirectnessLines_SayTheyOutrankTheVoiceStyle()
         {
@@ -331,15 +435,18 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
-        public void LocalTurnRule_GoesOnTheLocalRouteOnly_AfterTheReminder()
+        public void TurnRule_EachRouteGetsItsOwn_AfterTheReminder()
         {
             const string reminder = "(Start your reply with your cue tag.)";
             const string rule = "(For this reply: no jokes or teasing.)";
-            Assert.AreEqual(reminder + "\n" + rule, PersonaTurnRule.Reminder(reminder, rule, true, false));
-            Assert.AreEqual(reminder, PersonaTurnRule.Reminder(reminder, rule, false, false), "the cloud model keeps its own judgment");
-            Assert.AreEqual(reminder, PersonaTurnRule.Reminder(reminder, rule, true, true), "not for avatar interactions");
-            Assert.AreEqual(reminder, PersonaTurnRule.Reminder(reminder, string.Empty, true, false));
-            Assert.AreEqual(rule, PersonaTurnRule.Reminder(null, rule, true, false));
+            const string cloud = "(For this reply: be warm.)";
+            Assert.AreEqual(reminder + "\n" + rule, PersonaTurnRule.Reminder(reminder, rule, cloud, true, false));
+            Assert.AreEqual(reminder + "\n" + cloud, PersonaTurnRule.Reminder(reminder, rule, cloud, false, false), "the cloud route gets its own rule");
+            Assert.AreEqual(reminder, PersonaTurnRule.Reminder(reminder, rule, string.Empty, false, false), "never the local rule on the cloud route");
+            Assert.AreEqual(reminder, PersonaTurnRule.Reminder(reminder, rule, cloud, true, true), "not for avatar interactions");
+            Assert.AreEqual(reminder, PersonaTurnRule.Reminder(reminder, rule, cloud, false, true), "not for avatar interactions");
+            Assert.AreEqual(reminder, PersonaTurnRule.Reminder(reminder, string.Empty, cloud, true, false));
+            Assert.AreEqual(rule, PersonaTurnRule.Reminder(null, rule, cloud, true, false));
 
             var axes = TemperamentAxes.Neutral();
             axes.Set(TemperamentAxes.Playfulness, TemperamentSteps.ValueForStep(2));
@@ -347,8 +454,13 @@ namespace AICompanion.Tests.EditMode
             {
                 PersonaMannerNow.Set(axes);
                 Assert.AreEqual("(For this reply: " + PersonaTurnRule.NoJokes + ".)", PersonaMannerNow.LocalTurnRule);
+                Assert.AreEqual(string.Empty, PersonaMannerNow.CloudTurnRule, "low Playfulness works on the cloud route");
+                axes.Set(TemperamentAxes.Warmth, TemperamentSteps.ValueForStep(9));
+                PersonaMannerNow.Set(axes);
+                Assert.AreEqual("(For this reply: " + PersonaTurnRule.WarmthHigh + ".)", PersonaMannerNow.CloudTurnRule);
                 PersonaMannerNow.Reset();
                 Assert.AreEqual(string.Empty, PersonaMannerNow.LocalTurnRule);
+                Assert.AreEqual(string.Empty, PersonaMannerNow.CloudTurnRule);
             }
             finally
             {
