@@ -28,6 +28,23 @@ namespace AICompanion.NewUI
         public const float PreferredFlyoutWidth = 1000f;
         public const float PreferredPersonaWidth = 980f;
 
+        public static Rect HeadControls(Rect area, float headX, float top, float size, float gap, float headGap)
+        {
+            var width = size * 3f + gap * 2f;
+            var right = headX + headGap;
+            var left = headX - headGap - width;
+            var x = right + width <= area.xMax || left < area.xMin && area.xMax - headX >= headX - area.xMin
+                ? right : left;
+            return new Rect(Mathf.Clamp(x, area.xMin, area.xMax - width), top, width, size);
+        }
+
+        public static Rect MenuTab(float width, float rowHeight, float pitch, int index, float closeGap)
+        {
+            var inset = index switch { 0 => 0f, 1 => 4f, 2 => 1f, 3 => 7f, 4 => 3f, _ => 10f };
+            var trim = index switch { 0 => 19f, 1 => 7f, 2 => 0f, 3 => 13f, 4 => 3f, _ => 40f };
+            return new Rect(inset, index * pitch + (index == 5 ? closeGap : 0f), width - inset - trim, rowHeight);
+        }
+
         public static Rect MoodBadge(Rect area, float headX, Rect controls, float gap, float size)
         {
             var x = controls.center.x >= headX ? headX - gap - size : headX + gap;

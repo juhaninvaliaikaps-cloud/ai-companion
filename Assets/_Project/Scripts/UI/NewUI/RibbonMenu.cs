@@ -21,14 +21,15 @@ namespace AICompanion.NewUI
         static readonly Color Yellow = new Color32(255, 202, 34, 255);
         const float HoverGrace = 0.22f;
         const float PaperRevealSeconds = 0.21f;
-        const float TriggerSize = 30f;
-        const float MainWidth = 170f;
-        const float MainRowHeight = 35f;
-        const float MainRowPitch = 39f;
-        const float CloseGap = 7f;
+        const float TriggerSize = 32f;
+        const float HeadControlGap = 5f;
+        const float MainWidth = 186f;
+        const float MainRowHeight = 38f;
+        const float MainRowPitch = 41f;
+        const float CloseGap = 9f;
         const int CloseRow = 5;
-        const float FlyoutRowHeight = 31f;
-        const float FlyoutRowPitch = 35f;
+        const float FlyoutRowHeight = 33f;
+        const float FlyoutRowPitch = 37f;
         const float FlyoutMinWidth = 158f;
 
         internal static int PreferredSideRoom(float scale)
@@ -46,13 +47,17 @@ namespace AICompanion.NewUI
         HappiChatView _chatView;
         HappiWheelHost _wheel;
         HappiButton _trigger;
+        HappiButton _showChat;
         RibbonGlyph _menuGlyph;
+        RibbonGlyph _chatGlyph;
+        RibbonGlyph _doorGlyph;
         RibbonGlyph _moodGlyph;
         RectTransform _moodBadge;
         Rect _moodBounds;
         CompanionMoodKeeper _moodKeeper;
         RectTransform _roomPreview;
-        RectTransform _roomHint;
+        RectTransform _controlHint;
+        TextMeshProUGUI _controlHintText;
         HerRoomView _room;
         RibbonClickAccent _clickAccent;
         Action _pendingSelection;
@@ -101,6 +106,7 @@ namespace AICompanion.NewUI
 
         Rect _triggerBounds;
         Rect _roomBounds;
+        Rect _showChatBounds;
         Rect _menuBounds;
         Rect _visiblePaperBounds;
         Rect _openPaperBounds;
@@ -115,6 +121,7 @@ namespace AICompanion.NewUI
         RibbonAudio _audio;
         RectTransform _soundedRow;
         RibbonFlyoutPress _destinationPress;
+        RibbonFlyoutPress _showChatPress;
         readonly RibbonKeyboard _keyboard = new RibbonKeyboard();
         Vector2 _keyboardPointer;
         RectTransform _keyboardMark;
@@ -145,32 +152,29 @@ namespace AICompanion.NewUI
                 _moodKeeper.SuppressDesktopReadout = true;
             var root = HappiUiKit.CreateCanvas(transform, "HappiRibbon", 65, out _canvas).transform;
             _clickAccent = RibbonClickAccent.Create(root);
-            _trigger = Button(root, "Ribbon menu", null);
+            _trigger = HeadButton(root, "Ribbon menu", RibbonGlyph.Mark.Menu, out _menuGlyph);
             _trigger.Button.onClick.AddListener(() =>
             {
                 if (!_keyboard.Active)
                     OpenWithKeyboard();
             });
             _keyboardMark = HappiUiKit.Panel(root, "Ribbon keyboard focus", Cyan, false).rectTransform;
-            _trigger.Label.gameObject.SetActive(false);
-            _menuGlyph = RibbonGlyph.Add(_trigger.Rect, "Menu glyph", RibbonGlyph.Mark.Menu, Cyan);
-            HappiUiKit.Stretch(_menuGlyph.rectTransform, 6f, 6f, 6f, 6f);
-            var triggerColors = _trigger.Button.colors;
-            triggerColors.normalColor = new Color32(16, 19, 24, 105);
-            _trigger.Button.colors = triggerColors;
-
             var room = HappiUiKit.Panel(root, "Her Room preview", new Color32(16, 19, 24, 110), true);
             _roomPreview = room.rectTransform;
-            RibbonShape.Apply(room, false);
-            var door = RibbonGlyph.Add(_roomPreview, "Door glyph", RibbonGlyph.Mark.Door, new Color32(176, 191, 197, 230));
-            HappiUiKit.Stretch(door.rectTransform, 6f, 6f, 6f, 6f);
-            var hint = HappiUiKit.Panel(root, "Her Room preview hint", Ink, false);
-            _roomHint = hint.rectTransform;
+            RibbonShape.Apply(room, RibbonShape.Kind.HeadControl);
+            RibbonChatFrameEdge.Add(_roomPreview, RibbonShape.Kind.HeadControl);
+            _doorGlyph = RibbonGlyph.Add(_roomPreview, "Door glyph", RibbonGlyph.Mark.Door, HappiTheme.Current.Text);
+            HappiUiKit.Stretch(_doorGlyph.rectTransform, 6f, 6f, 6f, 6f);
+            _showChat = HeadButton(root, "Show Chat", RibbonGlyph.Mark.Chat, out _chatGlyph);
+            _showChat.Button.onClick.AddListener(ShowChat);
+            _showChat.SetVisible(false);
+            var hint = HappiUiKit.Panel(root, "Ribbon shortcut hint", Ink, false);
+            _controlHint = hint.rectTransform;
             RibbonShape.Apply(hint, false);
-            var hintText = HappiUiKit.Text(_roomHint, "Label", "Her Room", 13f,
+            _controlHintText = HappiUiKit.Text(_controlHint, "Label", "Her Room", 13f,
                 HappiTheme.Current.Text, TextAlignmentOptions.Center, false);
-            HappiUiKit.Stretch(hintText.rectTransform, 4f, 0f, 4f, 0f);
-            _roomHint.gameObject.SetActive(false);
+            HappiUiKit.Stretch(_controlHintText.rectTransform, 4f, 0f, 4f, 0f);
+            _controlHint.gameObject.SetActive(false);
             var mood = HappiUiKit.Panel(root, "Mood indicator", new Color32(16, 19, 24, 100), false);
             _moodBadge = mood.rectTransform;
             RibbonShape.Apply(mood, false);
@@ -207,13 +211,9 @@ namespace AICompanion.NewUI
                 row.Label.alignment = TextAlignmentOptions.MidlineLeft;
                 row.Label.overflowMode = TextOverflowModes.Ellipsis;
                 var accent = HappiUiKit.Panel(row.Rect, "Mint edge", new Color32(114, 238, 207, 255), false);
-                var edge = accent.rectTransform;
-                edge.anchorMin = new Vector2(0.04f, 0.15f);
-                edge.anchorMax = new Vector2(0.09f, 0.85f);
-                edge.offsetMin = Vector2.zero;
-                edge.offsetMax = Vector2.zero;
+                HappiUiKit.Stretch(accent.rectTransform, 0f, 0f, 0f, 0f);
                 accent.transform.SetAsFirstSibling();
-                RibbonShape.Apply(accent, true);
+                RibbonShape.Apply(accent, RibbonShape.Kind.MenuStripe);
             }
 
             _screenArt = Resources.Load<Texture2D>("RibbonArt/Happi-Screen");
@@ -243,9 +243,11 @@ namespace AICompanion.NewUI
                 destination.Button.GetComponent<HappiHoverText>().enabled = false;
                 destination.Image.canvasRenderer.SetColor(Ink);
                 destination.Label.alignment = TextAlignmentOptions.MidlineLeft;
-                destination.Label.overflowMode = TextOverflowModes.Truncate;
+                destination.Label.overflowMode = TextOverflowModes.Ellipsis;
+                destination.Label.enableAutoSizing = true;
                 _destinations[i] = destination;
             }
+            _controlHint.SetAsLastSibling();
             Close();
             _window?.RefreshClickTargets();
         }
@@ -265,8 +267,7 @@ namespace AICompanion.NewUI
                     _selectionReadyAt = Time.unscaledTime + RibbonClickAccent.ReadableSeconds;
                 });
             }
-            RibbonShape.Apply(button.Image, true);
-            button.Label.fontStyle |= FontStyles.Bold | FontStyles.Italic;
+            RibbonShape.Apply(button.Image, RibbonShape.Kind.MenuTab);
             var colors = button.Button.colors;
             colors.normalColor = Ink;
             colors.highlightedColor = Cyan;
@@ -276,6 +277,35 @@ namespace AICompanion.NewUI
             var hover = button.Button.GetComponent<HappiHoverText>();
             hover.Hover = Ink;
             return button;
+        }
+
+        static HappiButton HeadButton(Transform parent, string label, RibbonGlyph.Mark mark, out RibbonGlyph glyph)
+        {
+            var button = HappiUiKit.Button(parent, label, label, 13f, null);
+            button.Label.gameObject.SetActive(false);
+            RibbonShape.Apply(button.Image, RibbonShape.Kind.HeadControl);
+            RibbonChatFrameEdge.Add(button.Rect, RibbonShape.Kind.HeadControl);
+            glyph = RibbonGlyph.Add(button.Rect, label + " glyph", mark, HappiTheme.Current.Text);
+            HappiUiKit.Stretch(glyph.rectTransform, 6f, 6f, 6f, 6f);
+            var colors = button.Button.colors;
+            colors.normalColor = new Color32(16, 19, 24, 110);
+            colors.highlightedColor = Cyan;
+            colors.pressedColor = Yellow;
+            colors.selectedColor = colors.normalColor;
+            button.Button.colors = colors;
+            return button;
+        }
+
+        void ShowChat()
+        {
+            if (_chat.ChatVisible)
+                return;
+            Close();
+            _audio?.Activate();
+            _chat.ShowChat(true);
+            _showChat.SetVisible(false);
+            _controlHint.gameObject.SetActive(false);
+            _showChatPress.Clear();
         }
 
         static RibbonGlyph AddRowGlyph(HappiButton row, RibbonGlyph.Mark mark)
@@ -522,7 +552,9 @@ namespace AICompanion.NewUI
                 Close();
                 _trigger.Button.gameObject.SetActive(false);
                 _roomPreview.gameObject.SetActive(false);
-                _roomHint.gameObject.SetActive(false);
+                _showChat.SetVisible(false);
+                _showChatPress.Clear();
+                _controlHint.gameObject.SetActive(false);
                 _moodBadge.gameObject.SetActive(false);
                 return;
             }
@@ -530,6 +562,8 @@ namespace AICompanion.NewUI
             HappiUiKit.FollowCamera(_canvas, 0.42f);
             _trigger.Button.gameObject.SetActive(true);
             _roomPreview.gameObject.SetActive(true);
+            var chatHidden = !_chat.ChatVisible;
+            _showChat.SetVisible(chatHidden);
             var visible = OverlayVisibleArea.Get(_window);
             var area = new Rect(visible.xMin, Screen.height - visible.yMax, visible.width, visible.height);
             var mainHeight = (_rows.Length - 1) * MainRowPitch + MainRowHeight + CloseGap;
@@ -553,8 +587,15 @@ namespace AICompanion.NewUI
             }
             var pointer = ReadPointer();
             var overTrigger = _triggerBounds.Contains(pointer);
+            var overRoom = _roomBounds.Contains(pointer);
+            var overShowChat = chatHidden && _showChatBounds.Contains(pointer);
+            if (nativePointer && _showChatPress.Update(overShowChat && chrome.IsWindowUnderPointer() ? 0 : -1, leftDown, leftUp) >= 0)
+            {
+                ShowChat();
+                return;
+            }
             // JUH-228: the door glyph opens her room, or closes it.
-            if (leftDown && _room != null && _roomBounds.Contains(pointer))
+            if (leftDown && _room != null && overRoom)
             {
                 Close();
                 _room.Toggle();
@@ -569,10 +610,12 @@ namespace AICompanion.NewUI
                 OpenWithKeyboard();
                 return;
             }
-            var glyphColor = overTrigger ? Ink : Cyan;
+            var glyphColor = overTrigger ? Ink : HappiTheme.Current.Text;
             if (_menuGlyph.color != glyphColor)
                 _menuGlyph.color = glyphColor;
-            _roomHint.gameObject.SetActive(_roomBounds.Contains(pointer) && !_menu.gameObject.activeSelf);
+            _chatGlyph.color = overShowChat ? Ink : HappiTheme.Current.Text;
+            _doorGlyph.color = overRoom ? Cyan : HappiTheme.Current.Text;
+            UpdateControlHint(overShowChat, overRoom, area, scale);
             if (!overTrigger)
                 _closedOverTrigger = false;
             if (!_keyboard.Active && Input.GetKeyDown(KeyCode.Escape))
@@ -742,45 +785,56 @@ namespace AICompanion.NewUI
             var trigger = TriggerSize * scale;
             var menuWidth = MainWidth * scale;
             var menuHeight = mainHeight * scale;
-            var clusterWidth = trigger * 2f + 4f * scale;
-            var rightOfHead = head.x + 24f * scale;
-            var triggerX = rightOfHead + clusterWidth <= area.xMax
-                ? Fit(rightOfHead, area.xMin, area.xMax - clusterWidth)
-                : Fit(head.x - 24f * scale - clusterWidth, area.xMin, area.xMax - clusterWidth);
+            var gap = HeadControlGap * scale;
             var (triggerY, menuY) = RibbonMenuPlacement.Stack(Screen.height - head.y, area, trigger, menuHeight);
+            var controls = RibbonMenuPlacement.HeadControls(area, head.x, triggerY, trigger, gap, 24f * scale);
+            var triggerX = controls.xMin;
             _triggerBounds = new Rect(triggerX, triggerY, trigger, trigger);
             HappiUiKit.Place(_trigger.Rect, triggerX, triggerY, trigger, trigger);
-            _moodBounds = RibbonMenuPlacement.MoodBadge(area, head.x,
-                new Rect(triggerX, triggerY, clusterWidth, trigger), 24f * scale, 26f * scale);
-            var roomX = triggerX + trigger + 4f * scale;
+            _moodBounds = RibbonMenuPlacement.MoodBadge(area, head.x, controls, 24f * scale, 26f * scale);
+            var roomX = triggerX + trigger + gap;
             _roomBounds = new Rect(roomX, triggerY, trigger, trigger);
             HappiUiKit.Place(_roomPreview, roomX, triggerY, trigger, trigger);
-            var hintWidth = 142f * scale;
-            var hintX = Fit(roomX + trigger * 0.5f - hintWidth * 0.5f, area.xMin, area.xMax - hintWidth);
-            var hintY = Fit(triggerY + trigger, area.yMin, area.yMax - 22f * scale);
-            HappiUiKit.Place(_roomHint, hintX, hintY, hintWidth, 22f * scale);
+            _showChatBounds = new Rect(roomX + trigger + gap, triggerY, trigger, trigger);
+            HappiUiKit.Place(_showChat.Rect, _showChatBounds.x, triggerY, trigger, trigger);
             var menuX = RibbonMenuPlacement.MenuX(area, triggerX, menuWidth, FlyoutMinWidth * scale);
             _menuBounds = new Rect(menuX, menuY, menuWidth, menuHeight);
             HappiUiKit.Place(_menu, menuX, menuY, menuWidth, menuHeight);
             for (var i = 0; i < _rows.Length; i++)
             {
-                var stagger = (i % 2) * 7f * scale;
-                var rowTop = (i * MainRowPitch + (i == CloseRow ? CloseGap : 0f)) * scale;
                 var row = _rows[i];
-                var rowWidth = menuWidth - stagger;
-                var rowHeight = MainRowHeight * scale;
-                _rowBounds[i] = new Rect(menuX + stagger, menuY + rowTop, rowWidth, rowHeight);
-                HappiUiKit.Place(row.Rect, stagger, rowTop, rowWidth, rowHeight);
-                HappiUiKit.Place(_rowIcons[i].rectTransform, 15f * scale, 8f * scale, 19f * scale, 19f * scale);
-                var trailing = LabelsFor(FlyoutAtRow(i)).Length > 0 ? 30f : 12f;
-                HappiUiKit.Stretch(row.Label.rectTransform, 42f * scale, 0f, trailing * scale, 0f);
-                row.Label.fontSize = 18f * scale;
+                var tab = RibbonMenuPlacement.MenuTab(MainWidth, MainRowHeight, MainRowPitch, i, CloseGap);
+                _rowBounds[i] = new Rect(menuX + tab.x * scale, menuY + tab.y * scale, tab.width * scale, tab.height * scale);
+                HappiUiKit.Place(row.Rect, tab.x * scale, tab.y * scale, tab.width * scale, tab.height * scale);
+                HappiUiKit.Place(_rowIcons[i].rectTransform, 19f * scale, 7f * scale, 24f * scale, 24f * scale);
+                var trailing = LabelsFor(FlyoutAtRow(i)).Length > 0 ? 33f : 15f;
+                HappiUiKit.Stretch(row.Label.rectTransform, 51f * scale, 0f, trailing * scale, 0f);
+                row.Label.fontSize = (i == CloseRow ? 18f : 20f) * scale;
             }
 
             var openRight = RibbonMenuPlacement.OpensRight(area, _menuBounds, RibbonMenuPlacement.PreferredFlyoutWidth * scale);
             PlaceArrow(_profileArrow, _rows[2], openRight, scale);
             PlaceArrow(_aiArrow, _rows[3], openRight, scale);
             PlaceArrow(_settingsArrow, _rows[4], openRight, scale);
+        }
+
+        void UpdateControlHint(bool overShowChat, bool overRoom, Rect area, float scale)
+        {
+            var visible = overShowChat || overRoom && !_menu.gameObject.activeSelf;
+            if (_controlHint.gameObject.activeSelf != visible)
+                _controlHint.gameObject.SetActive(visible);
+            if (!visible)
+                return;
+            var label = overShowChat ? "Show Chat" : "Her Room";
+            if (_controlHintText.text != label)
+                _controlHintText.text = label;
+            var anchor = overShowChat ? _showChatBounds : _roomBounds;
+            var width = 94f * scale;
+            var height = 24f * scale;
+            var x = Fit(anchor.center.x - width * 0.5f, area.xMin, area.xMax - width);
+            var y = anchor.yMax + height <= area.yMax ? anchor.yMax : anchor.yMin - height;
+            _controlHintText.fontSize = 13f * scale;
+            HappiUiKit.Place(_controlHint, x, Fit(y, area.yMin, area.yMax - height), width, height);
         }
 
         void UpdateMoodBadge()
@@ -805,7 +859,7 @@ namespace AICompanion.NewUI
             var rect = arrow.rectTransform;
             const float size = 13f;
             var inset = openRight ? 23f : 23f - size;
-            HappiUiKit.Place(rect, row.Rect.rect.width - inset * scale, 11f * scale, size * scale, size * scale);
+            HappiUiKit.Place(rect, row.Rect.rect.width - inset * scale, (MainRowHeight - size) * 0.5f * scale, size * scale, size * scale);
             rect.localScale = new Vector3(openRight ? 1f : -1f, 1f, 1f);
         }
 
@@ -816,13 +870,11 @@ namespace AICompanion.NewUI
             var count = LabelsFor(_activeFlyout).Length;
             var artPreview = _activeFlyout == Flyout.Look;
             var rollHeight = (artPreview ? 117f : count * FlyoutRowPitch + 13f) * scale;
-            var row = (int)_activeFlyout;
-            var rowOffset = row * MainRowPitch * scale;
-            var width = RibbonMenuPlacement.FlyoutWidth(area, _menuBounds, preferredWidth, openRight);
+            var row = _rowBounds[(int)_activeFlyout];
+            var width = RibbonMenuPlacement.FlyoutWidth(area, row, preferredWidth, openRight);
             var flare = RibbonMenuPlacement.ScrollFlare(width, scale, area.height - rollHeight);
             var height = rollHeight + flare.x + flare.y;
-            var bounds = RibbonMenuPlacement.Flyout(area, _menuBounds, new Vector2(preferredWidth, height),
-                rowOffset - flare.x, openRight);
+            var bounds = RibbonMenuPlacement.Flyout(area, row, new Vector2(preferredWidth, height), -flare.x, openRight);
             _openPaperBounds = bounds;
             _flyoutOpensRight = openRight;
             HappiUiKit.Place(_flyout, bounds.x, bounds.y, width, height);
@@ -861,8 +913,9 @@ namespace AICompanion.NewUI
             for (var i = 0; i < count; i++)
             {
                 var destination = _destinations[i];
-                destination.Label.fontSize = 17f * scale;
-                HappiUiKit.Stretch(destination.Label.rectTransform, 12f * scale, 0f, 10f * scale, 0f);
+                destination.Label.fontSizeMin = 14f * scale;
+                destination.Label.fontSizeMax = 18f * scale;
+                HappiUiKit.Stretch(destination.Label.rectTransform, 17f * scale, 0f, 13f * scale, 0f);
                 var actionY = flare.x + (8f + i * FlyoutRowPitch) * scale;
                 _destinationBounds[i] = new Rect(bounds.x + actionX, bounds.y + actionY, actionWidth, actionHeight);
                 HappiUiKit.Place(destination.Rect, actionX, actionY, actionWidth, actionHeight);

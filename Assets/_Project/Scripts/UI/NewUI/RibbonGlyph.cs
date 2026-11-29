@@ -16,7 +16,7 @@ namespace AICompanion.NewUI
             Energy, Directness, Confidence, Curiosity,
             MoodContent, MoodHappy, MoodFlustered, MoodAnnoyed, MoodSad, MoodAnxious, MoodSleepy, MoodIntimate,
             Heart, Link, People, Activity, Rise, Fall, Key, CrackedHeart, Spark,
-            Compass, Calendar, Book, HollowDot
+            Compass, Calendar, Book, HollowDot, Chat
         }
 
         internal static Mark TemperamentMark(int axis) => axis switch
@@ -61,9 +61,19 @@ namespace AICompanion.NewUI
             switch (_mark)
             {
                 case Mark.Menu:
-                    Line(mesh, 0.17f, 0.25f, 0.71f, 0.25f);
+                    Line(mesh, 0.17f, 0.25f, 0.83f, 0.25f);
                     Line(mesh, 0.17f, 0.50f, 0.83f, 0.50f);
                     Line(mesh, 0.17f, 0.75f, 0.83f, 0.75f);
+                    break;
+                case Mark.Chat:
+                    Line(mesh, 0.12f, 0.79f, 0.88f, 0.79f);
+                    Line(mesh, 0.88f, 0.79f, 0.88f, 0.32f);
+                    Line(mesh, 0.88f, 0.32f, 0.40f, 0.32f);
+                    Line(mesh, 0.40f, 0.32f, 0.20f, 0.15f);
+                    Line(mesh, 0.20f, 0.15f, 0.20f, 0.32f);
+                    Line(mesh, 0.20f, 0.32f, 0.12f, 0.32f);
+                    Line(mesh, 0.12f, 0.32f, 0.12f, 0.79f);
+                    Line(mesh, 0.29f, 0.55f, 0.71f, 0.55f);
                     break;
                 case Mark.Door:
                     Line(mesh, 0.18f, 0.12f, 0.18f, 0.89f);

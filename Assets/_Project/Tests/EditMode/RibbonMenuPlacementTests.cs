@@ -6,6 +6,34 @@ namespace AICompanion.Tests.EditMode
 {
     public sealed class RibbonMenuPlacementTests
     {
+        [TestCase(240f, 264f)]
+        [TestCase(604f, 474f)]
+        public void HeadControlsFitBesideEitherSideOfTheHead(float headX, float expectedX)
+        {
+            var area = new Rect(100f, 25f, 550f, 340f);
+            var controls = RibbonMenuPlacement.HeadControls(area, headX, 80f, 32f, 5f, 24f);
+            Assert.AreEqual(new Rect(expectedX, 80f, 106f, 32f), controls);
+        }
+
+        [Test]
+        public void HeadControlsStayInsideANarrowWorkArea()
+        {
+            var area = new Rect(100f, 25f, 175f, 340f);
+            var controls = RibbonMenuPlacement.HeadControls(area, 187f, 80f, 32f, 5f, 24f);
+            Assert.That(controls.xMin, Is.GreaterThanOrEqualTo(area.xMin));
+            Assert.That(controls.xMax, Is.LessThanOrEqualTo(area.xMax));
+            Assert.That(controls.width, Is.EqualTo(106f));
+        }
+
+        [Test]
+        public void CloseTabHasASeparateGapAndShorterSilhouette()
+        {
+            var settings = RibbonMenuPlacement.MenuTab(186f, 38f, 41f, 4, 9f);
+            var close = RibbonMenuPlacement.MenuTab(186f, 38f, 41f, 5, 9f);
+            Assert.That(close.yMin - settings.yMax, Is.EqualTo(12f));
+            Assert.That(close.width, Is.LessThan(settings.width));
+        }
+
         [Test]
         public void MoodBadgeUsesTheOppositeSideOfTheHead()
         {

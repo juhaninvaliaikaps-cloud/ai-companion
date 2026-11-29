@@ -6,7 +6,7 @@ namespace AICompanion.NewUI
     /// <summary>Ribbon geometry changes the rendered mesh while controls keep rectangular hit areas.</summary>
     sealed class RibbonShape : BaseMeshEffect
     {
-        internal enum Kind { Panel, Tab, ChatFrame, Composer, ChatHeader, HeaderArt, ScrollPaper }
+        internal enum Kind { Panel, Tab, ChatFrame, Composer, ChatHeader, HeaderArt, ScrollPaper, MenuTab, MenuStripe, HeadControl }
         Kind _kind;
         bool _mirrored;
         Vector2 _headerCorners;
@@ -135,7 +135,9 @@ namespace AICompanion.NewUI
                 return 8;
             if (kind == Kind.HeaderArt)
                 return 5;
-            return kind == Kind.Tab ? 4 : 6;
+            if (kind == Kind.MenuStripe)
+                return 3;
+            return kind == Kind.Tab || kind == Kind.MenuTab ? 4 : 6;
         }
 
         internal static Vector2 ChatFrameCorners(float width, float height)
@@ -194,14 +196,39 @@ namespace AICompanion.NewUI
                 };
             }
 
-            if (kind == Kind.Tab)
+            if (kind == Kind.MenuStripe)
             {
-                var cut = Mathf.Min(rect.height * 0.28f, rect.width * 0.25f);
+                var cut = MenuTabCut(rect);
+                return index switch
+                {
+                    0 => new Vector2(left, bottom),
+                    1 => new Vector2(left + cut, top),
+                    _ => new Vector2(left + cut + rect.height * 0.17f, top)
+                };
+            }
+
+            if (kind == Kind.Tab || kind == Kind.MenuTab)
+            {
+                var cut = kind == Kind.MenuTab ? MenuTabCut(rect) : Mathf.Min(rect.height * 0.28f, rect.width * 0.25f);
                 return index switch
                 {
                     0 => new Vector2(left, bottom),
                     1 => new Vector2(left + cut, top),
                     2 => new Vector2(right, top),
+                    _ => new Vector2(right - cut, bottom)
+                };
+            }
+
+            if (kind == Kind.HeadControl)
+            {
+                var cut = rect.height * 0.25f;
+                return index switch
+                {
+                    0 => new Vector2(left, bottom),
+                    1 => new Vector2(left, top - cut),
+                    2 => new Vector2(left + cut, top),
+                    3 => new Vector2(right, top),
+                    4 => new Vector2(right, bottom + cut),
                     _ => new Vector2(right - cut, bottom)
                 };
             }
@@ -231,5 +258,7 @@ namespace AICompanion.NewUI
                 _ => new Vector2(left + panelCut, bottom)
             };
         }
+
+        static float MenuTabCut(Rect rect) => Mathf.Min(rect.height * 0.39f, rect.width * 0.25f);
     }
 }
