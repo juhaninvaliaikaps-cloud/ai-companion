@@ -142,6 +142,23 @@ namespace AICompanion.Core
             return action;
         }
 
+        /// <summary>
+        /// JUH-250: the room view hears each chat line the user sends while the room is open, before
+        /// the turn's snapshot is built (a shout wakes her in bed, <see cref="BedScene.Chat"/>), and
+        /// updates <see cref="Scene"/> at once.
+        /// </summary>
+        public static event System.Action<string> Heard;
+
+        /// <summary>The chat calls this with the user's line, only while the room is open.</summary>
+        public static void Hear(string text)
+        {
+            if (!IsOpen)
+                return;
+            var handler = Heard;
+            if (handler != null)
+                handler(text ?? string.Empty);
+        }
+
         public static void Reset()
         {
             IsOpen = false;

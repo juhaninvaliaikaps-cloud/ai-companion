@@ -623,6 +623,9 @@ namespace AICompanion.UI
             // would reach the cloud carries none, and neither does an 18+ turn (RoomSnapshot.ForTurn).
             var cloudRoute = PrivateChatRouting.IsCloud(providerId);
             _roomActionOffered = false;
+            // JUH-250: the room hears his line first (a shout wakes her in bed), so this turn's snapshot is current.
+            if (!interactionLine && !adultLine)
+                HerRoomNow.Hear(text);
             var room = RoomSnapshot.ForTurn(HerRoomNow.IsOpen, HerRoomNow.Scene, Time.unscaledTime, privateMode, cloudRoute,
                 adultLine || IntimateExpressions.Active);
             if (room.Length > 0)
