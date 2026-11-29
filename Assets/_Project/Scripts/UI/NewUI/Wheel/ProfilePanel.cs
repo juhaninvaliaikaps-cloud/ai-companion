@@ -9,10 +9,17 @@ using UnityEngine.UI;
 
 namespace AICompanion.NewUI.Wheel
 {
+    /// <summary>JUH-246: one discovered clash, with its table-order icon when available.</summary>
+    public sealed class ProfileTrait
+    {
+        public string Id = string.Empty;
+        public string Label = string.Empty;
+        public Texture2D Icon;
+    }
+
     /// <summary>Everything the Profile panel shows, gathered by the wheel host when it opens.</summary>
     public sealed class ProfileData
-    {
-        public string Name = string.Empty;
+    {        public string Name = string.Empty;
         public string RoleLine = string.Empty;
 
         /// <summary>JUH-154: her picture, or null; shown round or square.</summary>
@@ -31,7 +38,7 @@ namespace AICompanion.NewUI.Wheel
         public string LinkedMemory;
         public readonly List<string> Memories = new List<string>();
         public int MemoryCount;
-        public readonly List<string> DiscoveredClashes = new List<string>();
+        public readonly List<ProfileTrait> DiscoveredClashes = new List<ProfileTrait>();
         public readonly List<ProfileTimelineRow> Timeline = new List<ProfileTimelineRow>();
         public int TimelineCount;
     }
@@ -517,7 +524,7 @@ namespace AICompanion.NewUI.Wheel
                 var found = Begin();
                 Heading("Traits you've discovered");
                 for (var i = 0; i < _data.DiscoveredClashes.Count; i++)
-                    Paragraph("• " + _data.DiscoveredClashes[i], false);
+                    TraitRow(_data.DiscoveredClashes[i]);
                 End(found);
             }
 
@@ -919,6 +926,33 @@ namespace AICompanion.NewUI.Wheel
             if (string.IsNullOrEmpty(text))
                 return;
             AddText(text, _ribbon ? 14f : _theme.FontSmall, muted ? _theme.TextMuted : _theme.Text, false);
+        }
+
+        /// <summary>JUH-246: one discovered trait, icon first when the table icon exists.</summary>
+        void TraitRow(ProfileTrait trait)
+        {
+            var textSize = (_ribbon ? 14f : _theme.FontSmall) * _scale;
+            var iconSize = 18f * _scale;
+            var height = Mathf.Max(iconSize, textSize * 1.45f);
+            var textX = Pad;
+            var textWidth = TextWidth;
+            if (trait.Icon != null)
+            {
+                var icon = new GameObject("TraitIcon", typeof(RectTransform), typeof(RawImage));
+                icon.transform.SetParent(_content, false);
+                var raw = icon.GetComponent<RawImage>();
+                raw.texture = trait.Icon;
+                raw.raycastTarget = false;
+                HappiUiKit.Place(raw.rectTransform, Pad, _y + (height - iconSize) * 0.5f, iconSize, iconSize);
+                textX += iconSize + Gap * 0.5f;
+                textWidth -= iconSize + Gap * 0.5f;
+            }
+
+            var label = HappiUiKit.Text(_content, "TraitName", HappiUiKit.Literal(trait.Label), textSize,
+                _theme.Text, TextAlignmentOptions.MidlineLeft, false);
+            label.overflowMode = TextOverflowModes.Ellipsis;
+            HappiUiKit.Place(label.rectTransform, textX, _y, Mathf.Max(1f, textWidth), height);
+            _y += height + Gap * 0.5f;
         }
 
         void AddText(string value, float size, Color color, bool bold)
