@@ -49,7 +49,7 @@ namespace AICompanion.NewUI
         /// fire as approved in the playtest (measured in room fractions, so 1.42 times wider than tall);
         /// <see cref="ArtAspect"/> makes them round (narrower sideways). Jussi to choose by eye.
         /// </summary>
-        const float LightAspect = 1f;
+        const float LightAspect = ArtAspect;
         const string RoomArt = "HerRoom/v2/";
 
         /// <summary>How often the lighting is worked out again from the clock (it changes slowly).</summary>
