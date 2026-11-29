@@ -563,14 +563,15 @@ namespace AICompanion.NewUI
             _trigger.Button.gameObject.SetActive(true);
             _roomPreview.gameObject.SetActive(true);
             var chatHidden = !_chat.ChatVisible;
-            _showChat.SetVisible(chatHidden);
             var visible = OverlayVisibleArea.Get(_window);
             var area = new Rect(visible.xMin, Screen.height - visible.yMax, visible.width, visible.height);
             var mainHeight = (_rows.Length - 1) * MainRowPitch + MainRowHeight + CloseGap;
             var scale = RibbonMenuPlacement.FitScale(area.size, new Vector2(MainWidth + FlyoutMinWidth, mainHeight + TriggerSize),
                 HappiTheme.Current.UiScale(Screen.dpi));
             Place(head, area, mainHeight, scale);
-            UpdateMoodBadge();
+            _showChat.SetVisible(chatHidden && _showChatBounds.width > 0f);
+            var pointer = ReadPointer();
+            UpdateMoodBadge(_moodBounds.Contains(pointer));
 
             // Keep the selected row and its flyout on screen until the stamp has registered.
             if (_pendingSelection != null)
@@ -585,10 +586,10 @@ namespace AICompanion.NewUI
                 selected();
                 return;
             }
-            var pointer = ReadPointer();
             var overTrigger = _triggerBounds.Contains(pointer);
             var overRoom = _roomBounds.Contains(pointer);
-            var overShowChat = chatHidden && _showChatBounds.Contains(pointer);
+            var overShowChat = _showChat.Rect.gameObject.activeSelf && _showChatBounds.Contains(pointer);
+            var overMood = _moodBadge.gameObject.activeSelf && _moodBounds.Contains(pointer);
             if (nativePointer && _showChatPress.Update(overShowChat && chrome.IsWindowUnderPointer() ? 0 : -1, leftDown, leftUp) >= 0)
             {
                 ShowChat();
@@ -615,7 +616,7 @@ namespace AICompanion.NewUI
                 _menuGlyph.color = glyphColor;
             _chatGlyph.color = overShowChat ? Ink : HappiTheme.Current.Text;
             _doorGlyph.color = overRoom ? Cyan : HappiTheme.Current.Text;
-            UpdateControlHint(overShowChat, overRoom, area, scale);
+            UpdateControlHint(overShowChat, overRoom, overMood, area, scale);
             if (!overTrigger)
                 _closedOverTrigger = false;
             if (!_keyboard.Active && Input.GetKeyDown(KeyCode.Escape))
@@ -791,12 +792,12 @@ namespace AICompanion.NewUI
             var triggerX = controls.xMin;
             _triggerBounds = new Rect(triggerX, triggerY, trigger, trigger);
             HappiUiKit.Place(_trigger.Rect, triggerX, triggerY, trigger, trigger);
-            _moodBounds = RibbonMenuPlacement.MoodBadge(area, head.x, controls, 24f * scale, 26f * scale);
+            (_showChatBounds, _moodBounds) = RibbonMenuPlacement.MoodControls(area, head.x, controls,
+                24f * scale, trigger, 26f * scale, gap);
             var roomX = triggerX + trigger + gap;
             _roomBounds = new Rect(roomX, triggerY, trigger, trigger);
             HappiUiKit.Place(_roomPreview, roomX, triggerY, trigger, trigger);
-            _showChatBounds = new Rect(roomX + trigger + gap, triggerY, trigger, trigger);
-            HappiUiKit.Place(_showChat.Rect, _showChatBounds.x, triggerY, trigger, trigger);
+            HappiUiKit.Place(_showChat.Rect, _showChatBounds.x, _showChatBounds.y, trigger, trigger);
             var menuX = RibbonMenuPlacement.MenuX(area, triggerX, menuWidth, FlyoutMinWidth * scale);
             _menuBounds = new Rect(menuX, menuY, menuWidth, menuHeight);
             HappiUiKit.Place(_menu, menuX, menuY, menuWidth, menuHeight);
@@ -818,18 +819,18 @@ namespace AICompanion.NewUI
             PlaceArrow(_settingsArrow, _rows[4], openRight, scale);
         }
 
-        void UpdateControlHint(bool overShowChat, bool overRoom, Rect area, float scale)
+        void UpdateControlHint(bool overShowChat, bool overRoom, bool overMood, Rect area, float scale)
         {
-            var visible = overShowChat || overRoom && !_menu.gameObject.activeSelf;
+            var visible = overShowChat || overMood || overRoom && !_menu.gameObject.activeSelf;
             if (_controlHint.gameObject.activeSelf != visible)
                 _controlHint.gameObject.SetActive(visible);
             if (!visible)
                 return;
-            var label = overShowChat ? "Show Chat" : "Her Room";
+            var label = overShowChat ? "Show Chat" : overMood ? MoodLabel(CompanionMoodNow.Effective) : "Her Room";
             if (_controlHintText.text != label)
                 _controlHintText.text = label;
-            var anchor = overShowChat ? _showChatBounds : _roomBounds;
-            var width = 94f * scale;
+            var anchor = overShowChat ? _showChatBounds : overMood ? _moodBounds : _roomBounds;
+            var width = 108f * scale;
             var height = 24f * scale;
             var x = Fit(anchor.center.x - width * 0.5f, area.xMin, area.xMax - width);
             var y = anchor.yMax + height <= area.yMax ? anchor.yMax : anchor.yMin - height;
@@ -837,7 +838,20 @@ namespace AICompanion.NewUI
             HappiUiKit.Place(_controlHint, x, Fit(y, area.yMin, area.yMax - height), width, height);
         }
 
-        void UpdateMoodBadge()
+        CompanionMood _lastHintMood;
+        string _lastMoodLabel;
+
+        string MoodLabel(CompanionMood mood)
+        {
+            if (_lastMoodLabel == null || _lastHintMood != mood)
+            {
+                _lastHintMood = mood;
+                _lastMoodLabel = ProfileFeelings.Capital(CompanionMoodNames.Name(mood));
+            }
+            return _lastMoodLabel;
+        }
+
+        void UpdateMoodBadge(bool hovered)
         {
             var visible = _moodBounds.width > 0f
                 && (!_menu.gameObject.activeSelf || !_moodBounds.Overlaps(_menuBounds))
@@ -849,7 +863,7 @@ namespace AICompanion.NewUI
             HappiUiKit.Place(_moodBadge, _moodBounds.x, _moodBounds.y, _moodBounds.width, _moodBounds.height);
             var mood = CompanionMoodNow.Effective;
             _moodGlyph.Shape = RibbonGlyph.MoodMark(mood);
-            var tint = HappiTheme.WithAlpha(RibbonGlyph.MoodTint(mood), 0.88f);
+            var tint = HappiTheme.WithAlpha(RibbonGlyph.MoodTint(mood), hovered ? 1f : 0.88f);
             if (_moodGlyph.color != tint)
                 _moodGlyph.color = tint;
         }
