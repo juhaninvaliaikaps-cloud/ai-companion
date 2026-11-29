@@ -137,6 +137,8 @@ namespace AICompanion.Core
     /// its own judgment. Only the low ends get a rule; the middle and the high ends add nothing.
     /// JUH-242 adds the low ends of Directness (a cached voice block's own style outranked the line)
     /// and Assertiveness (low still proposed a next step in half the local replies).
+    /// JUH-248: the cloud route gets its own rule for the one slider the cloud model still ignored
+    /// with a cached voice reading: Warmth, at both ends.
     /// </summary>
     public static class PersonaTurnRule
     {
@@ -145,6 +147,8 @@ namespace AICompanion.Core
         public const string NoQuestion = "do not end with a question";
         public const string ObservationFirst = "start with a short observation before your opinion";
         public const string NoNextStep = "do not suggest what they should do next; leave that to them";
+        public const string WarmthHigh = "be openly warm and affectionate: say you're glad for them or that you care how they feel";
+        public const string WarmthLow = "keep it reserved and matter-of-fact, with no affectionate words or effusive encouragement";
 
         /// <summary>The instruction for this turn on the local route, or empty.</summary>
         public static string ForLocal(TemperamentAxes axes)
@@ -198,16 +202,33 @@ namespace AICompanion.Core
         }
 
         /// <summary>
-        /// The turn reminder with the rule after it, on the local route only (any provider that is not
-        /// the Cloud AI API: the local model, or a private custom endpoint). Avatar interactions keep
-        /// their reminder as it is. Any provider that isn't the Cloud AI API gets the rule, which
-        /// includes a custom endpoint that is itself a cloud service; that's harmless, since the rule
-        /// only adds restraint.
+        /// JUH-248: the instruction for this turn on the cloud route (the Cloud AI API), or empty.
+        /// The system prompt's lines work there for everything else, so this covers only what a
+        /// cached voice reading still outranked: Warmth at both ends.
         /// </summary>
-        public static string Reminder(string reminder, string rule, bool localRoute, bool interaction)
+        public static string ForCloud(TemperamentAxes axes)
+        {
+            if (axes == null)
+                return string.Empty;
+            var warmth = axes.Value(TemperamentAxes.Warmth);
+            if (warmth >= PersonaManner.High)
+                return "(For this reply: " + WarmthHigh + ".)";
+            if (warmth <= PersonaManner.Low)
+                return "(For this reply: " + WarmthLow + ".)";
+            return string.Empty;
+        }
+
+        /// <summary>
+        /// The turn reminder with the route's rule after it: <see cref="ForLocal"/> for any provider
+        /// that is not the Cloud AI API (the local model, or a private custom endpoint, even one that is
+        /// itself a cloud service; harmless, since that rule only adds restraint), <see cref="ForCloud"/>
+        /// for the Cloud AI API. Avatar interactions keep their reminder as it is.
+        /// </summary>
+        public static string Reminder(string reminder, string localRule, string cloudRule, bool localRoute, bool interaction)
         {
             var body = reminder ?? string.Empty;
-            if (!localRoute || interaction || string.IsNullOrEmpty(rule))
+            var rule = localRoute ? localRule : cloudRule;
+            if (interaction || string.IsNullOrEmpty(rule))
                 return body;
             return body.Trim().Length == 0 ? rule : body.TrimEnd() + "\n" + rule;
         }
@@ -222,6 +243,7 @@ namespace AICompanion.Core
         static string _line = string.Empty;
         static string _conversation = string.Empty;
         static string _localTurn = string.Empty;
+        static string _cloudTurn = string.Empty;
         static string _clashes = string.Empty;
         static TemperamentAxes _axes;
 
@@ -237,6 +259,12 @@ namespace AICompanion.Core
             get { return _localTurn; }
         }
 
+        /// <summary>JUH-248: <see cref="PersonaTurnRule.ForCloud"/> for her current sliders.</summary>
+        public static string CloudTurnRule
+        {
+            get { return _cloudTurn; }
+        }
+
         public static string PromptLine
         {
             get { return _line; }
@@ -249,6 +277,7 @@ namespace AICompanion.Core
             _conversation = PersonaManner.ConversationLine(axes);
             _localTurn = PersonaTurnRule.ForLocal(axes);
             _clashes = TemperamentClashes.PromptBlock(axes);
+            _cloudTurn = PersonaTurnRule.ForCloud(axes);
         }
 
         /// <summary>The prompt with her manner after it, or unchanged when there is none.</summary>
@@ -270,6 +299,7 @@ namespace AICompanion.Core
             _conversation = string.Empty;
             _localTurn = string.Empty;
             _clashes = string.Empty;
+            _cloudTurn = string.Empty;
         }
 
         public static string AppendConversation(string prompt)

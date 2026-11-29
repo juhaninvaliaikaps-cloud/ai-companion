@@ -66,6 +66,7 @@ static class Program
               .Append(",\"conversation\":").Append(Quote(PersonaManner.ConversationLine(axes)))
               .Append(",\"voice\":").Append(Quote(block))
               .Append(",\"local_turn\":").Append(Quote(PersonaTurnRule.ForLocal(axes)))
+              .Append(",\"cloud_turn\":").Append(Quote(PersonaTurnRule.ForCloud(axes)))
               .Append('}');
         }
 
@@ -109,6 +110,7 @@ static class Program
           .Append(",\"conversation\":").Append(Quote(PersonaManner.ConversationLine(axes)))
           .Append(",\"voice\":").Append(Quote(block))
           .Append(",\"local_turn\":").Append(Quote(PersonaTurnRule.ForLocal(axes)))
+          .Append(",\"cloud_turn\":").Append(Quote(PersonaTurnRule.ForCloud(axes)))
           .Append(",\"innocence\":").Append(Quote(InnocencePrompt.Line(innocence, false, true)))
           .Append(",\"desire\":").Append(Quote(DesirePrompt.Line(desire, libido, innocence, 50f, false, true)))
           .Append('}');

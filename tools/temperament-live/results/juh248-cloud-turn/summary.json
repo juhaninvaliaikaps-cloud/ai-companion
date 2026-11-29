@@ -1,0 +1,50 @@
+[
+ {
+  "model": "cloud",
+  "axis": "Directness",
+  "voice": "cached",
+  "low": 0.75,
+  "high": 1.0,
+  "neutral": 1.0,
+  "noise": 0.09999999999999998,
+  "prompt_differs": true,
+  "verdict": "not noticeable",
+  "n": 20
+ },
+ {
+  "model": "cloud",
+  "axis": "Directness",
+  "voice": "none",
+  "low": 0.15,
+  "high": 1.0,
+  "neutral": 1.0,
+  "noise": 0.09999999999999998,
+  "prompt_differs": true,
+  "verdict": "noticeable",
+  "n": 20
+ },
+ {
+  "model": "cloud",
+  "axis": "Warmth",
+  "voice": "cached",
+  "low": 0.0,
+  "high": 1.0,
+  "neutral": 0.1,
+  "noise": 0.19999999999999998,
+  "prompt_differs": true,
+  "verdict": "noticeable",
+  "n": 20
+ },
+ {
+  "model": "cloud",
+  "axis": "Warmth",
+  "voice": "none",
+  "low": 0.0,
+  "high": 1.0,
+  "neutral": 0.2,
+  "noise": 0.2,
+  "prompt_differs": true,
+  "verdict": "noticeable",
+  "n": 20
+ }
+]

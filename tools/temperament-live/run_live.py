@@ -339,8 +339,9 @@ def main() -> int:
     for axis in axes:
         for cached in (False, True):
             for side, k in (("low", axis + ":2"), ("high", axis + ":9")):
-                # The local turn rule counts as part of the prompt for "prompt differs".
-                prompts[(axis, cached, side)] = system_prompt(fx, lines[k], cached) + "\n[local turn] " + lines[k].get("local_turn", "")
+                # Both routes' turn rules count as part of the prompt for "prompt differs".
+                prompts[(axis, cached, side)] = (system_prompt(fx, lines[k], cached) + "\n[local turn] " + lines[k].get("local_turn", "")
+                                                 + "\n[cloud turn] " + lines[k].get("cloud_turn", ""))
 
     # A slider whose prompt is the same at step 2 and step 9 on a path can change nothing there;
     # the summary says "prompt identical" without spending replies on it.
@@ -368,7 +369,10 @@ def main() -> int:
             user = item["user"] + ("\n\n" + rule if rule else "")
             reply = ask_local(args, fx, system, user, item["seed"])
         else:
-            reply = ask_cloud(args, fx, key, system, item["user"], item["seed"])
+            # JUH-248: the cloud route's own turn rule, in the same place.
+            rule = lines[item["lines_key"]].get("cloud_turn", "")
+            user = item["user"] + ("\n\n" + rule if rule else "")
+            reply = ask_cloud(args, fx, key, system, user, item["seed"])
         row = dict(item)
         row.update({"model": model, "prompt_sha": hashlib.sha256(system.encode("utf-8")).hexdigest()[:12], "reply": reply})
         return row

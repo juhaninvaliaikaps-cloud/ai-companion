@@ -387,6 +387,27 @@ namespace AICompanion.Tests.EditMode
                 Assert.AreEqual("(For this reply: " + expected + ".)", rule);
         }
 
+        // JUH-248: the cloud route's rule covers Warmth at both ends, nothing else.
+        [TestCase(TemperamentAxes.Warmth, 2, PersonaTurnRule.WarmthLow)]
+        [TestCase(TemperamentAxes.Warmth, 3, PersonaTurnRule.WarmthLow)]
+        [TestCase(TemperamentAxes.Warmth, 5, "")]
+        [TestCase(TemperamentAxes.Warmth, 8, PersonaTurnRule.WarmthHigh)]
+        [TestCase(TemperamentAxes.Warmth, 9, PersonaTurnRule.WarmthHigh)]
+        [TestCase(TemperamentAxes.Directness, 2, "")]
+        [TestCase(TemperamentAxes.Openness, 2, "")]
+        [TestCase(TemperamentAxes.Assertiveness, 2, "")]
+        public void CloudTurnRule_WarmthOnly(int axis, int step, string expected)
+        {
+            var axes = TemperamentAxes.Neutral();
+            axes.Set(axis, TemperamentSteps.ValueForStep(step));
+            var rule = PersonaTurnRule.ForCloud(axes);
+            if (expected.Length == 0)
+                Assert.AreEqual(string.Empty, rule);
+            else
+                Assert.AreEqual("(For this reply: " + expected + ".)", rule);
+            Assert.AreEqual(string.Empty, PersonaTurnRule.ForCloud(null));
+        }
+
         [Test]
         public void DirectnessLines_SayTheyOutrankTheVoiceStyle()
         {
@@ -405,15 +426,18 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
-        public void LocalTurnRule_GoesOnTheLocalRouteOnly_AfterTheReminder()
+        public void TurnRule_EachRouteGetsItsOwn_AfterTheReminder()
         {
             const string reminder = "(Start your reply with your cue tag.)";
             const string rule = "(For this reply: no jokes or teasing.)";
-            Assert.AreEqual(reminder + "\n" + rule, PersonaTurnRule.Reminder(reminder, rule, true, false));
-            Assert.AreEqual(reminder, PersonaTurnRule.Reminder(reminder, rule, false, false), "the cloud model keeps its own judgment");
-            Assert.AreEqual(reminder, PersonaTurnRule.Reminder(reminder, rule, true, true), "not for avatar interactions");
-            Assert.AreEqual(reminder, PersonaTurnRule.Reminder(reminder, string.Empty, true, false));
-            Assert.AreEqual(rule, PersonaTurnRule.Reminder(null, rule, true, false));
+            const string cloud = "(For this reply: be warm.)";
+            Assert.AreEqual(reminder + "\n" + rule, PersonaTurnRule.Reminder(reminder, rule, cloud, true, false));
+            Assert.AreEqual(reminder + "\n" + cloud, PersonaTurnRule.Reminder(reminder, rule, cloud, false, false), "the cloud route gets its own rule");
+            Assert.AreEqual(reminder, PersonaTurnRule.Reminder(reminder, rule, string.Empty, false, false), "never the local rule on the cloud route");
+            Assert.AreEqual(reminder, PersonaTurnRule.Reminder(reminder, rule, cloud, true, true), "not for avatar interactions");
+            Assert.AreEqual(reminder, PersonaTurnRule.Reminder(reminder, rule, cloud, false, true), "not for avatar interactions");
+            Assert.AreEqual(reminder, PersonaTurnRule.Reminder(reminder, string.Empty, cloud, true, false));
+            Assert.AreEqual(rule, PersonaTurnRule.Reminder(null, rule, cloud, true, false));
 
             var axes = TemperamentAxes.Neutral();
             axes.Set(TemperamentAxes.Playfulness, TemperamentSteps.ValueForStep(2));
@@ -421,8 +445,13 @@ namespace AICompanion.Tests.EditMode
             {
                 PersonaMannerNow.Set(axes);
                 Assert.AreEqual("(For this reply: " + PersonaTurnRule.NoJokes + ".)", PersonaMannerNow.LocalTurnRule);
+                Assert.AreEqual(string.Empty, PersonaMannerNow.CloudTurnRule, "low Playfulness works on the cloud route");
+                axes.Set(TemperamentAxes.Warmth, TemperamentSteps.ValueForStep(9));
+                PersonaMannerNow.Set(axes);
+                Assert.AreEqual("(For this reply: " + PersonaTurnRule.WarmthHigh + ".)", PersonaMannerNow.CloudTurnRule);
                 PersonaMannerNow.Reset();
                 Assert.AreEqual(string.Empty, PersonaMannerNow.LocalTurnRule);
+                Assert.AreEqual(string.Empty, PersonaMannerNow.CloudTurnRule);
             }
             finally
             {

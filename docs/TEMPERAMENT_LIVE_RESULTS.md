@@ -401,3 +401,29 @@ Changes (`PersonaManner.ConversationLine`, after the voice block; the mood engin
 - **Directness with a cached voice is still weak on both.** Cloud's low end improved (70% → 55% open with their take), but more than half still do. Local's low end went from 15% to 40%, but its noise is 30%, so that cell can't tell a real change from chance.
 
 **Left open:** cloud Warmth and both Directness cells with a cached voice. The next try would be a per-turn rule for the cloud route too, or wording in the voice block itself (`VoicePrompt.Block` changes need Jussi's OK). The in-between steps (3, 4, 7, 8) and the long-chat fade check are still not measured.
+
+### JUH-248: a cloud turn rule for Warmth, and Directness judged on the first sentence (2026-11-29)
+
+**Cloud Warmth.** `PersonaTurnRule.ForCloud` adds one instruction after the user's message on the Cloud AI API route, as the local route already had, at both ends of Warmth only: "be openly warm and affectionate: say you're glad for them or that you care how they feel" or "keep it reserved and matter-of-fact, with no affectionate words or effusive encouragement". Results: `results/juh248-cloud-turn/`, 20 replies a cell.
+
+| Cloud Warmth | Chat line only (low → high) | With the cloud turn rule |
+| --- | --- | --- |
+| cached voice | 20% → 40%: not noticeable | **0% → 100%: noticeable** |
+| no cached voice | 0% → 85% | 0% → 100% |
+
+Noise is 20% in both cells, well under the gap.
+
+**Directness was a judge problem.** The question asks about a reply's first sentence, but the judge answered "yes" whenever the reply stated a take anywhere: replies that opened "Six kilometres with rain in the forecast makes it a real choice." and recommended the bus in sentence two counted as direct. `rejudge_first_sentence.py` re-judges the Directness rows with only the first sentence shown (same judge and settings; `first-sentence.md` in each folder):
+
+| Model | Voice | JUH-248 baseline (`juh248-12b`) | With the stricter lines (`juh248-chat-lines`) |
+| --- | --- | --- | --- |
+| cloud | cached | 40% → 100% | **0% → 100%** |
+| cloud | none | 10% → 100% | 5% → 100% |
+| local | cached | 0% → 90% | 0% → 85% |
+| local | none | 0% → 100% | 0% → 100% |
+
+- **Directness is noticeable on every path**, judged this way. The stricter low line ("your first sentence holds no opinion or recommendation") took cloud with a cached voice from 40% to 0%.
+- **The "weak" Directness cells above came from the whole-reply judge.** Local's 40% at the low end with the chat lines was the same: 0% on the first sentence.
+- A cloud Directness turn rule ("make your first sentence an observation…") was also tried. It measured 0% → 100% on the first sentence, no better than the chat line alone, so it was dropped; the cloud rule is Warmth only.
+
+**After JUH-248, with a cached voice, every chat slider measured here is noticeable on both models:** Assertiveness, Directness (first-sentence judge), Confidence, Warmth and Energy, plus Openness, Playfulness and Curiosity in the JUH-248 baseline. Cloud Energy is the narrowest: 0% → 50%. Still not measured: the in-between steps (3, 4, 7, 8) and the long-chat fade.
