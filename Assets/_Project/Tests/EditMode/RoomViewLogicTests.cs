@@ -129,6 +129,25 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void InUse_TheOpenWardrobeAndTheEmptySquatRack_OnTheirPiecesSpots()
+        {
+            // JUH-252: the squat frames hold the bar, so the rack is drawn empty while she squats.
+            Assert.AreEqual(RoomCatalog.WardrobeOpenId, RoomCatalog.InUseVariant(RoomCatalog.WardrobeId));
+            Assert.AreEqual(RoomCatalog.SquatRackEmptyId, RoomCatalog.InUseVariant(RoomCatalog.SquatRackId));
+            Assert.AreEqual(string.Empty, RoomCatalog.InUseVariant("room_bed"));
+            Assert.AreEqual(string.Empty, RoomCatalog.InUseVariant(null));
+
+            var catalog = Real();
+            var rack = In(catalog.RoomFor(RoomHobby.SquatRack), RoomCatalog.SquatRackId);
+            Assert.IsNotNull(rack, "the rack takes the piano's spot");
+            var empty = catalog.VariantAt(RoomCatalog.InUseVariant(rack.id), rack);
+            Assert.IsNotNull(empty, "the empty rack is in the catalogue");
+            Assert.AreEqual(RoomCatalog.RectOf(rack), RoomCatalog.RectOf(empty), "same size and anchor, so it swaps in place");
+            Assert.IsNotNull(Resources.Load<Texture2D>(empty.ResourcePath), "its picture is in Resources");
+            Assert.IsFalse(catalog.DefaultRoom().Exists(p => p.id == RoomCatalog.SquatRackEmptyId), "a variant is never placed on its own");
+        }
+
+        [Test]
         public void Wardrobe_PoseIsAtItsDoors()
         {
             // JUH-252: just right of the wardrobe (the doors face right) and within its height.

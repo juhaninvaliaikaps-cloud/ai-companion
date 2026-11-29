@@ -102,12 +102,9 @@ namespace AICompanion.NewUI
         RoomActivity _herPosed;
         List<RoomPiece> _room;
         readonly Dictionary<string, float> _pieceDepth = new Dictionary<string, float>(StringComparer.Ordinal);
-        RawImage _wardrobe;
-        Texture _wardrobeClosed;
-        Texture _wardrobeOpen;
-        Rect _wardrobeClosedRect;
-        Rect _wardrobeOpenRect;
-        bool _wardrobeIsOpen;
+        // The open wardrobe and (JUH-252) the empty squat rack, swapped in while she uses them.
+        PieceSwap _wardrobe;
+        PieceSwap _rack;
         readonly RoomDoor _door = new RoomDoor();
         OverlayWindow _overlay;
         HappiSettingsView _settingsView;
@@ -155,7 +152,10 @@ namespace AICompanion.NewUI
                 _routine = new RoomRoutine(_layout, _slots, Environment.TickCount, Time.unscaledTime);
                 _playerUse.Cancel();
                 _herPosed = RoomActivity.None;
-                SetWardrobe(false);
+                if (_wardrobe != null)
+                    _wardrobe.Set(false);
+                if (_rack != null)
+                    _rack.Set(false);
                 LoadWallpaper();
             }
 
@@ -313,8 +313,10 @@ namespace AICompanion.NewUI
                 var rect = RoomCatalog.RectOf(piece);
                 Anchor(image.rectTransform, rect.xMin, rect.yMin, rect.xMax, rect.yMax);
                 _tinted.Add(image);
-                if (piece.id == "room_wardrobe")
-                    KeepWardrobe(catalog, piece, image, rect);
+                if (piece.id == RoomCatalog.WardrobeId)
+                    _wardrobe = PieceSwap.Keep(catalog, piece, image, rect);
+                else if (piece.id == RoomCatalog.SquatRackId)
+                    _rack = PieceSwap.Keep(catalog, piece, image, rect);
                 if (depth < 0f)
                 {
                     // Rugs lie under the wall pieces.
@@ -347,25 +349,40 @@ namespace AICompanion.NewUI
             _order = new int[_drawn.Length];
         }
 
-        /// <summary>The wardrobe and its open picture, swapped while she uses it.</summary>
-        void KeepWardrobe(RoomCatalog catalog, RoomPiece piece, RawImage image, Rect rect)
+        /// <summary>
+        /// A piece and the picture it swaps to while she uses it (<see cref="RoomCatalog.InUseVariant"/>):
+        /// the open wardrobe, and the empty squat rack. Null when the piece has no such picture.
+        /// </summary>
+        sealed class PieceSwap
         {
-            _wardrobe = image;
-            _wardrobeClosed = image.texture;
-            _wardrobeClosedRect = rect;
-            var open = catalog.VariantAt("room_wardrobe_open", piece);
-            _wardrobeOpen = open != null ? Resources.Load<Texture2D>(open.ResourcePath) : null;
-            _wardrobeOpenRect = open != null ? RoomCatalog.RectOf(open) : rect;
-        }
+            RawImage _image;
+            Texture _normal;
+            Texture _inUse;
+            Rect _normalRect;
+            Rect _inUseRect;
+            bool _on;
 
-        void SetWardrobe(bool open)
-        {
-            if (_wardrobe == null || _wardrobeOpen == null || open == _wardrobeIsOpen)
-                return;
-            _wardrobeIsOpen = open;
-            var rect = open ? _wardrobeOpenRect : _wardrobeClosedRect;
-            _wardrobe.texture = open ? _wardrobeOpen : _wardrobeClosed;
-            Anchor(_wardrobe.rectTransform, rect.xMin, rect.yMin, rect.xMax, rect.yMax);
+            public static PieceSwap Keep(RoomCatalog catalog, RoomPiece piece, RawImage image, Rect rect)
+            {
+                var variant = catalog.VariantAt(RoomCatalog.InUseVariant(piece.id), piece);
+                var texture = variant != null ? Resources.Load<Texture2D>(variant.ResourcePath) : null;
+                if (texture == null)
+                    return null;
+                return new PieceSwap
+                {
+                    _image = image, _normal = image.texture, _inUse = texture, _normalRect = rect, _inUseRect = RoomCatalog.RectOf(variant),
+                };
+            }
+
+            public void Set(bool inUse)
+            {
+                if (inUse == _on || _image == null)
+                    return;
+                _on = inUse;
+                var rect = inUse ? _inUseRect : _normalRect;
+                _image.texture = inUse ? _inUse : _normal;
+                Anchor(_image.rectTransform, rect.xMin, rect.yMin, rect.xMax, rect.yMax);
+            }
         }
 
         /// <summary>Her hobby, from the active persona's Pisara reading or a guess from her description.</summary>
@@ -386,7 +403,7 @@ namespace AICompanion.NewUI
             _poolMask = null;
             _tinted.Clear();
             _wardrobe = null;
-            _wardrobeIsOpen = false;
+            _rack = null;
             _built = false;
         }
 
@@ -512,7 +529,11 @@ namespace AICompanion.NewUI
             }
             if (doing == RoomActivity.None && !_herWalk.Walking && RoomWander.Close(_herWalk.Tile, _playerWalk.Tile))
                 _herWalk.Face(_playerWalk.Tile);
-            SetWardrobe(doing == RoomActivity.Wardrobe);
+            if (_wardrobe != null)
+                _wardrobe.Set(doing == RoomActivity.Wardrobe);
+            // JUH-252: the squat frames hold the bar, so the rack is empty exactly while Place draws her pose.
+            if (_rack != null)
+                _rack.Set(doing == RoomActivity.Hobby && !_herWalk.Walking && _slots.TryGet(doing, out slot) && _herArt.HasPose(slot.Pose));
 
             if (_playerUse.Arrive(_slots, _playerWalk.Tile, _playerWalk.Walking, out slot))
                 _playerWalk.Place(slot.Stand, slot.Facing);
@@ -740,6 +761,12 @@ namespace AICompanion.NewUI
                     return;
                 var b = Resources.Load<Texture2D>("HerRoom/characters/" + who + "_" + pose + "_1");
                 _poses[pose] = new[] { a, b != null ? b : a };
+            }
+
+            /// <summary>True when this pose has pictures, so it is drawn instead of her standing.</summary>
+            public bool HasPose(string pose)
+            {
+                return !string.IsNullOrEmpty(pose) && _poses.ContainsKey(pose);
             }
 
             /// <summary>The pose frame now, or null when this pose has no pictures (then she stands and faces it).</summary>
