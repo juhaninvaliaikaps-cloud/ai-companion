@@ -241,17 +241,38 @@ namespace AICompanion.Core
         /// </summary>
         public static RoomPointLight Sun(float hour)
         {
+            return SunAtArtHour(hour, SunStrength(hour));
+        }
+
+        /// <summary>Fades with the same solar interval as the layered beam. The patch's
+        /// morning and evening poses follow that interval even when it crosses midnight.</summary>
+        public static RoomPointLight Sun(RoomSun solar, float hour, out float artHour)
+        {
+            if (solar.PolarDay)
+            {
+                artHour = hour;
+                return Sun(hour);
+            }
+
+            var daylight = RoomLighting.Sun(solar, hour, out var progress);
+            // Fit the approved patch, colour and shadow keys to sunrise, solar noon and sunset.
+            artHour = Mathf.Lerp(7f, 18f, progress);
+            return SunAtArtHour(artHour, daylight * LowSun(artHour));
+        }
+
+        static RoomPointLight SunAtArtHour(float artHour, float strength)
+        {
             Vector2 near, far;
             float w0, w1;
-            SunPatch(hour, out near, out far, out w0, out w1);
+            SunPatch(artHour, out near, out far, out w0, out w1);
             var from = near - (far - near).normalized * 0.25f;
             return new RoomPointLight
             {
                 Position = new Vector3(from.x, from.y, SunHeight),
-                Color = Color.Lerp(MorningSun, EveningSun, Smooth((hour - 11f) / 3f)),
+                Color = Color.Lerp(MorningSun, EveningSun, Smooth((artHour - 11f) / 3f)),
                 Radius = SunRadius,
-                Intensity = SunStrength(hour) * SunIntensity,
-                Shadow = Mathf.Lerp(ShadowShort, ShadowLong, LowSun(hour)),
+                Intensity = strength * SunIntensity,
+                Shadow = Mathf.Lerp(ShadowShort, ShadowLong, LowSun(artHour)),
             };
         }
 

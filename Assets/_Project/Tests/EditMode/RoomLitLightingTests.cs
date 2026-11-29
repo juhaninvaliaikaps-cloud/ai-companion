@@ -159,6 +159,54 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void SolarSun_FadesAtLocalDawnAndDusk()
+        {
+            var solar = RoomDaylight.ForDate(new System.DateTime(2026, 12, 21),
+                60.17, 24.94, System.TimeSpan.FromHours(2));
+            var rise = (float)solar.SunriseHour;
+            var set = (float)solar.SunsetHour;
+            var dawn = RoomLitLights.Sun(solar, rise + 0.5f, out var dawnArtHour);
+            var dusk = RoomLitLights.Sun(solar, set - 0.5f, out var duskArtHour);
+
+            Assert.That(RoomLitLights.Sun(solar, rise - 0.01f, out _).Intensity, Is.Zero);
+            Assert.That(RoomLitLights.Sun(solar, set + 0.01f, out _).Intensity, Is.Zero);
+            Assert.That(RoomLitLights.Sun(solar, rise + 0.01f, out _).Intensity, Is.LessThan(dawn.Intensity));
+            Assert.That(RoomLitLights.Sun(solar, set - 0.01f, out _).Intensity, Is.LessThan(dusk.Intensity));
+            Assert.That(dawn.Intensity, Is.GreaterThan(0f));
+            Assert.That(dusk.Intensity, Is.GreaterThan(0f));
+            Assert.That(dawnArtHour, Is.LessThan(duskArtHour));
+            Assert.That(dawn.Color.b, Is.GreaterThan(dusk.Color.b));
+            Assert.That(RoomLitLights.Sun(solar, (rise + set) * 0.5f, out _).Intensity, Is.Zero);
+        }
+
+        [Test]
+        public void SolarSun_StaysOffInPolarNight()
+        {
+            var solar = RoomDaylight.ForDate(new System.DateTime(2026, 12, 21),
+                78, 16, System.TimeSpan.FromHours(1));
+            Assert.That(solar.PolarNight, Is.True);
+            Assert.That(RoomLitLights.Sun(solar, 8f, out _).Intensity, Is.Zero);
+            Assert.That(RoomLitLights.Sun(solar, 18f, out _).Intensity, Is.Zero);
+        }
+
+        [Test]
+        public void SolarSun_KeepsItsEveningPoseThroughAMidnightSunset()
+        {
+            var date = new System.DateTime(2026, 6, 21);
+            var zone = System.TimeSpan.FromHours(3);
+            var today = RoomDaylight.ForDate(date, 65.5, 25.7, zone);
+            var tomorrow = RoomDaylight.ForDate(date.AddDays(1), 65.5, 25.7, zone);
+            Assert.That(today.SunsetHour, Is.GreaterThan(24d));
+
+            var before = RoomLitLights.Sun(today, 23.99f, out var beforeArtHour);
+            var after = RoomLitLights.Sun(tomorrow, 0.01f, out var afterArtHour);
+            Assert.That(before.Intensity, Is.GreaterThan(0f));
+            Assert.That(after.Intensity, Is.EqualTo(before.Intensity).Within(0.01f));
+            Assert.That(afterArtHour, Is.EqualTo(beforeArtHour).Within(0.03f));
+            Assert.That(RoomLitLights.Sun(tomorrow, (float)today.SunsetHour - 23.99f, out _).Intensity, Is.Zero);
+        }
+
+        [Test]
         public void SunPatch_ReachesAcrossTheFloorWhenLow_AndLeansAwayFromTheSun()
         {
             Vector2 near, far;

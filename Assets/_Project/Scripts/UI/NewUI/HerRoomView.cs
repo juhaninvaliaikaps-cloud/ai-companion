@@ -702,8 +702,8 @@ namespace AICompanion.NewUI
             if (lit)
             {
                 var lampLight = RoomLitLights.Lamp(light);
-                var sunLight = RoomLitLights.Sun(hour);
-                HerRoomLitShading.SetLights(lampLight, sunLight, hour);
+                var sunLight = RoomLitLights.Sun(sun, hour, out var sunArtHour);
+                HerRoomLitShading.SetLights(lampLight, sunLight, sunArtHour);
                 _hasMainLight = RoomLitLights.Main(lampLight, sunLight, out _mainLight);
                 _shadePool.enabled = false;
                 _shadePlain.enabled = false;
