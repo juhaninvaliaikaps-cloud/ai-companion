@@ -72,6 +72,14 @@ namespace AICompanion.NewUI
         RectTransform _content;
         RawImage _shell;
         RawImage _sky;
+        Material _winterMotion;
+        static readonly int WinterTimeId = Shader.PropertyToID("_MotionTime");
+        static readonly int WinterDarknessId = Shader.PropertyToID("_Darkness");
+        static readonly int WinterAuroraId = Shader.PropertyToID("_Aurora");
+        float _winterMotionStarted;
+        float _winterDarkness;
+        bool _previewWinter;
+        float _previewMotionTime = -1f;
         RawImage _her;
         RawImage _player;
         RectTransform _things;
@@ -95,6 +103,7 @@ namespace AICompanion.NewUI
 
         // JUH-259: the lighting switch, the lit look, her shadow, and the screenshot hook's clock.
         const string ShotsFlag = "--room-shots";
+        const string WinterFlag = "--room-winter-motion";
         RoomLightingMode _lighting = RoomLightingChoice.Default;
         HerRoomLitShading _lit;
         RawImage _herShadow;
@@ -151,8 +160,12 @@ namespace AICompanion.NewUI
             _wantedSide = PlayerPrefs.GetFloat(SidePref, RoomWindowSize.Default);
             var args = Environment.GetCommandLineArgs();
             _lighting = RoomLightingChoice.Choose(args, PlayerPrefs.GetString(RoomLightingChoice.PrefKey, string.Empty));
-            var shots = ShotsDirectory(args);
-            if (!string.IsNullOrEmpty(shots))
+            var winterShots = ShotsDirectory(args, WinterFlag);
+            _previewWinter = Array.IndexOf(args, WinterFlag) >= 0 || !string.IsNullOrEmpty(winterShots);
+            var shots = ShotsDirectory(args, ShotsFlag);
+            if (!string.IsNullOrEmpty(winterShots))
+                StartCoroutine(TakeWinterShots(winterShots));
+            else if (!string.IsNullOrEmpty(shots))
                 StartCoroutine(TakeShots(shots));
         }
 
@@ -320,6 +333,7 @@ namespace AICompanion.NewUI
             // wall pieces, the sunbeam, the furniture and the characters (sorted every frame), the
             // night shade, and the lamp glow.
             _content = HappiUiKit.Rect(_frame, "Room");
+            _seasonLoaded = false;
             _sky = Raw(_content, "Sky", Resources.Load<Texture2D>("HerRoom/lighting/room_window_sky"), false);
             if (_sky.texture == null)
                 _sky.texture = Texture2D.whiteTexture;
@@ -619,6 +633,9 @@ namespace AICompanion.NewUI
                 Light(now);
             }
 
+            if (_winterMotion != null && _sky.material == _winterMotion)
+                SetWinterFrame(_previewMotionTime >= 0f ? _previewMotionTime : Time.unscaledTime - _winterMotionStarted);
+
             if (!_door.IsOpen || _holdFigures)
             {
                 PlaceFigures();
@@ -675,8 +692,12 @@ namespace AICompanion.NewUI
             var mode = settings != null ? settings.RoomLatitudeMode : RoomLatitude.Automatic;
             var manual = settings != null ? settings.RoomLatitude : (float)RoomLatitude.DefaultLatitude;
             var geo = RoomLatitude.Resolve(mode, manual, out _);
-            var sun = RoomDaylight.ForDate(now, geo.Latitude, geo.Longitude);
-            var season = RoomSeasons.ForDate(now, geo.Latitude);
+            // The recorded preview uses a fixed Helsinki solstice fixture. Interactive use
+            // still follows the player's configured coordinates and the computer's time zone.
+            var sun = _previewMotionTime >= 0f
+                ? RoomDaylight.ForDate(now, 60.17, 24.94, TimeSpan.FromHours(2))
+                : RoomDaylight.ForDate(now, geo.Latitude, geo.Longitude);
+            var season = _previewWinter ? RoomSeason.Winter : RoomSeasons.ForDate(now, geo.Latitude);
             if (!_seasonLoaded || season != _season)
             {
                 _season = season;
@@ -687,6 +708,7 @@ namespace AICompanion.NewUI
                     : Resources.Load<Texture2D>("HerRoom/lighting/room_window_sky");
                 if (_skyBase != null)
                     _sky.texture = _skyBase;
+                ApplyWinterMaterial(season == RoomSeason.Winter && seasonal != null);
             }
 
             var light = RoomClock.At(now, sun);
@@ -697,12 +719,16 @@ namespace AICompanion.NewUI
             for (var i = 0; i < _tinted.Count; i++)
                 _tinted[i].color = tint;
             _sky.color = RoomLighting.SkyTint(light.Sky);
+            if (_previewWinter)
+                _winterDarkness = RoomWindowMotion.Darkness(light.Sky);
             _beam.Set(sun, hour);
 
             if (lit)
             {
                 var lampLight = RoomLitLights.Lamp(light);
                 var sunLight = RoomLitLights.Sun(hour);
+                // In the combined preview, direct sun must also respect the local solar interval.
+                sunLight.Intensity *= Mathf.Clamp01(RoomLighting.Sun(sun, hour) * 4f);
                 HerRoomLitShading.SetLights(lampLight, sunLight, hour);
                 _hasMainLight = RoomLitLights.Main(lampLight, sunLight, out _mainLight);
                 _shadePool.enabled = false;
@@ -720,6 +746,28 @@ namespace AICompanion.NewUI
             _shadePlain.enabled = shade * (1f - lamp) > 0.001f;
             _glow.color = new Color(1f, 1f, 1f, RoomLighting.Glow(lamp));
             _glow.enabled = lamp > 0.001f;
+        }
+
+        void ApplyWinterMaterial(bool winterArtLoaded)
+        {
+            if (!_previewWinter)
+                return;
+            if (winterArtLoaded && _winterMotion == null)
+            {
+                var shader = Resources.Load<Shader>("HerRoomWinterWindow");
+                if (shader != null && shader.isSupported)
+                    _winterMotion = new Material(shader);
+            }
+
+            _sky.material = winterArtLoaded ? _winterMotion : null;
+            _winterMotionStarted = Time.unscaledTime;
+        }
+
+        void SetWinterFrame(float seconds)
+        {
+            _winterMotion.SetFloat(WinterTimeId, seconds);
+            _winterMotion.SetFloat(WinterDarknessId, _winterDarkness);
+            _winterMotion.SetFloat(WinterAuroraId, RoomWindowMotion.Aurora(_winterDarkness, seconds));
         }
 
         /// <summary>Where the window and the door go: centred in the visible part of Happi's window.</summary>
@@ -874,6 +922,8 @@ namespace AICompanion.NewUI
         /// <summary>The room's clock: the computer's, unless the screenshot hook set an hour.</summary>
         DateTime Now()
         {
+            if (_previewMotionTime >= 0f)
+                return new DateTime(DateTime.Today.Year, 12, 21, 0, 0, 0, DateTimeKind.Local).AddHours(_hourOverride);
             return _hourOverride >= 0f ? DateTime.Today.AddHours(_hourOverride) : DateTime.Now;
         }
 
@@ -1133,18 +1183,20 @@ namespace AICompanion.NewUI
             if (_poolMask != null)
                 Destroy(_poolMask);
             DisposeLit();
+            if (_winterMotion != null)
+                Destroy(_winterMotion);
             if (_canvas != null)
                 Destroy(_canvas.gameObject);
         }
 
         /// <summary>JUH-259: <c>--room-shots=&lt;folder&gt;</c> takes the day and night, old and new screenshots and quits.</summary>
-        static string ShotsDirectory(string[] args)
+        static string ShotsDirectory(string[] args, string flag)
         {
             for (var i = 0; i < args.Length; i++)
             {
                 var arg = args[i];
-                if (arg.StartsWith(ShotsFlag + "=", StringComparison.OrdinalIgnoreCase))
-                    return arg.Substring(ShotsFlag.Length + 1).Trim('"');
+                if (arg.StartsWith(flag + "=", StringComparison.OrdinalIgnoreCase))
+                    return arg.Substring(flag.Length + 1).Trim('"');
             }
 
             return null;
@@ -1215,6 +1267,63 @@ namespace AICompanion.NewUI
             _hourOverride = -1f;
             SetLighting(saved, false);
             yield return new WaitForSecondsRealtime(0.5f);
+            Application.Quit();
+        }
+
+        IEnumerator TakeWinterShots(string folder)
+        {
+            Directory.CreateDirectory(folder);
+            yield return new WaitForSecondsRealtime(5f);
+            _hourOverride = 12f;
+            _previewMotionTime = 0f;
+            Open();
+            while (_built && !_door.IsOpen)
+                yield return null;
+            if (!_built || _winterMotion == null)
+            {
+                Debug.LogError("Her room: winter preview could not load the room or window material.");
+                Application.Quit(1);
+                yield break;
+            }
+
+            _holdFigures = true;
+            _herWalk.Place(FreeNear(new RoomTile(4, 2)), RoomFacing.Down);
+            _playerWalk.Place(FreeNear(new RoomTile(7, 5)), RoomFacing.Up);
+            SetLighting(RoomLightingMode.Lit, false);
+            if (!LitOn)
+            {
+                Debug.LogError("Her room: real lighting is unavailable for the winter capture.");
+                Application.Quit(1);
+                yield break;
+            }
+
+            for (var state = 0; state < 2; state++)
+            {
+                _hourOverride = state == 0 ? 12f : 23f;
+                Light(Now());
+                if ((state == 0 && _winterDarkness > 0f) || (state == 1 && _winterDarkness < 1f))
+                {
+                    Debug.LogError("Her room: the winter capture did not reach the expected solar phase.");
+                    Application.Quit(1);
+                    yield break;
+                }
+
+                Debug.Log($"Her room: winter capture, hour {_hourOverride}, sky darkness {_winterDarkness:F2}, real lighting {LitOn}.");
+                yield return new WaitForSecondsRealtime(0.35f);
+
+                for (var frame = 0; frame < 72; frame++)
+                {
+                    _previewMotionTime = frame / 12f;
+                    SetWinterFrame(_previewMotionTime);
+                    yield return new WaitForEndOfFrame();
+                    SaveShot(Path.Combine(folder, (state == 0 ? "day-" : "night-") + frame.ToString("D3") + ".png"));
+                }
+            }
+
+            _previewMotionTime = 40f;
+            SetWinterFrame(_previewMotionTime);
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "night-quiet.png"));
             Application.Quit();
         }
 

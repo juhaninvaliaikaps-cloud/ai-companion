@@ -237,3 +237,9 @@ Clicking the floor or an arrow key ends his use. The bed is left out for him unt
 - The room draws it in a Ribbon-style bubble over her head, kept inside the room and following her as she moves.
 - Lines over 140 characters are cut at a word (`RoomChatDock.BubbleText`).
 - The text and size are set only when the line changes.
+
+### Winter window motion prototype (JUH-263)
+
+Launch the combined preview with `--ribbon-ui --room-winter-motion`, then open Her Room. The preview switch pins the approved winter painting and keeps the player's local solar clock. Cloud wisps drift in two layers and the birch and spruce tips sway. On dark skies, two soft aurora curtains ripple and fade, followed by a quiet interval. They are composited on the outdoor painting behind the shell and do not contribute light to indoor surfaces.
+
+For a reproducible review capture, pass `--ribbon-ui --room-winter-motion=<folder>` to the preview player. It saves winter-solstice noon and 23:00 sequences with the real lighting enabled, using a fixed Helsinki fixture for reproducible footage. The live preview switch and capture switch leave saved preferences alone. This prototype layers on JUH-259, JUH-262 and the winter painting in JUH-260.
