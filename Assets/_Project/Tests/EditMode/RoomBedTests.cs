@@ -154,7 +154,7 @@ namespace AICompanion.Tests.EditMode
         {
             var scene = new RoomScene { InBed = true, BedAsleep = true, HoldingHands = true, Event = RoomEvent.HandTaken, EventAt = 10f };
             var asleep = RoomSnapshot.Text(scene, 12f);
-            StringAssert.Contains("You are asleep in your bed, lying beside the user, and they are holding your hand.", asleep);
+            StringAssert.Contains("You are asleep in bed beside the user, holding hands.", asleep);
             StringAssert.Contains(RoomSnapshot.StayAsleep, asleep);
             StringAssert.Contains("The user just took your hand.", asleep);
             Assert.LessOrEqual(RoomSnapshot.Words(asleep), RoomSnapshot.MaxWords);
@@ -162,7 +162,7 @@ namespace AICompanion.Tests.EditMode
             scene.BedAsleep = false;
             scene.Event = RoomEvent.WokeAbruptly;
             var woke = RoomSnapshot.Text(scene, 12f);
-            StringAssert.Contains("You are lying awake in your bed beside the user", woke);
+            StringAssert.Contains("You are lying awake in bed beside the user", woke);
             StringAssert.DoesNotContain(RoomSnapshot.StayAsleep, woke);
             StringAssert.Contains("woke you with a shout", woke);
 

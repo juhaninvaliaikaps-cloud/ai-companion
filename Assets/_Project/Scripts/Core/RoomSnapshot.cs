@@ -119,8 +119,8 @@ namespace AICompanion.Core
 
         static string InBed(RoomScene s)
         {
-            var hand = s.HoldingHands ? ", and they are holding your hand." : ".";
-            return (s.BedAsleep ? "You are asleep in your bed, lying beside the user" : "You are lying awake in your bed beside the user") + hand;
+            var hand = s.HoldingHands ? ", holding hands." : ".";
+            return (s.BedAsleep ? "You are asleep in bed beside the user" : "You are lying awake in bed beside the user") + hand;
         }
 
         static string Her(RoomScene s)
