@@ -62,21 +62,224 @@ namespace AICompanion.Core
             new Key(24f, NightTint, NightSky),
         };
 
-        /// <summary>The lamp is on from this hour…</summary>
+        /// <summary>The lamp is on from this hourâ€¦</summary>
         public const float LampOnHour = 18.5f;
 
-        /// <summary>…until this hour.</summary>
+        /// <summary>â€¦until this hour.</summary>
         public const float LampOffHour = 7f;
 
-        /// <summary>Bedtime starts…</summary>
+        /// <summary>Bedtime startsâ€¦</summary>
         public const float NightStartHour = 22.5f;
 
-        /// <summary>…and ends.</summary>
+        /// <summary>â€¦and ends.</summary>
         public const float NightEndHour = 6.5f;
 
         public static RoomLight At(DateTime localTime)
         {
             return AtHour((float)localTime.TimeOfDay.TotalHours);
+        }
+
+        /// <summary>
+        /// JUH-262: the same colour keys, placed relative to the day's sunrise and sunset. The
+        /// lamp comes on half an hour before sunset; bedtime stays on the fixed routine hours.
+        /// </summary>
+        public static RoomLight At(DateTime localTime, RoomSun sun)
+        {
+            return AtHour((float)localTime.TimeOfDay.TotalHours, sun);
+        }
+
+        public static RoomLight AtHour(float hour, RoomSun sun)
+        {
+            hour = Mathf.Repeat(hour, 24f);
+            var light = new RoomLight();
+            light.Night = hour >= NightStartHour || hour < NightEndHour;
+            if (sun.PolarDay)
+            {
+                light.Tint = DayTint;
+                light.Sky = DaySky;
+                light.Lamp = 0f;
+                return light;
+            }
+
+            if (sun.PolarNight)
+            {
+                light.Tint = NightTint;
+                light.Sky = NightSky;
+                light.Lamp = 1f;
+                return light;
+            }
+
+            // A solar interval can cross midnight (a Lapland June sunset is after midnight).
+            // First prefer an interval where the sun is actually up; then allow its twilight
+            // shoulders, choosing the nearest event when adjacent intervals overlap.
+            for (var offset = -1; offset <= 1; offset++)
+            {
+                var span = SpanFor(sun, offset);
+                if (!span.HasSunrise)
+                    continue;
+                if (hour < span.Rise || hour > span.Set)
+                    continue;
+                var phase = Phase((float)hour, (float)span.Rise, (float)span.Set);
+                phase.Lamp = LampFor((float)hour, sun);
+                phase.Night = light.Night;
+                return phase;
+            }
+
+            var bestDistance = float.MaxValue;
+            RoomLight twilight = default(RoomLight);
+            for (var offset = -1; offset <= 1; offset++)
+            {
+                var span = SpanFor(sun, offset);
+                if (!span.HasSunrise)
+                    continue;
+                var dawn = span.Rise - 1.5d;
+                var night = span.Set + 1.5d;
+                if (hour < dawn || hour > night)
+                    continue;
+                var distance = (float)Math.Min(Math.Abs(hour - span.Rise), Math.Abs(hour - span.Set));
+                if (distance >= bestDistance)
+                    continue;
+                bestDistance = distance;
+                twilight = Phase((float)hour, (float)span.Rise, (float)span.Set);
+                twilight.Lamp = LampFor((float)hour, sun);
+                twilight.Night = light.Night;
+            }
+
+            if (bestDistance < float.MaxValue)
+                return twilight;
+
+            light.Tint = NightTint;
+            light.Sky = NightSky;
+            light.Lamp = 1f;
+            return light;
+        }
+
+        struct SunSpan
+        {
+            public bool HasSunrise;
+            public double Rise;
+            public double Set;
+        }
+
+        static SunSpan SpanFor(RoomSun sun, int offset)
+        {
+            var day = RoomDaylight.ForDate(sun.Date.AddDays(offset), sun.Latitude, sun.Longitude,
+                TimeSpan.FromHours(sun.UtcOffsetHours));
+            return new SunSpan
+            {
+                HasSunrise = day.HasSunrise,
+                Rise = day.SunriseHour + offset * 24d,
+                Set = day.SunsetHour + offset * 24d,
+            };
+        }
+
+        /// <summary>
+        /// The lamp stays on through the dark morning and fades across the dawn shoulder. Both
+        /// bounded ramps are evaluated and the greater one is used, so a very short daylight
+        /// period cannot make the sunset ramp take over with a step when the morning ramp ends.
+        /// </summary>
+        static float LampFor(float hour, RoomSun sun)
+        {
+            var lamp = 0f;
+            var any = false;
+            for (var offset = -1; offset <= 1; offset++)
+            {
+                var span = SpanFor(sun, offset);
+                if (!span.HasSunrise)
+                    continue;
+                var next = SpanFor(sun, offset + 1);
+                var rise = (float)span.Rise;
+                var set = (float)span.Set;
+                var nextRise = next.HasSunrise ? (float)next.Rise : set + 24f;
+                if (hour >= rise && hour <= set)
+                    any = true;
+
+                if (hour >= rise - 1.5f && hour <= rise + 0.5f)
+                {
+                    any = true;
+                    var t = Mathf.Clamp01((hour - (rise - 1.5f)) / 2f);
+                    lamp = Mathf.Max(lamp, 1f - Smooth(0f, 1f, t));
+                }
+
+                var nightEnd = Mathf.Max(set, nextRise - 1.5f);
+                if (hour >= set - 0.5f && hour <= nightEnd)
+                {
+                    any = true;
+                    var t = Mathf.Clamp01((hour - (set - 0.5f)) / 0.5f);
+                    lamp = Mathf.Max(lamp, t);
+                }
+            }
+
+            return any ? lamp : 1f;
+        }
+
+        static RoomLight Phase(float hour, float sunrise, float sunset)
+        {
+            var light = new RoomLight();
+            var dawn = sunrise - 1.5f;
+            var morning = sunrise;
+            var dayStart = sunrise + 1.5f;
+            var dayEnd = Mathf.Max(dayStart, sunset - 1.5f);
+            var dusk = Mathf.Max(dayEnd, sunset);
+            var night = sunset + 1.5f;
+
+            if (hour < dawn)
+                Set(ref light, NightTint, NightSky);
+            else if (hour < morning)
+                Set(ref light, Blend(NightTint, MorningTint, Smooth(dawn, morning, hour)),
+                    Blend(NightSky, MorningSky, Smooth(dawn, morning, hour)));
+            else if (hour < dayStart)
+                Set(ref light, Blend(MorningTint, DayTint, Smooth(morning, dayStart, hour)),
+                    Blend(MorningSky, DaySky, Smooth(morning, dayStart, hour)));
+            else if (hour < dayEnd)
+                Set(ref light, DayTint, DaySky);
+            else if (hour < dusk)
+                Set(ref light, Blend(DayTint, DuskTint, Smooth(dayEnd, dusk, hour)),
+                    Blend(DaySky, DuskSky, Smooth(dayEnd, dusk, hour)));
+            else if (hour < night)
+                Set(ref light, Blend(DuskTint, NightTint, Smooth(dusk, night, hour)),
+                    Blend(DuskSky, NightSky, Smooth(dusk, night, hour)));
+            else
+                Set(ref light, NightTint, NightSky);
+
+            // The lamp starts half an hour before this solar sunset.
+            light.Lamp = hour >= sunset - 0.5f
+                ? Mathf.Clamp01((hour - (sunset - 0.5f)) / 0.5f)
+                : 0f;
+            return light;
+        }
+
+        static void Set(ref RoomLight light, Color tint, Color sky)
+        {
+            light.Tint = tint;
+            light.Sky = sky;
+        }
+
+        static Color Blend(Color a, Color b, float t) => Color.Lerp(a, b, t);
+
+        static float Smooth(float from, float to, float hour)
+        {
+            if (to <= from)
+                return 0f;
+            var t = Mathf.Clamp01((hour - from) / (to - from));
+            return t * t * (3f - 2f * t);
+        }
+
+        static float LampLevel(float hour, float on, float off)
+        {
+            const float fade = 0.5f;
+            if (on > off)
+            {
+                if (hour >= on)
+                    return Mathf.Clamp01((hour - on) / fade);
+                if (hour < off)
+                    return Mathf.Clamp01((off - hour) / fade);
+                return 0f;
+            }
+
+            if (hour >= on && hour < off)
+                return Mathf.Clamp01(Mathf.Min(hour - on, off - hour) / fade);
+            return 0f;
         }
 
         public static RoomLight AtHour(float hour)

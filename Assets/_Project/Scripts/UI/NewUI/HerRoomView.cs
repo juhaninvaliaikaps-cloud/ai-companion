@@ -128,6 +128,10 @@ namespace AICompanion.NewUI
         OverlayWindow _overlay;
         HappiSettingsView _settingsView;
         HappiWheelHost _wheel;
+        SettingsPanel _settingsPanel;
+        Texture2D _skyBase;
+        RoomSeason _season;
+        bool _seasonLoaded;
 
         float _wantedSide;
         float _scale = 1f;
@@ -142,6 +146,7 @@ namespace AICompanion.NewUI
         {
             _overlay = GetComponent<OverlayWindow>();
             _settingsView = GetComponent<HappiSettingsView>();
+            _settingsPanel = GetComponent<SettingsPanel>();
             _wheel = GetComponent<HappiWheelHost>();
             _wantedSide = PlayerPrefs.GetFloat(SidePref, RoomWindowSize.Default);
             var args = Environment.GetCommandLineArgs();
@@ -666,7 +671,25 @@ namespace AICompanion.NewUI
         /// <summary>The picture-layer lighting for this moment (option 1 in JUH-229: no engine lights).</summary>
         void Light(DateTime now)
         {
-            var light = RoomClock.At(now);
+            var settings = _settingsPanel != null ? _settingsPanel.CurrentSettings : null;
+            var mode = settings != null ? settings.RoomLatitudeMode : RoomLatitude.Automatic;
+            var manual = settings != null ? settings.RoomLatitude : (float)RoomLatitude.DefaultLatitude;
+            var geo = RoomLatitude.Resolve(mode, manual, out _);
+            var sun = RoomDaylight.ForDate(now, geo.Latitude, geo.Longitude);
+            var season = RoomSeasons.ForDate(now, geo.Latitude);
+            if (!_seasonLoaded || season != _season)
+            {
+                _season = season;
+                _seasonLoaded = true;
+                var seasonal = Resources.Load<Texture2D>("HerRoom/window/window_" + RoomSeasons.Key(season));
+                _skyBase = seasonal != null
+                    ? seasonal
+                    : Resources.Load<Texture2D>("HerRoom/lighting/room_window_sky");
+                if (_skyBase != null)
+                    _sky.texture = _skyBase;
+            }
+
+            var light = RoomClock.At(now, sun);
             var hour = (float)now.TimeOfDay.TotalHours;
             var lit = LitOn;
             // JUH-259: in the lit look the tint is the ambient light under the lamp and the sun.
@@ -674,7 +697,7 @@ namespace AICompanion.NewUI
             for (var i = 0; i < _tinted.Count; i++)
                 _tinted[i].color = tint;
             _sky.color = RoomLighting.SkyTint(light.Sky);
-            _beam.Set(hour);
+            _beam.Set(sun, hour);
 
             if (lit)
             {
