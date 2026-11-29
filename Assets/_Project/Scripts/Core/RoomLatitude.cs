@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text;
 
 namespace AICompanion.Core
 {
@@ -75,14 +77,64 @@ namespace AICompanion.Core
         /// <summary>The current Windows region's country, or null when it cannot be read.</summary>
         public static string CurrentCountry()
         {
+            string geographic = null;
             try
             {
-                return RegionInfo.CurrentRegion.TwoLetterISORegionName;
+                geographic = WindowsGeoCountry();
             }
             catch (Exception)
             {
-                return null;
             }
+
+            string culture = null;
+            try
+            {
+                culture = RegionInfo.CurrentRegion.TwoLetterISORegionName;
+            }
+            catch (Exception)
+            {
+            }
+
+            return CountryFromSources(geographic, culture);
+        }
+
+        /// <summary>
+        /// Prefer the Windows geographic home over the display/format culture. Unity can report
+        /// en-US as the culture while the user's home country is Finland; the region setting is
+        /// the geographic source. Visible for the locale regression test.
+        /// </summary>
+        public static string CountryFromSources(string geographicHome, string cultureCountry)
+        {
+            var home = NormalizeCountry(geographicHome);
+            if (home.Length > 0 && Countries.ContainsKey(home))
+                return home;
+            var culture = NormalizeCountry(cultureCountry);
+            return culture.Length > 0 && Countries.ContainsKey(culture) ? culture : null;
+        }
+
+        static string NormalizeCountry(string code)
+        {
+            return string.IsNullOrWhiteSpace(code) ? string.Empty : code.Trim().ToUpperInvariant();
+        }
+
+        const int GeoClassNation = 16;
+        const int GeoIso2 = 4;
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern int GetUserGeoID(int geoClass);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern int GetGeoInfoW(int geoId, int geoType, StringBuilder data, int dataLength, int languageId);
+
+        /// <summary>The OS geographic home country from Win32, offline. Empty when unavailable.</summary>
+        static string WindowsGeoCountry()
+        {
+            var geoId = GetUserGeoID(GeoClassNation);
+            if (geoId == -1)
+                return string.Empty;
+            var buffer = new StringBuilder(8);
+            var length = GetGeoInfoW(geoId, GeoIso2, buffer, buffer.Capacity, 0);
+            return length > 0 ? buffer.ToString() : string.Empty;
         }
 
         /// <summary>Approximate coordinates for a two-letter country code; Finland when unknown.</summary>

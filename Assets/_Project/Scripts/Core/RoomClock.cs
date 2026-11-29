@@ -110,27 +110,65 @@ namespace AICompanion.Core
             }
 
             // A solar interval can cross midnight (a Lapland June sunset is after midnight).
-            // Look at yesterday, today and tomorrow so both sides of midnight use one interval.
+            // First prefer an interval where the sun is actually up; then allow its twilight
+            // shoulders, choosing the nearest event when adjacent intervals overlap.
             for (var offset = -1; offset <= 1; offset++)
             {
-                var date = sun.Date.AddDays(offset);
-                var day = RoomDaylight.ForDate(date, sun.Latitude, sun.Longitude,
-                    TimeSpan.FromHours(sun.UtcOffsetHours));
-                if (!day.HasSunrise)
+                var span = SpanFor(sun, offset);
+                if (!span.HasSunrise)
                     continue;
-                var rise = day.SunriseHour + offset * 24d;
-                var set = day.SunsetHour + offset * 24d;
-                if (hour < rise || hour > set)
+                if (hour < span.Rise || hour > span.Set)
                     continue;
-                var phase = Phase((float)hour, (float)rise, (float)set);
+                var phase = Phase((float)hour, (float)span.Rise, (float)span.Set);
                 phase.Night = light.Night;
                 return phase;
             }
+
+            var bestDistance = float.MaxValue;
+            RoomLight twilight = default(RoomLight);
+            for (var offset = -1; offset <= 1; offset++)
+            {
+                var span = SpanFor(sun, offset);
+                if (!span.HasSunrise)
+                    continue;
+                var dawn = span.Rise - 1.5d;
+                var night = span.Set + 1.5d;
+                if (hour < dawn || hour > night)
+                    continue;
+                var distance = (float)Math.Min(Math.Abs(hour - span.Rise), Math.Abs(hour - span.Set));
+                if (distance >= bestDistance)
+                    continue;
+                bestDistance = distance;
+                twilight = Phase((float)hour, (float)span.Rise, (float)span.Set);
+                twilight.Night = light.Night;
+            }
+
+            if (bestDistance < float.MaxValue)
+                return twilight;
 
             light.Tint = NightTint;
             light.Sky = NightSky;
             light.Lamp = 1f;
             return light;
+        }
+
+        struct SunSpan
+        {
+            public bool HasSunrise;
+            public double Rise;
+            public double Set;
+        }
+
+        static SunSpan SpanFor(RoomSun sun, int offset)
+        {
+            var day = RoomDaylight.ForDate(sun.Date.AddDays(offset), sun.Latitude, sun.Longitude,
+                TimeSpan.FromHours(sun.UtcOffsetHours));
+            return new SunSpan
+            {
+                HasSunrise = day.HasSunrise,
+                Rise = day.SunriseHour + offset * 24d,
+                Set = day.SunsetHour + offset * 24d,
+            };
         }
 
         static RoomLight Phase(float hour, float sunrise, float sunset)

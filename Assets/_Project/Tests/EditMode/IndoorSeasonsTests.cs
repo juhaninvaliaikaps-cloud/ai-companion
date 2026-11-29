@@ -115,6 +115,30 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void GeographicHome_BeatsAnEnglishUnitedStatesCulture()
+        {
+            Assert.AreEqual("FI", RoomLatitude.CountryFromSources("FI", "US"));
+            Assert.AreEqual("US", RoomLatitude.CountryFromSources(null, "US"));
+            Assert.IsNull(RoomLatitude.CountryFromSources("XX", "YY"));
+        }
+
+        [Test]
+        public void SunriseAndSunsetTwilight_HasNoColourStep()
+        {
+            var winter = RoomDaylight.ForDate(Winter, 60.17, 24.94, HelsinkiWinter);
+            var sunrise = (float)winter.SunriseHour;
+            var sunset = (float)winter.SunsetHour;
+            var beforeSunrise = RoomClock.AtHour(sunrise - 0.02f, winter);
+            var afterSunrise = RoomClock.AtHour(sunrise + 0.02f, winter);
+            var beforeSunset = RoomClock.AtHour(sunset - 0.02f, winter);
+            var afterSunset = RoomClock.AtHour(sunset + 0.02f, winter);
+            Assert.Less(Math.Abs(beforeSunrise.Sky.r - afterSunrise.Sky.r), 0.1f, "no sunrise step");
+            Assert.Less(Math.Abs(beforeSunrise.Tint.r - afterSunrise.Tint.r), 0.1f, "no sunrise tint step");
+            Assert.Less(Math.Abs(beforeSunset.Sky.r - afterSunset.Sky.r), 0.1f, "no sunset step");
+            Assert.Less(Math.Abs(beforeSunset.Tint.r - afterSunset.Tint.r), 0.1f, "no sunset tint step");
+        }
+
+        [Test]
         public void Latitude_SettingRoundTrips()
         {
             var settings = CompanionSettings.CreateDefault();
