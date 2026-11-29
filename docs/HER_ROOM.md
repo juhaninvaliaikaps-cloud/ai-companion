@@ -109,10 +109,15 @@ Real light on the painted art, behind a switch. The layers above stay the defaul
   - If the GPU can't run the shaders, the room keeps the layers.
 - **The shader.** The room's own `RawImage`s (shell, furniture, her, the player) switch to `Resources/HerRoomLit.shader` (`Happi/UI/HerRoomLit`).
   - It is a UI shader on the room's canvas: no 2D renderer and no `Light2D`, so the desktop overlay is untouched.
-  - The vertex colour is the ambient light: the clock's tint, deepened toward the night navy and dimmed a little by day for the sun (`RoomLitLights.Ambient`).
-  - Two point lights are shader globals, set twice a second from the clock:
-    - **The lamp:** warm, at the shade, falling off over 0.62 of the room. It's on with `RoomClock`'s lamp.
-    - **The sun:** high outside the window. It slides against the beam's lean, so the light comes from the left in the morning and the right in the evening.
+  - The vertex colour is the ambient light (`RoomLitLights.Ambient`): the clock's tint under the night shade, as the layers draw it. While the lamp is on, the shade goes 1.35 times deeper, since the lamp lights the room back up. Like Unity's default UI shader, it honours the canvas's `vertexColorAlwaysGammaSpace`, so a tint means the same in both looks.
+  - **Daytime matches the layers** (Jussi): outside the low sun's patch, the new look is the old one. From about 11:00 to 14:00 the sun adds nothing, and the 12:30 screenshots are pixel-identical.
+  - Two lights are shader globals, set twice a second from the clock:
+    - **The lamp:** a warm point light at the shade, falling off over 0.62 of the room. It's on with `RoomClock`'s lamp.
+    - **The low sun** (`SunStrength` = sun up × `LowSun`, full at about 8:00 and 18:00): a warm, beam-shaped patch from under the window reaching across the floor (`SunPatch`).
+      - It's longer the lower the sun, up to 0.74 of the room.
+      - It leans right in the morning and left in the evening, as the old beam does.
+      - The light is gold in the morning and orange in the evening, and it shines from behind the window.
+      - The old sunbeam layer stays as it was.
   - Positions come from a world-to-room matrix (`HerRoomLitShading.SetRoom`), set every frame, since the window moves, grows with the door and resizes.
 - **Normal maps are made on the GPU, not stored.**
   - When the lit look starts, each picture (the shell, the furniture with their in-use variants, every character frame) gets one `Graphics.Blit` through `Resources/HerRoomNormals.shader` into a linear ARGB32 render texture of its own size, with mipmaps.
@@ -123,13 +128,14 @@ Real light on the painted art, behind a switch. The layers above stay the defaul
   - **Her Room only.** Nothing else reaches the generator, and a test scans the scripts to check that.
   - These are quick stand-ins. The issue also proposes AI depth (Marigold) maps; the shader takes any normal map, so those can replace the generated ones later.
 - **Her soft shadow.** In the lit look, her current frame is drawn as a blurred, dark silhouette (`Resources/HerRoomShadow.shader`):
-  - It's flipped down from her feet and squashed onto the floor, and turned away from the stronger light (`RoomLitLights.ShadowAngle`).
+  - It's flipped down from her feet onto the floor, and turned away from the stronger light (`RoomLitLights.ShadowAngle`).
+  - It's short under the lamp (0.32 of her height) and long under a low sun (up to 0.95), pointing away from the window. There's none at midday.
   - It lies on the floor layer, so furniture covers it.
   - It's fainter the further she is from the light, and hidden while she sleeps.
 - **What stays in the lit look:** the sky, the sunbeam patch and the lamp glow picture. **What goes:** the navy night shade and its baked lamp pool, since the lamp now lights the room itself.
 - **Not done yet:** the miniature blur on the nearest and farthest layers, and a separate lamp bloom (the glow picture stands in).
-- **Screenshots:** `--room-shots=<folder>` (with `--ribbon-ui`) opens the room, holds both figures still near the lamp, saves the room window at 12:30 and 21:30 with the old and new lighting (`her-room-day-old.png` and so on), and quits. It doesn't change the saved switch.
-- **Side by side:** `docs/images/juh-259-day-old-vs-new.png` and `docs/images/juh-259-night-old-vs-new.png`, taken from the player with `--room-shots`.
+- **Screenshots:** `--room-shots=<folder>` (with `--ribbon-ui`) opens the room, holds both figures still near the lamp, saves the room window at 8:00, 12:30, 18:00 and 21:30 with the old and new lighting (`her-room-0800-old.png` and so on), and quits. It doesn't change the saved switch.
+- **Side by side:** `docs/images/juh-259-{0800,1230,1800,2130}-old-vs-new.png`, taken from the player with `--room-shots`.
 - **Tests:** `RoomLitLightingTests` (the switch and its default, which shader each mode uses, the lights, the shadow, and the normal map's size, format and kernel).
 
 **Pathing:** the blocked tiles match the art. The desk is now columns 8–10, the desk chair is (9,1), the pouf (8,3) and the piano bench (9,7). `RoomArtTests` checks that every floor piece stands on a blocked tile.

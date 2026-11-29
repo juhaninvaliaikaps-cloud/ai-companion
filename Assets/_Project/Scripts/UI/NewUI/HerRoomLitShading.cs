@@ -20,6 +20,8 @@ namespace AICompanion.NewUI
         static readonly int Light0ColorId = Shader.PropertyToID("_HerRoomLight0Color");
         static readonly int Light1PosId = Shader.PropertyToID("_HerRoomLight1Pos");
         static readonly int Light1ColorId = Shader.PropertyToID("_HerRoomLight1Color");
+        static readonly int SunPatchId = Shader.PropertyToID("_HerRoomSunPatch");
+        static readonly int SunWidthId = Shader.PropertyToID("_HerRoomSunWidth");
         static readonly int LumaStrengthId = Shader.PropertyToID("_LumaStrength");
         static readonly int EdgeStrengthId = Shader.PropertyToID("_EdgeStrength");
         static readonly int EdgeStepId = Shader.PropertyToID("_EdgeStep");
@@ -115,13 +117,18 @@ namespace AICompanion.NewUI
             }
         }
 
-        /// <summary>The lights for this moment (room fractions, y down).</summary>
-        public static void SetLights(RoomPointLight lamp, RoomPointLight sun)
+        /// <summary>The lights for this moment (room fractions, y down): the lamp, and the low sun with its patch on the floor.</summary>
+        public static void SetLights(RoomPointLight lamp, RoomPointLight sun, float hour)
         {
             Shader.SetGlobalVector(Light0PosId, lamp.PositionRadius);
             Shader.SetGlobalVector(Light0ColorId, lamp.ColorIntensity);
             Shader.SetGlobalVector(Light1PosId, sun.PositionRadius);
             Shader.SetGlobalVector(Light1ColorId, sun.ColorIntensity);
+            Vector2 near, far;
+            float nearHalfWidth, farHalfWidth;
+            RoomLitLights.SunPatch(hour, out near, out far, out nearHalfWidth, out farHalfWidth);
+            Shader.SetGlobalVector(SunPatchId, new Vector4(near.x, near.y, far.x, far.y));
+            Shader.SetGlobalVector(SunWidthId, new Vector4(nearHalfWidth, farHalfWidth, 0f, 0f));
         }
 
         /// <summary>

@@ -48,7 +48,7 @@ namespace AICompanion.NewUI
         /// <summary>The lamp glow picture is 384 px on the 1024 px shell.</summary>
         const float GlowSize = 384f / 1024f;
 
-        static readonly Color NightShade = new Color(0.03f, 0.04f, 0.12f, 1f);
+        static readonly Color NightShade = RoomLitLights.NightShade;
 
         /// <summary>JUH-239: the gap between the room window and the docked chat box, and the bubble's limits.</summary>
         const float ChatGap = 10f;
@@ -679,7 +679,7 @@ namespace AICompanion.NewUI
             {
                 var lampLight = RoomLitLights.Lamp(light);
                 var sunLight = RoomLitLights.Sun(hour);
-                HerRoomLitShading.SetLights(lampLight, sunLight);
+                HerRoomLitShading.SetLights(lampLight, sunLight, hour);
                 _hasMainLight = RoomLitLights.Main(lampLight, sunLight, out _mainLight);
                 _shadePool.enabled = false;
                 _shadePlain.enabled = false;
@@ -838,8 +838,9 @@ namespace AICompanion.NewUI
             rect.anchorMin = rect.anchorMax = her.anchorMin;
             rect.anchoredPosition = Vector2.zero;
             rect.sizeDelta = her.sizeDelta;
-            // Flipped down from her feet and squashed onto the floor, turned away from the light.
-            rect.localScale = new Vector3(0.9f, -0.32f, 1f);
+            // Flipped down from her feet and laid on the floor, turned away from the light: short
+            // under the lamp, long under a low sun.
+            rect.localScale = new Vector3(0.9f, -_mainLight.Shadow, 1f);
             var lightPoint = new Vector2(_mainLight.Position.x, _mainLight.Position.y);
             rect.localRotation = Quaternion.Euler(0f, 0f, RoomLitLights.ShadowAngle(feet, lightPoint));
             _herShadow.texture = _her.texture;
@@ -1128,8 +1129,8 @@ namespace AICompanion.NewUI
         /// <summary>
         /// JUH-259, a test hook for the side-by-side comparison (synthetic clicks don't open the door,
         /// JUH-253): opens the room, holds both figures still in the lamp's corner, and saves the
-        /// room window at midday and in the evening with the old layers and the new lit look. The
-        /// saved lighting switch isn't changed.
+        /// room window at 8:00, 12:30, 18:00 and 21:30 with the old layers and the new lit look.
+        /// The saved lighting switch isn't changed.
         /// </summary>
         IEnumerator TakeShots(string folder)
         {
@@ -1147,8 +1148,9 @@ namespace AICompanion.NewUI
             _herWalk.Place(FreeNear(new RoomTile(4, 2)), RoomFacing.Down);
             _playerWalk.Place(FreeNear(new RoomTile(7, 5)), RoomFacing.Up);
             var saved = _lighting;
-            var hours = new[] { 12.5f, 21.5f };
-            var names = new[] { "day", "night" };
+            Debug.Log("Her room: canvas vertexColorAlwaysGammaSpace = " + _canvas.vertexColorAlwaysGammaSpace);
+            var hours = new[] { 8f, 12.5f, 18f, 21.5f };
+            var names = new[] { "0800", "1230", "1800", "2130" };
             for (var h = 0; h < hours.Length; h++)
             {
                 for (var m = 0; m < 2; m++)

@@ -114,6 +114,9 @@ namespace AICompanion.Core
         public float Radius;
         public float Intensity;
 
+        /// <summary>How long her shadow is from this light, as the flattened silhouette's height (1 = as tall as her).</summary>
+        public float Shadow;
+
         /// <summary>Packed for the shader: xyz = position, w = radius.</summary>
         public Vector4 PositionRadius => new Vector4(Position.x, Position.y, Position.z, Radius);
 
@@ -126,39 +129,74 @@ namespace AICompanion.Core
     /// <summary>
     /// JUH-259: the lights of the lit look, from the same clock as the layers (<see cref="RoomClock"/>):
     /// an ambient colour (the clock's tint, deepened toward the night shade's navy), the lamp
-    /// (a warm point light at the shade that falls off with distance) and the sun (a light at
-    /// the window that slides with the clock, as the sunbeam leans).
+    /// (a warm point light at the shade that falls off with distance) and the low sun.
+    /// By day the lit look matches the layers (Jussi: daytime keeps the old warmth and colour);
+    /// only a low sun, in the morning and the evening, shows as a warm patch from the window
+    /// reaching across the floor, with her shadow long and pointing away from the window.
     /// </summary>
     public static class RoomLitLights
     {
-        static readonly Color Navy = new Color(0.03f, 0.04f, 0.12f, 1f);
+        /// <summary>The night shade's navy, shared with the layers' shade picture.</summary>
+        public static readonly Color NightShade = new Color(0.03f, 0.04f, 0.12f, 1f);
         static readonly Color LampColor = new Color(1f, 0.74f, 0.45f, 1f);
-        static readonly Color SunColor = new Color(1f, 0.93f, 0.78f, 1f);
+        static readonly Color MorningSun = new Color(1f, 0.86f, 0.62f, 1f);
+        static readonly Color EveningSun = new Color(1f, 0.68f, 0.40f, 1f);
 
         /// <summary>The lamp sits just in front of the wall, a little above the picture.</summary>
         public const float LampHeight = 0.12f;
         public const float LampRadius = 0.62f;
         public const float LampIntensity = 1.35f;
+        public const float LampShadow = 0.32f;
 
-        /// <summary>The sun shines in from high outside the window.</summary>
-        public const float SunHeight = 0.45f;
-        public const float SunRadius = 1.4f;
-        public const float SunIntensity = 0.55f;
+        /// <summary>The low sun comes in through the window at a grazing angle.</summary>
+        public const float SunHeight = 0.3f;
+        public const float SunRadius = 1.6f;
+        public const float SunIntensity = 0.85f;
 
-        /// <summary>How much of the night shade the ambient takes (the layers use up to 0.35 alpha of navy over everything).</summary>
-        public const float NightDepth = 1.35f;
+        /// <summary>The warm patch on the floor: as long as the old beam at noon, reaching across the floor when the sun is low.</summary>
+        public const float PatchShort = RoomLighting.BeamLength;
+        public const float PatchLong = 0.74f;
 
-        /// <summary>How much of the daylight moves from the ambient into the sun, so the window side is brighter and the front a little dimmer.</summary>
-        public const float SunShare = 0.3f;
+        /// <summary>Her shadow: short at noon, long under a low sun.</summary>
+        public const float ShadowShort = 0.3f;
+        public const float ShadowLong = 0.95f;
 
         /// <summary>
-        /// The ambient light: the clock's tint, deepened by the night shade (more than the layers,
-        /// since the lamp now lights back up), and with part of the daylight handed to the sun.
+        /// How much deeper than the layers' night shade the ambient goes while the lamp is on (the
+        /// layers use up to 0.35 alpha of navy; the lamp lights the room back up). With the lamp off,
+        /// the ambient takes exactly the layers' shade, so the day looks the same.
+        /// </summary>
+        public const float NightDepth = 1.35f;
+
+        /// <summary>The sun is in the sky: up from 6:30 to 7:30, down from 18:15 to 19:00.</summary>
+        public static float SunUp(float hour)
+        {
+            return Smooth((hour - 6.5f) / 1f) * Smooth((19f - hour) / 0.75f);
+        }
+
+        /// <summary>How low the sun is: 0 around midday (11:00–14:00), 1 in the early morning and the evening.</summary>
+        public static float LowSun(float hour)
+        {
+            return Smooth((Mathf.Abs(hour - 12.5f) - 1.5f) / 3.5f);
+        }
+
+        /// <summary>The low sun's strength: none at midday (the day matches the layers), full at about 8:00 and 18:00.</summary>
+        public static float SunStrength(float hour)
+        {
+            return SunUp(hour) * LowSun(hour);
+        }
+
+        /// <summary>
+        /// The ambient light: the clock's tint under the night shade, as the layers draw it (the
+        /// tint, then navy over it at <see cref="RoomLighting.Shade"/>), so by day the lit look
+        /// keeps the old warmth and colour. While the lamp is on the shade goes deeper, since the
+        /// lamp now lights the room back up.
         /// </summary>
         public static Color Ambient(RoomLight clock, float hour)
         {
-            var shade = Mathf.Clamp01(RoomLighting.Shade(clock.Tint) * NightDepth);
-            var ambient = Color.Lerp(clock.Tint, Navy, shade) * (1f - SunShare * RoomLighting.Sun(hour));
+            var depth = Mathf.Lerp(1f, NightDepth, Mathf.Clamp01(clock.Lamp));
+            var shade = Mathf.Clamp01(RoomLighting.Shade(clock.Tint) * depth);
+            var ambient = Color.Lerp(clock.Tint, NightShade, shade);
             ambient.a = 1f;
             return ambient;
         }
@@ -172,21 +210,51 @@ namespace AICompanion.Core
                 Color = LampColor,
                 Radius = LampRadius,
                 Intensity = Mathf.Clamp01(clock.Lamp) * LampIntensity,
+                Shadow = LampShadow,
             };
         }
 
+        /// <summary>
+        /// The warm patch the low sun throws through the window: from the floor under the window
+        /// (<paramref name="near"/>) toward its far end (<paramref name="far"/>), leaning as the old
+        /// beam does (right in the morning, left in the evening) and longer the lower the sun.
+        /// Half-widths at both ends. Room fractions, y down.
+        /// </summary>
+        public static void SunPatch(float hour, out Vector2 near, out Vector2 far, out float nearHalfWidth, out float farHalfWidth)
+        {
+            var low = LowSun(hour);
+            var length = Mathf.Lerp(PatchShort, PatchLong, low);
+            var centre = (RoomLighting.WindowLeft + RoomLighting.WindowRight) * 0.5f;
+            near = new Vector2(centre, RoomLighting.FloorTop);
+            far = new Vector2(centre + RoomLighting.Lean(hour) * length, RoomLighting.FloorTop + length);
+            nearHalfWidth = (RoomLighting.WindowRight - RoomLighting.WindowLeft) * 0.5f;
+            farHalfWidth = nearHalfWidth + RoomLighting.BeamSpread + 0.05f * low;
+        }
+
+        /// <summary>
+        /// The low sun as a light: its colour and strength, and where it shines from (behind the
+        /// window, opposite the patch's far end), for the shading direction and her shadow.
+        /// </summary>
         public static RoomPointLight Sun(float hour)
         {
-            // From the middle of the window, sliding opposite the beam's far end (sun left of the window throws the beam right).
-            var centre = (RoomLighting.WindowLeft + RoomLighting.WindowRight) * 0.5f;
-            var x = centre - RoomLighting.Lean(hour) * 0.35f;
+            Vector2 near, far;
+            float w0, w1;
+            SunPatch(hour, out near, out far, out w0, out w1);
+            var from = near - (far - near).normalized * 0.25f;
             return new RoomPointLight
             {
-                Position = new Vector3(x, RoomLighting.FloorTop * 0.55f, SunHeight),
-                Color = SunColor,
+                Position = new Vector3(from.x, from.y, SunHeight),
+                Color = Color.Lerp(MorningSun, EveningSun, Smooth((hour - 11f) / 3f)),
                 Radius = SunRadius,
-                Intensity = RoomLighting.Sun(hour) * SunIntensity,
+                Intensity = SunStrength(hour) * SunIntensity,
+                Shadow = Mathf.Lerp(ShadowShort, ShadowLong, LowSun(hour)),
             };
+        }
+
+        static float Smooth(float t)
+        {
+            t = Mathf.Clamp01(t);
+            return t * t * (3f - 2f * t);
         }
 
         /// <summary>The light that throws her shadow: the stronger of the two, or false when both are off.</summary>

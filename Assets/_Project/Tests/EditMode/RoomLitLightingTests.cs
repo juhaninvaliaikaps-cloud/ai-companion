@@ -79,8 +79,8 @@ namespace AICompanion.Tests.EditMode
         public void Sun_ShinesByDay_AndMovesWithTheClock()
         {
             Assert.IsFalse(RoomLitLights.Sun(21.5f).On);
-            var morning = RoomLitLights.Sun(9f);
-            var evening = RoomLitLights.Sun(16f);
+            var morning = RoomLitLights.Sun(8f);
+            var evening = RoomLitLights.Sun(18f);
             Assert.IsTrue(morning.On);
             Assert.IsTrue(evening.On);
             // The beam leans right in the morning, so the sun is left of the window's middle; then it crosses over.
@@ -112,8 +112,79 @@ namespace AICompanion.Tests.EditMode
             RoomPointLight main;
             Assert.IsTrue(RoomLitLights.Main(RoomLitLights.Lamp(RoomClock.AtHour(21.5f)), RoomLitLights.Sun(21.5f), out main));
             Assert.AreEqual(RoomLitLights.LampHeight, main.Position.z, 1e-5f);
-            Assert.IsTrue(RoomLitLights.Main(RoomLitLights.Lamp(RoomClock.AtHour(12.5f)), RoomLitLights.Sun(12.5f), out main));
+            Assert.IsTrue(RoomLitLights.Main(RoomLitLights.Lamp(RoomClock.AtHour(8f)), RoomLitLights.Sun(8f), out main));
             Assert.AreEqual(RoomLitLights.SunHeight, main.Position.z, 1e-5f);
+            // At midday nothing throws a shadow: the day looks like the layers.
+            Assert.IsFalse(RoomLitLights.Main(RoomLitLights.Lamp(RoomClock.AtHour(12.5f)), RoomLitLights.Sun(12.5f), out main));
+        }
+
+        [Test]
+        public void Midday_MatchesTheLayers()
+        {
+            // Jussi: daytime keeps the old look's warmth and colour. With the lamp off, the ambient
+            // is the layers' own result (the tint, then the night shade's navy at its alpha), and
+            // the sun adds nothing at midday.
+            foreach (var hour in new[] { 8f, 12.5f, 18f })
+            {
+                var clock = RoomClock.AtHour(hour);
+                var layers = Color.Lerp(clock.Tint, RoomLitLights.NightShade, RoomLighting.Shade(clock.Tint));
+                var ambient = RoomLitLights.Ambient(clock, hour);
+                Assert.AreEqual(layers.r, ambient.r, 1e-4f, "at " + hour);
+                Assert.AreEqual(layers.g, ambient.g, 1e-4f, "at " + hour);
+                Assert.AreEqual(layers.b, ambient.b, 1e-4f, "at " + hour);
+            }
+
+            Assert.IsFalse(RoomLitLights.Sun(12.5f).On);
+            Assert.AreEqual(0f, RoomLitLights.SunStrength(12f));
+            Assert.AreEqual(0f, RoomLitLights.SunStrength(14f));
+        }
+
+        [Test]
+        public void LowSun_ShinesInTheMorningAndEvening_NotAtNight()
+        {
+            Assert.Greater(RoomLitLights.SunStrength(8f), 0.8f);
+            Assert.Greater(RoomLitLights.SunStrength(18f), 0.8f);
+            Assert.AreEqual(0f, RoomLitLights.SunStrength(5f));
+            Assert.AreEqual(0f, RoomLitLights.SunStrength(21.5f));
+            // Morning gold, evening orange.
+            Assert.Greater(RoomLitLights.Sun(8f).Color.b, RoomLitLights.Sun(18f).Color.b);
+        }
+
+        [Test]
+        public void SunPatch_ReachesAcrossTheFloorWhenLow_AndLeansAwayFromTheSun()
+        {
+            Vector2 near, far;
+            float w0, w1;
+            RoomLitLights.SunPatch(12.5f, out near, out far, out w0, out w1);
+            var noon = Vector2.Distance(near, far);
+            RoomLitLights.SunPatch(18f, out near, out far, out w0, out w1);
+            Assert.Greater(Vector2.Distance(near, far), noon + 0.2f);
+            Assert.Greater(far.y, 0.85f, "reaches across the floor");
+            Assert.Less(far.x, near.x, "evening: leans left");
+            Assert.AreEqual(RoomLighting.FloorTop, near.y, 1e-5f);
+            Assert.Greater(w1, w0);
+            RoomLitLights.SunPatch(8f, out near, out far, out w0, out w1);
+            Assert.Greater(far.x, near.x, "morning: leans right");
+        }
+
+        [Test]
+        public void Shadow_IsLongUnderALowSun_AndPointsAwayFromTheWindow()
+        {
+            var lamp = RoomLitLights.Lamp(RoomClock.AtHour(21.5f));
+            var evening = RoomLitLights.Sun(18f);
+            var morning = RoomLitLights.Sun(8f);
+            Assert.Greater(evening.Shadow, lamp.Shadow * 2f);
+            Assert.Greater(morning.Shadow, lamp.Shadow * 2f);
+            // The sun comes through the window at the top: the shadow points down the picture,
+            // to the left in the evening and to the right in the morning.
+            var feet = new Vector2(0.45f, 0.5f);
+            var eveningAngle = RoomLitLights.ShadowAngle(feet, new Vector2(evening.Position.x, evening.Position.y));
+            var morningAngle = RoomLitLights.ShadowAngle(feet, new Vector2(morning.Position.x, morning.Position.y));
+            Assert.Less(evening.Position.y, RoomLighting.FloorTop);
+            Assert.Less(eveningAngle, 0f);
+            Assert.Greater(morningAngle, 0f);
+            Assert.Less(Mathf.Abs(eveningAngle), 90f);
+            Assert.Less(Mathf.Abs(morningAngle), 90f);
         }
 
         [Test]
