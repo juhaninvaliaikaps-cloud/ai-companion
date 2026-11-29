@@ -126,6 +126,7 @@ Real light on the painted art, behind a switch. The layers above stay the defaul
 - **What stays in the lit look:** the sky, the sunbeam patch and the lamp glow picture. **What goes:** the navy night shade and its baked lamp pool, since the lamp now lights the room itself.
 - **Not done yet:** the miniature blur on the nearest and farthest layers, and a separate lamp bloom (the glow picture stands in).
 - **Screenshots:** `--room-shots=<folder>` (with `--ribbon-ui`) opens the room, holds both figures still near the lamp, saves the room window at 12:30 and 21:30 with the old and new lighting (`her-room-day-old.png` and so on), and quits. It doesn't change the saved switch.
+- **Side by side:** `docs/images/juh-259-day-old-vs-new.png` and `docs/images/juh-259-night-old-vs-new.png`, taken from the player with `--room-shots`.
 - **Tests:** `RoomLitLightingTests` (the switch and its default, which shader each mode uses, the lights, the shadow, and the normal map's size, format and kernel).
 
 **Pathing:** the blocked tiles match the art. The desk is now columns 8–10, the desk chair is (9,1), the pouf (8,3) and the piano bench (9,7). `RoomArtTests` checks that every floor piece stands on a blocked tile.
