@@ -275,4 +275,6 @@ The first playable test of the Her Room vision: open the room, sit on the rug, a
 
 **Player check:** `--ribbon-ui --room-shots=<folder> --room-scene=sit` opens the room at 15:00 and seats the player on the rug the way a click does. It saves a frame every half second (`sit-NNN-<step>.png`) while she decides and walks over. He stays seated to show there's no new roll, gets up, and sits again, until she has come over once and one approach has been cancelled. Then at 23:00 he sits at her bedtime. Each step logs the snapshot the next chat turn would carry.
 
+**In the player (2026-11-29):** `docs/images/juh-250-she-comes-over.gif` (he sits on the rug, she leaves the piano, walks over and sits beside him) and `docs/images/juh-250-moments.png` (top left she came over; top right she stayed: she had just got up from the rug and stands where she is; bottom left he got up while she walked over, so she stopped; bottom right at 23:00 she stays asleep). At affection 79 (chance 0.81) she came over in three of four sit-downs, with one roll each.
+
 **Tests:** `RoomNoticeTests`: the snapshot's text, word limit, event age, privacy and route rules, and that it never reaches history; the second rug spot; the chance; one roll per sit-down, the cancel, the linger and the new moment; the bedtime rule; and a walk-over from her desk to the rug.
