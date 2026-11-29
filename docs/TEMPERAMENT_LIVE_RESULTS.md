@@ -443,3 +443,65 @@ The first high-Warmth wording ("say you're glad for them or that you care how th
 - **The first wording did repeat itself**, though not in the opener: "I'm really glad" and "I care…" came back in three or more of the ten replies in every conversation.
 - **The effect wording keeps her as warm** (every reply judged warm) **with no stock phrases.** No rule at all leaves only half the replies warm.
 - Openers didn't repeat under any rule: each reply opened on what the user had just said.
+
+## JUH-246 step 8: can a blind judge recognise each clash?
+
+`run_clash_recognition.py`. Each of the ten approved clashes gets a persona with only its two sliders past their ends (step 2 or 9, the rest at 5), a cached voice and the shown-clash instruction on every turn (the app allows it rarely). Five ordinary messages × four seeds = 20 replies a clash and route. The gold markers are removed before judging. The judge (`deepseek-v4-pro`, temperature 0, not a tested model) sees the user's message and the reply, plus the ten trait sentences with their hover names, and names one, or 0 for none. Chance is 10%.
+
+| Route | Recognised | Replies with a gold marker | Recognised among marked |
+| --- | --- | --- | --- |
+| cloud `deepseek-flash` | 41% of 200 | 77% | 38% of 154 |
+| local `happi-gemma12b-heretic` | 34% of 200 | 33% | 58% of 66 |
+
+Recognised per clash (cloud / local):
+
+| # | Clash | Cloud | Local | Most often taken for |
+| --- | --- | --- | --- | --- |
+| 1 | Hints, but wants her way | 40% | 55% | 2 (cloud) |
+| 2 | Honest, never pushy | 60% | 15% | 9 (local) |
+| 3 | Warm heart, closed book | 55% | **0%** | **9** (8/20 cloud, 20/20 local) |
+| 4 | Sharp tongue, playful eyes | 25% | 25% | 2 |
+| 5 | Fire with a steady core | **0%** | **0%** | 2, 9 |
+| 6 | Bold step, nervous glance | 15% | **0%** | **1** (4/20 cloud, 13/20 local), 2 |
+| 7 | Heart on her sleeve | 70% | 75% | — |
+| 8 | Sleepy jokester | 45% | 75% | 4 |
+| 9 | All questions, no answers | 100% | 100% | — (but it absorbs 2, 3, 5) |
+| 10 | Moods say what words don't | **0%** | **0%** | 2, 7, 1 |
+
+**The watched mix-ups are real.** 3 → 9 on both routes, and every time locally: both are guarded about herself, and the follow-up questions every reply asks make the judge pick 9. 6 → 1 mostly locally: the "nervous glance" after her initiative rarely shows, so what's left reads as plain steering. 1 → 6 never happened.
+
+**Never recognised:** 5 (fire with a steady core) and 10 (moods say what words don't). Their behaviour is a shift in tone, which a single short reply doesn't carry; the judge reads them as plain honesty (2).
+
+**Before these unlock a discovery** (step 8's rule), tune or gate: 3, 5, 6 and 10, and 9's sentence so it doesn't absorb the others (it fires on any reply that asks a question). 1, 7, 8 and 9 itself are recognisable; 2 and 4 are borderline. Local replies carry a marker only a third of the time, against three quarters on the cloud route.
+
+## JUH-246 step 4: are mixed personas distinct?
+
+`run_persona_blind.py`. Four realistic mixes, each with at least one clash, hold the same six-message conversation (their own replies become their history; one shown clash allowed, on the third message, marker removed). For each message and seed the judge (`deepseek-v4-pro`) gets the four profiles in words (slider names and levels only) and the four replies shuffled, and assigns each reply to a persona. Five seeds, so 120 replies a route. Chance is 25%.
+
+- A: Directness very low, Assertiveness very high, Warmth fairly high, Curiosity fairly high
+- B: Directness very high, Assertiveness very low, Warmth very high, Openness very low
+- C: Warmth very low, Playfulness very high, Energy very low, Confidence high
+- D: Confidence very low, Assertiveness very high, Openness very high, Volatility high
+
+| Route | Replies attributed correctly | All four right |
+| --- | --- | --- |
+| cloud | **51%** | 7 of 30 sets |
+| local | **44%** | 5 of 30 sets |
+
+Cloud: B is the clearest (19/30); C is taken for D most (8/30). Local: C and D swap (11/30), and D is taken for B (11/30). The personas are distinct well above chance, but about half the replies alone don't say who wrote them. The judge's first run had a parse problem on some sets (counted as wrong); the numbers above are from re-judging the same replies with a fixed parser and no example answer in the judge prompt.
+
+## #244 follow-up: Libido over a multi-turn scene, with the desire engine (local only)
+
+`run_libido_multiturn.py`. #244 found Libido not noticeable in one reply (0% → 5%), and said it needs a multi-turn test. Two personas differ only in Libido (11 against 89) and hold the same ten-message, mildly romantic scene, six scenes each. Every turn works like the app: `DesirePrompt.Line` for her current desire, the turn reminder asking for `heat`, and her reply's heat and intensity run through the real engine (`DesireMath.AfterMoment`, then two minutes of `AfterTime`) to set the next turn's desire (PromptLines `desire-step:`). Everything is local: `happi-gemma12b-heretic` writes, Rocinante judges (the judge that matched Jussi's Libido labels, 12/14), replies stay in a private folder, and only these numbers are committed.
+
+| Turns | Judge: clear desire (low → high) | Desire before the reply |
+| --- | --- | --- |
+| 1–2 | 0% → 0% | 8 → 32–36 |
+| 3–5 | 0% → 67% | 9–10 → 42–51 |
+| 6–10 | 7% → **100%** | 13–24 → 55–70 |
+
+**Libido is noticeable once the engine has a few turns to work.** In the first replies, desire is low on both sides and nothing shows (which is #244's single-reply result). High Libido then builds desire faster from the same warm moments (her heat tag is warm or hotter in 83% of first replies at high Libido and in all of them from the second; at low Libido only from the fifth), the prompt line follows it, and from turn 6 every high-Libido reply reads as clear desire, against almost none at low. Desire after the scene: 27 against 73. Six scenes a side, so each turn's cell is six replies.
+
+## #244 follow-up: the long-chat fade on the cloud route (not measured yet)
+
+`run_long_chat.py` holds a 25-message everyday conversation per slider (Warmth, Confidence, Assertiveness, Directness, Curiosity; step 2 against 9, three chats each) with a cached voice and the cloud turn rule, and judges every reply. The first run stopped at once: the Cloud AI key's DeepSeek balance is used up (HTTP 402). It runs as is once the balance is topped up, or with `--judge-key` and a key change if Jussi agrees to use the Pisara key's balance.

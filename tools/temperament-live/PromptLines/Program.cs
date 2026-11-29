@@ -45,6 +45,26 @@ static class Program
                 continue;
             }
 
+            // #244 follow-up: one turn of the desire engine, "desire-step:libido=89,desire=20,heat=warm,intensity=0.7,minutes=2".
+            if (args[i].StartsWith("desire-step:", StringComparison.Ordinal))
+            {
+                if (!first)
+                    sb.Append(',');
+                first = false;
+                AppendDesireStep(sb, args[i]);
+                continue;
+            }
+
+            // JUH-246: "mix:Directness=2,Assertiveness=9" sets several sliders (steps); the rest stay at 5.
+            if (args[i].StartsWith("mix:", StringComparison.Ordinal))
+            {
+                if (!first)
+                    sb.Append(',');
+                first = false;
+                AppendMix(sb, args[i], voice, name);
+                continue;
+            }
+
             var parts = args[i].Split(':');
             var axes = TemperamentAxes.Neutral();
             var neutral = TemperamentSteps.ValueForStep(5);
@@ -113,6 +133,94 @@ static class Program
           .Append(",\"cloud_turn\":").Append(Quote(PersonaTurnRule.ForCloud(axes)))
           .Append(",\"innocence\":").Append(Quote(InnocencePrompt.Line(innocence, false, true)))
           .Append(",\"desire\":").Append(Quote(DesirePrompt.Line(desire, libido, innocence, 50f, false, true)))
+          .Append('}');
+    }
+
+    /// <summary>
+    /// JUH-246: a mixed persona. Prints the same pieces as a single-slider key, plus the clash block
+    /// (TemperamentClashes.PromptBlock), the active clash ids strongest first, and the shown-clash
+    /// instruction ChatPanel adds when the strongest clash is allowed this turn.
+    /// </summary>
+    static void AppendMix(StringBuilder sb, string key, VoiceSheet voice, string name)
+    {
+        var axes = TemperamentAxes.Neutral();
+        var neutral = TemperamentSteps.ValueForStep(5);
+        for (var a = 0; a < TemperamentAxes.Count; a++)
+            axes.Set(a, neutral);
+        foreach (var pair in key.Substring("mix:".Length).Split(','))
+        {
+            var kv = pair.Split('=');
+            if (kv.Length != 2)
+                continue;
+            var axis = Array.FindIndex(TemperamentAxes.Names, n => string.Equals(n, kv[0].Trim(), StringComparison.OrdinalIgnoreCase));
+            if (axis < 0)
+                throw new ArgumentException("Unknown slider: " + kv[0]);
+            axes.Set(axis, TemperamentSteps.ValueForStep(int.Parse(kv[1])));
+        }
+
+        var block = voice == null ? string.Empty
+            : VoicePrompt.Block(name, voice, null, CompanionMood.Content, 0f, 20f, false, 50f, axes);
+        var active = TemperamentClashes.Active(axes);
+        var ids = new StringBuilder("[");
+        for (var i = 0; i < active.Count; i++)
+            ids.Append(i == 0 ? "" : ",").Append(Quote(active[i].Id));
+        ids.Append(']');
+        sb.Append("{\"key\":").Append(Quote(key))
+          .Append(",\"manner\":").Append(Quote(PersonaManner.Line(axes)))
+          .Append(",\"conversation\":").Append(Quote(PersonaManner.ConversationLine(axes)))
+          .Append(",\"clashes\":").Append(Quote(TemperamentClashes.PromptBlock(axes)))
+          .Append(",\"clash_ids\":").Append(ids.ToString())
+          .Append(",\"clash_instruction\":").Append(Quote(active.Count > 0 ? TemperamentClashTurn.Instruction(active[0].Id) : string.Empty))
+          .Append(",\"voice\":").Append(Quote(block))
+          .Append(",\"local_turn\":").Append(Quote(PersonaTurnRule.ForLocal(axes)))
+          .Append(",\"cloud_turn\":").Append(Quote(PersonaTurnRule.ForCloud(axes)))
+          .Append('}');
+    }
+
+    /// <summary>
+    /// #244 follow-up: the desire engine for one reply, as DesireKeeper applies it. The reply's heat
+    /// and cue intensity raise desire (DesireMath.AfterMoment), then the minutes until the next
+    /// message pass (AfterTime, holding after a heated moment). "desire" may be "start" for
+    /// DesireMath.Start(libido). Affection 50, no secret, not refractory, clothed. Also prints the
+    /// turn reminder ChatPanel builds on the local route with the 18+ gate open.
+    /// </summary>
+    static void AppendDesireStep(StringBuilder sb, string key)
+    {
+        float libido = 50f, intensity = AnimationCueParser.DefaultIntensity, affection = 50f;
+        double minutes = 2d;
+        string desireText = "start", heatText = string.Empty;
+        foreach (var pair in key.Substring("desire-step:".Length).Split(','))
+        {
+            var kv = pair.Split('=');
+            if (kv.Length != 2)
+                continue;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            switch (kv[0])
+            {
+                case "libido": libido = float.Parse(kv[1], inv); break;
+                case "desire": desireText = kv[1]; break;
+                case "heat": heatText = kv[1]; break;
+                case "intensity": intensity = float.Parse(kv[1], inv); break;
+                case "minutes": minutes = double.Parse(kv[1], inv); break;
+                case "affection": affection = float.Parse(kv[1], inv); break;
+            }
+        }
+
+        var desire = desireText == "start" ? DesireMath.Start(libido)
+            : float.Parse(desireText, System.Globalization.CultureInfo.InvariantCulture);
+        var heat = DesireHeats.Parse(heatText);
+        var after = DesireMath.AfterMoment(desire, heat, intensity, libido, affection, false, null);
+        var heated = heat == DesireHeat.Warm || heat == DesireHeat.Hot;
+        after = DesireMath.AfterTime(after, libido, minutes, 1f, false, false, heated);
+        var neutralAxes = TemperamentAxes.Neutral();
+        var reminder = PersonaTurnRule.Reminder(DesireHeats.WithReminder(LandingEvents.TurnReminder),
+            PersonaTurnRule.ForLocal(neutralAxes), PersonaTurnRule.ForCloud(neutralAxes), true, false);
+        sb.Append("{\"key\":").Append(Quote(key))
+          .Append(",\"desire\":").Append(desire.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))
+          .Append(",\"heat\":").Append(Quote(DesireHeats.Name(heat)))
+          .Append(",\"next\":").Append(after.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))
+          .Append(",\"band\":").Append(DesireMath.Band(after))
+          .Append(",\"reminder\":").Append(Quote(reminder))
           .Append('}');
     }
 
