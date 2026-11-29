@@ -47,6 +47,9 @@ namespace AICompanion.NewUI
         TextMeshProUGUI _title;
         TextMeshProUGUI _status;
         HappiButton _close;
+        HappiButton _back;
+        RibbonSettingsLayout _ribbonLayout;
+        readonly SettingsPageTrail _pageTrail = new SettingsPageTrail();
         RectTransform _ribbonTitleAccent;
         RibbonGlyph _ribbonCloseIcon;
         int _ribbonPageColumns;
@@ -171,11 +174,26 @@ namespace AICompanion.NewUI
             if (!SettingsMenu.Visible(tab, IntimateExpressions.Active, developer).Contains(page))
                 return false;
 
-            _tab = tab;
-            _pageFor[(int)tab] = page;
-            LeavePage();
+            if (RibbonMenu.Enabled && _open)
+                _pageTrail.Follow(_page, page);
+            SelectPage(page);
             Open();
             return true;
+        }
+
+        void SelectPage(SettingsPage page)
+        {
+            _tab = SettingsMenu.TabOf(page);
+            _pageFor[(int)_tab] = page;
+            LeavePage();
+        }
+
+        void GoBack()
+        {
+            if (!_pageTrail.Back(_page, IntimateExpressions.Active, S != null && S.ShowDeveloperSettings, out var page))
+                return;
+            SelectPage(page);
+            _focusPageButton = true;
         }
 
         public void Open()
@@ -194,6 +212,7 @@ namespace AICompanion.NewUI
         public void Close()
         {
             _open = false;
+            _pageTrail.Clear();
             _confirm.Cancel();
             _framePreview = false;
             BlurFields();
@@ -328,6 +347,7 @@ namespace AICompanion.NewUI
                 var index = i;
                 _tabs.Add(HappiUiKit.Button(_panel, "Tab " + SettingsMenu.TabLabels[i], SettingsMenu.TabLabels[i], _theme.FontSmall, () =>
                 {
+                    _pageTrail.Clear();
                     _tab = (SettingsTab)index;
                     LeavePage();
                 }));
@@ -340,6 +360,7 @@ namespace AICompanion.NewUI
                 {
                     if (index >= _shownPages.Count)
                         return;
+                    _pageTrail.Clear();
                     _pageFor[(int)_tab] = _shownPages[index];
                     LeavePage();
                 }));
@@ -347,6 +368,11 @@ namespace AICompanion.NewUI
 
             if (RibbonMenu.Enabled)
             {
+                _title.overflowMode = TextOverflowModes.Ellipsis;
+                _title.enableAutoSizing = true;
+                _back = HappiUiKit.Button(_panel, "Back to previous Settings page", "Back", _theme.FontSmall, GoBack);
+                StyleRibbonNavigation(_back);
+                _back.SetVisible(false);
                 _close.Text = string.Empty;
                 StyleRibbonNavigation(_close);
                 _ribbonCloseIcon = RibbonGlyph.Add(_close.Rect, "Close Settings icon", RibbonGlyph.Mark.Close, _theme.Text);
@@ -451,18 +477,21 @@ namespace AICompanion.NewUI
         void LayoutRibbon()
         {
             var area = OverlayVisibleArea.Get(GetComponent<OverlayWindow>());
-            var layout = new RibbonSettingsLayout(area, _theme.UiScale(Screen.dpi));
+            var layout = _ribbonLayout = new RibbonSettingsLayout(area, _theme.UiScale(Screen.dpi));
             _s = layout.Scale;
             _panel.anchorMin = _panel.anchorMax = new Vector2(.5f, .5f);
             _panel.pivot = new Vector2(.5f, .5f);
             _panel.anchoredPosition = layout.Frame.center - new Vector2(Screen.width, Screen.height) * .5f;
             _panel.sizeDelta = layout.Frame.size;
 
-            PlaceInFrame(_title.rectTransform, layout.Title);
-            _title.fontSize = 22f * _s;
+            PlaceInFrame(_title.rectTransform, layout.HeaderTitle(_back.Rect.gameObject.activeSelf));
+            _title.fontSizeMin = 13f * _s;
+            _title.fontSizeMax = 22f * _s;
             HappiUiKit.Place(_ribbonTitleAccent, layout.Title.x - 13f * _s, layout.Title.y + 3f * _s,
                 9f * _s, layout.Title.height - 6f * _s);
             PlaceInFrame(_close.Rect, layout.Close);
+            PlaceInFrame(_back.Rect, layout.Back);
+            SetRibbonNavFont(_back.Label, 13f);
             HappiUiKit.Place(_ribbonCloseIcon.rectTransform, 5f * _s, 5f * _s, 18f * _s, 18f * _s);
             for (var i = 0; i < _tabs.Count; i++)
             {
@@ -555,6 +584,8 @@ namespace AICompanion.NewUI
             var developer = S != null && S.ShowDeveloperSettings;
             _page = SettingsMenu.Resolve(_tab, _pageFor[(int)_tab], adultOpen, developer);
             _pageFor[(int)_tab] = _page;
+            if (RibbonMenu.Enabled)
+                RefreshRibbonHeading(adultOpen, developer);
             for (var i = 0; i < _tabs.Count; i++)
             {
                 var selected = i == (int)_tab;
@@ -603,6 +634,18 @@ namespace AICompanion.NewUI
             _building = false;
         }
 
+        void RefreshRibbonHeading(bool adultOpen, bool developer)
+        {
+            const string separator = "  <color=#FFC922>›</color>  ";
+            var section = HappiUiKit.Literal(SettingsMenu.TabLabels[(int)_tab]);
+            var page = HappiUiKit.Literal(SettingsMenu.Label(_page));
+            _title.text = "Settings" + separator + "<size=82%>" + section + separator + page + "</size>";
+            var showBack = _confirm.Pending == PrivacyConfirmKind.None
+                && _pageTrail.Peek(_page, adultOpen, developer, out _);
+            _back.SetVisible(showBack);
+            PlaceInFrame(_title.rectTransform, _ribbonLayout.HeaderTitle(showBack));
+        }
+
         /// <summary>A tab or sub-tab was picked: close what was open on the old page.</summary>
         void LeavePage()
         {
@@ -635,6 +678,7 @@ namespace AICompanion.NewUI
             var control = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
             if (control && Input.GetKeyDown(KeyCode.Tab) && _shownPages.Count > 1)
             {
+                _pageTrail.Clear();
                 var reverse = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
                 var index = _shownPages.IndexOf(_page);
                 var next = (index + (reverse ? -1 : 1) + _shownPages.Count) % _shownPages.Count;
@@ -644,6 +688,7 @@ namespace AICompanion.NewUI
             }
             else if (control && (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.RightArrow)))
             {
+                _pageTrail.Clear();
                 var direction = Input.GetKeyDown(KeyCode.LeftArrow) ? -1 : 1;
                 _tab = (SettingsTab)(((int)_tab + direction + SettingsMenu.TabCount) % SettingsMenu.TabCount);
                 _focusPageButton = true;
@@ -2821,7 +2866,15 @@ namespace AICompanion.NewUI
             CloseCard();
             OpenCard();
             var text = HappiUiKit.Text(_body, "Section", HappiUiKit.Literal(title), _theme.FontBody * _s, intimate ? _theme.Intimate : _theme.Text, TextAlignmentOptions.MidlineLeft, true);
-            Place(text.rectTransform, 20f * _s);
+            Place(text.rectTransform, (RibbonMenu.Enabled ? 26f : 20f) * _s);
+            if (RibbonMenu.Enabled)
+            {
+                text.margin = new Vector4(12f * _s, 0f, 0f, 0f);
+                var accent = HappiUiKit.Panel(text.transform, "Section accent",
+                    intimate ? _theme.Intimate : new Color32(114, 238, 207, 255), false);
+                RibbonShape.Apply(accent, RibbonShape.Kind.Tab);
+                HappiUiKit.Place(accent.rectTransform, 0f, 5f * _s, 6f * _s, 16f * _s);
+            }
         }
 
         TextMeshProUGUI Label(string value)

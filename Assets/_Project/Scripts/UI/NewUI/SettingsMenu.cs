@@ -60,6 +60,44 @@ namespace AICompanion.NewUI
         AppGeneral,
     }
 
+    /// <summary>The pages a user can return to after following Settings shortcuts.</summary>
+    public sealed class SettingsPageTrail
+    {
+        readonly List<SettingsPage> _pages = new List<SettingsPage>(8);
+
+        public void Follow(SettingsPage current, SettingsPage destination)
+        {
+            if (current == destination)
+                return;
+            if (_pages.Count == 8)
+                _pages.RemoveAt(0);
+            _pages.Add(current);
+        }
+
+        public bool Peek(SettingsPage current, bool adultOpen, bool developer, out SettingsPage previous)
+        {
+            while (_pages.Count > 0)
+            {
+                previous = _pages[_pages.Count - 1];
+                if (previous != current && SettingsMenu.Shows(previous, adultOpen, developer))
+                    return true;
+                _pages.RemoveAt(_pages.Count - 1);
+            }
+            previous = current;
+            return false;
+        }
+
+        public bool Back(SettingsPage current, bool adultOpen, bool developer, out SettingsPage previous)
+        {
+            if (!Peek(current, adultOpen, developer, out previous))
+                return false;
+            _pages.RemoveAt(_pages.Count - 1);
+            return true;
+        }
+
+        public void Clear() => _pages.Clear();
+    }
+
     /// <summary>
     /// JUH-182 (Jussi, 2026-11-22): Settings like the Profile panel. One row of eight top tabs,
     /// a row of sub-tabs under it, and each topic in its own box. This is the table of tabs and
