@@ -139,7 +139,9 @@ Real light on the painted art. **Jussi approved it as the default on 2026-11-29*
   - It's fainter the further she is from the light, and hidden while she sleeps.
 - **What stays in the lit look:** the sky, the sunbeam patch and the lamp glow picture. **What goes:** the navy night shade and its baked lamp pool, since the lamp now lights the room itself.
 - **Not done yet:** the miniature blur on the nearest and farthest layers, and a separate lamp bloom (the glow picture stands in).
+- **Seasonal direct light (JUH-264):** both renderers fade the sun at the same local sunrise and sunset. The real-lighting patch moves through its morning, solar-noon and evening poses over that daylight interval, including when it crosses midnight. Polar night leaves the lamp as the direct light. Polar day keeps the existing daily patch motion over a daylight sky.
 - **Screenshots:** `--room-shots=<folder>` (with `--ribbon-ui`) opens the room, holds both figures still near the lamp, saves the room window at 8:00, 12:30, 18:00 and 21:30 with the old and new lighting (`her-room-0800-old.png` and so on), and quits. It doesn't change the saved switch.
+  - JUH-264 adds `--room-date=YYYY-MM-DD` to pick the shots' date (default today) and `--room-shot-hours=8,9.5,15.25` to pick their hours. For each lit shot it logs sunrise, sunset, whether it's polar night, the direct sun's strength and the lamp.
 - **Side by side:** `docs/images/juh-259-{0800,1230,1800,2130}-old-vs-new.png`, taken from the player with `--room-shots`.
 - **Tests:** `RoomLitLightingTests` (the switch and its default, which shader each mode uses, the lights, the shadow, and the normal map's size, format and kernel).
 

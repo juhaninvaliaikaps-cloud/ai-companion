@@ -80,6 +80,12 @@ namespace AICompanion.Core
         /// </summary>
         public static float Sun(RoomSun sun, float hour)
         {
+            return Sun(sun, hour, out _);
+        }
+
+        internal static float Sun(RoomSun sun, float hour, out float daylightProgress)
+        {
+            daylightProgress = 0.5f;
             if (sun.PolarNight)
                 return 0f;
             if (sun.PolarDay)
@@ -95,8 +101,8 @@ namespace AICompanion.Core
                 var set = day.SunsetHour + offset * 24d;
                 if (hour < rise || hour > set)
                     continue;
-                var t = Mathf.Clamp01((float)((hour - rise) / Math.Max(0.01d, set - rise)));
-                return Mathf.Sin(t * Mathf.PI);
+                daylightProgress = Mathf.Clamp01((float)((hour - rise) / Math.Max(0.01d, set - rise)));
+                return Mathf.Max(0f, Mathf.Sin(daylightProgress * Mathf.PI));
             }
 
             return 0f;
