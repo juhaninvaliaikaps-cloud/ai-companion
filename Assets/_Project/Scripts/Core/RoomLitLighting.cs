@@ -4,7 +4,10 @@ using UnityEngine;
 
 namespace AICompanion.Core
 {
-    /// <summary>JUH-259: how Her Room is lit. <see cref="Layers"/> is the JUH-229 look and stays the default.</summary>
+    /// <summary>
+    /// JUH-259: how Her Room is lit. <see cref="Lit"/> is the default since Jussi approved it
+    /// (2026-11-29); <see cref="Layers"/> is the JUH-229 look, kept as the fallback.
+    /// </summary>
     public enum RoomLightingMode
     {
         /// <summary>Picture layers over the art: tint, sunbeam patch, night shade with the lamp pool, lamp glow.</summary>
@@ -16,7 +19,8 @@ namespace AICompanion.Core
 
     /// <summary>
     /// JUH-259: picking the lighting. The launch flag wins (<c>--room-lighting=lit</c> or
-    /// <c>--room-lighting=layers</c>), then the saved switch, then the old layers.
+    /// <c>--room-lighting=layers</c>), then the saved switch, then the lit look (approved by
+    /// Jussi). A GPU that can't run the shaders falls back to the layers in the view.
     /// </summary>
     public static class RoomLightingChoice
     {
@@ -27,7 +31,7 @@ namespace AICompanion.Core
         public const string NormalsShaderResource = "HerRoomNormals";
         public const string ShadowShaderResource = "HerRoomShadow";
 
-        public const RoomLightingMode Default = RoomLightingMode.Layers;
+        public const RoomLightingMode Default = RoomLightingMode.Lit;
 
         public static RoomLightingMode Choose(string[] args, string saved)
         {

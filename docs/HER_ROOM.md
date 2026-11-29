@@ -87,7 +87,7 @@ Tests: `RoomLogicTests`, `RoomWanderTests`, `WallpaperCropTests`, `RoomArtTests`
 - Standing and facing you: the idle frames, which blink every 4 s and otherwise hold frame 0.
 - Standing and facing away or sideways: walk frame 1, which has the legs together.
 
-**The lighting** (option 1: picture layers, no engine lights; `RoomLighting` in Core)
+**The lighting** (option 1: picture layers, no engine lights; `RoomLighting` in Core). Since JUH-259 this is the fallback, the "Old light"; the lit look below is the default.
 - **Ambient:** `RoomClock`'s tint goes on the shell, the furniture and both characters.
 - **Sky:** the sky picture is tinted by the clock's sky, relative to the day sky.
 - **Sunbeam (`HerRoomBeam`):** a soft patch from under the window that fades toward the front.
@@ -100,7 +100,7 @@ Tests: `RoomLogicTests`, `RoomWanderTests`, `WallpaperCropTests`, `RoomArtTests`
 
 ### The lit look, an experiment (JUH-259)
 
-Real light on the painted art, behind a switch. The layers above stay the default until Jussi approves the new look by eye.
+Real light on the painted art. **Jussi approved it as the default on 2026-11-29**, after comparing 8:00, 12:30, 18:00 and 21:30 side by side. The layers above stay one switch away, and they're the fallback where the GPU can't run the shaders.
 
 - **The switch.**
   - Use the title bar's **Old light / New light** button, or press **L** while the room has the keys.

@@ -31,7 +31,8 @@ namespace AICompanion.NewUI
     /// JUH-259: an experimental lit look behind a switch (the title bar's light button, the L key,
     /// or --room-lighting=lit): a lit UI shader on the room's pictures with normal maps made on
     /// the GPU from the art, the lamp and the sun as real point lights, and her soft shadow
-    /// (HerRoomLitShading, RoomLitLights). The layers stay the default.
+    /// (HerRoomLitShading, RoomLitLights). Jussi approved it as the default; the layers stay
+    /// one switch away, and are the fallback where the GPU can't run the shaders.
     /// </summary>
     public sealed class HerRoomView : MonoBehaviour, IOverlayKeepAwake
     {

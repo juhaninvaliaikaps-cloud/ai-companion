@@ -10,12 +10,20 @@ namespace AICompanion.Tests.EditMode
         // --- The switch ---
 
         [Test]
-        public void Choose_DefaultsToTheOldLayers()
+        public void Choose_DefaultsToTheNewLight_SinceJussiApprovedIt()
         {
-            Assert.AreEqual(RoomLightingMode.Layers, RoomLightingChoice.Default);
-            Assert.AreEqual(RoomLightingMode.Layers, RoomLightingChoice.Choose(new string[0], null));
-            Assert.AreEqual(RoomLightingMode.Layers, RoomLightingChoice.Choose(null, string.Empty));
-            Assert.AreEqual(RoomLightingMode.Layers, RoomLightingChoice.Choose(new[] { "Happi.exe", "--ribbon-ui" }, "nonsense"));
+            Assert.AreEqual(RoomLightingMode.Lit, RoomLightingChoice.Default);
+            Assert.AreEqual(RoomLightingMode.Lit, RoomLightingChoice.Choose(new string[0], null));
+            Assert.AreEqual(RoomLightingMode.Lit, RoomLightingChoice.Choose(null, string.Empty));
+            Assert.AreEqual(RoomLightingMode.Lit, RoomLightingChoice.Choose(new[] { "Happi.exe", "--ribbon-ui" }, "nonsense"));
+        }
+
+        [Test]
+        public void Choose_TheOldLightStaysOneSwitchAway()
+        {
+            // Saved by the room's button or the L key, or asked for at launch.
+            Assert.AreEqual(RoomLightingMode.Layers, RoomLightingChoice.Choose(new string[0], RoomLightingChoice.Save(RoomLightingMode.Layers)));
+            Assert.AreEqual(RoomLightingMode.Layers, RoomLightingChoice.Choose(new[] { "--room-lighting=layers" }, null));
         }
 
         [Test]
