@@ -103,5 +103,41 @@ namespace AICompanion.Tests.EditMode
             Assert.AreEqual(0.454f, RoomDepth.Pose(0.42f, 0.453f), 1e-5f, "on the bed: in front of it");
             Assert.AreEqual(0.8f, RoomDepth.Pose(0.8f, 0.5f), 1e-5f, "never behind her own feet");
         }
+
+        // JUH-252: a pose that uses a piece has its feet on that piece's picture, so a change to the
+        // art or the catalogue can't leave her floating beside it. The wardrobe is the exception: she
+        // stands at its doors, on the floor beside it. Her feet must also stay on the room picture.
+        [TestCase(RoomHobby.Piano)]
+        [TestCase(RoomHobby.SquatRack)]
+        public void Poses_StandOnThePieceTheyUse(RoomHobby hobby)
+        {
+            var room = Real().RoomFor(hobby);
+            var slots = RoomSlots.V1(RoomLayout.V1(hobby), hobby);
+            for (var i = 0; i < slots.Count; i++)
+            {
+                var slot = slots[i];
+                Assert.IsTrue(slot.PosePoint.x > 0f && slot.PosePoint.x < 1f && slot.PosePoint.y > 0f && slot.PosePoint.y < 1f, slot.Activity.ToString());
+                if (string.IsNullOrEmpty(slot.Piece) || slot.Activity == RoomActivity.Wardrobe)
+                    continue;
+                // At the piano she sits on its bench; the piano is the piece she uses (for depth).
+                var seat = slot.Piece == RoomCatalog.PianoId ? RoomCatalog.BenchId : slot.Piece;
+                var piece = In(room, seat);
+                Assert.IsNotNull(piece, hobby + ": " + seat + " is in the room");
+                Assert.IsTrue(RoomCatalog.RectOf(piece).Contains(slot.PosePoint),
+                    hobby + ": the " + slot.Activity + " pose (" + slot.PosePoint * 1024f + ") is on " + seat);
+            }
+        }
+
+        [Test]
+        public void Wardrobe_PoseIsAtItsDoors()
+        {
+            // JUH-252: just right of the wardrobe (the doors face right) and within its height.
+            var wardrobe = In(Real().DefaultRoom(), "room_wardrobe");
+            var rect = RoomCatalog.RectOf(wardrobe);
+            RoomSlot slot;
+            Assert.IsTrue(RoomSlots.V1(RoomLayout.V1(), RoomHobby.Piano).TryGet(RoomActivity.Wardrobe, out slot));
+            Assert.That(slot.PosePoint.x, Is.GreaterThan(rect.xMax).And.LessThan(rect.xMax + 40f / 1024f), "beside the doors");
+            Assert.That(slot.PosePoint.y, Is.GreaterThan(rect.yMin).And.LessThan(rect.yMax), "level with the wardrobe");
+        }
     }
 }

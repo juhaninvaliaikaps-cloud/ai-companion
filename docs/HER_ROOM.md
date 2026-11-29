@@ -5,7 +5,7 @@ Her Room is a small 2D top-down room that she and the player share. It is reache
 **Status:**
 - **Phase 1a, the room logic (JUH-226):** built.
 - **Phase 1b, the room window (JUH-228):** built, using Codex's draft art as stand-ins. Launch with `--ribbon-ui` and click the door glyph beside the Ribbon menu.
-- **Phase 2a, activities, slots and her hobby, the logic (JUH-231):** built. **Phase 2b, drawing them (JUH-237):** built. The pose points still need lining up by eye.
+- **Phase 2a, activities, slots and her hobby, the logic (JUH-231):** built. **Phase 2b, drawing them (JUH-237):** built. The pose points were lined up by eye in JUH-252.
 
 ## v1 in short
 
@@ -108,7 +108,7 @@ Tests: `RoomLogicTests`, `RoomWanderTests`, `WallpaperCropTests`, `RoomArtTests`
 - It decides which piece stands in the hobby slot, and her pose there. The piano and the squat rack have poses; for the others she stands and faces it.
 - Only the piano has a bench, so `RoomLayout.V1(hobby)` frees the bench tile for the others.
 
-**Slots (`RoomSlots.V1`)** Each activity has a tile she walks to, a facing, the furniture it uses, the pose from the art pack, and the point where the pose's feet go. The pose points are first values from the catalogue anchors; phase 2b lines them up by eye.
+**Slots (`RoomSlots.V1`)** Each activity has a tile she walks to, a facing, the furniture it uses, the pose from the art pack, and the point where the pose's feet go. The pose points started as the catalogue anchors and were lined up on the furniture by eye in JUH-252 (see below).
 
 | Activity | Stand tile | Faces | Pose | Uses | Lasts |
 |---|---|---|---|---|---|
@@ -155,7 +155,24 @@ The player can sit on the rug, the pouf and the desk chair (he has a sit pose). 
 
 Clicking the floor or an arrow key ends his use. The bed is left out for him until phase 3.
 
-**Needs a look on Windows:** where each pose sits on its furniture. The first values are the catalogue anchors in `RoomSlots.V1`.
+**Pose points (JUH-252).** Lined up by eye on the 1024 px shell, where a 256 px pose frame is drawn 1:1 with its feet 16 px above its bottom edge. Room pixels:
+
+| Activity | Piece | Pose point | Was |
+| --- | --- | --- | --- |
+| Sit | rug | tile (6, 4) | the same |
+| Read | pouf | (686, 525) | the same |
+| PC | desk chair | (756, 400) | (756, 410): sat low on the chair |
+| Look out of the window | | tile (6, 0) | the same |
+| Wardrobe | wardrobe | (249, 734), at its doors by the handles | tile (2, 5): reaching into the air beside it |
+| Sleep | bed | (202, 323), head on the pillow | (202, 430): lay mid-bed |
+| Piano | piano (she sits on the bench) | (804, 805) | (795, 805): her hands stopped short of the keys |
+| Squat rack | squat rack | (899, 826), inside the rack | (880, 830): beside it |
+
+`RoomViewLogicTests.Poses_StandOnThePieceTheyUse` checks that each pose's feet are on its piece's picture (the bench for the piano), and `Wardrobe_PoseIsAtItsDoors` that the wardrobe pose is just right of it. The before-and-after sheet is `docs/images/juh-252-her-room-poses.png`.
+
+**Her walk at real size (JUH-252).** At the default room size (720 px; a frame is drawn at 180 px and she's about 90 px tall), her walk toward you or away from you reads as a glide: only 25–30% of her leg pixels change from one step to the next, against 81–84% for her side walk and 54–58% for the player's front and back walk. The frames do alternate; the steps are just small. That's an art change (clearer leg swing in `happi_walk_down_*` and `happi_walk_up_*`), not code.
+
+**Needs a look on Windows:** the poses in the running app. In JUH-252 they were lined up on an offline drawing made with the view's own numbers; the overlay's door glyph didn't open the room from a synthetic click, so no in-app screenshots were taken.
 
 ## Talking in the room (JUH-239)
 
