@@ -36,10 +36,12 @@ sys.path.insert(0, str(ROOT))
 
 import run_live as base  # noqa: E402
 
-# The v1 room as drawn (room_catalog.json, the default room with the piano), in plain words.
-FURNITURE = ("a single bed, a floor lamp, a desk with a PC (monitor, keyboard, mouse), a desk chair, a tall bookshelf, "
-             "a round pouf, a round rug, a wardrobe, an upright piano with its bench, a window, two small wall shelves "
-             "with potted plants and a vase, a potted plant on the wardrobe")
+# The v2 room as drawn (v2/room_catalog.json, JUH-266, with the piano), in plain words. The first
+# JUH-250 results (results/juh250-*) ran against the v1 room: no fireplace, a bookshelf instead of the bench.
+FURNITURE = ("a single bed, a floor lamp, a desk with a PC (monitor, keyboard, mouse), a desk chair, a round pouf, "
+             "a round rug, a wardrobe, a fireplace with two floor cushions in front of it, a low bench with books and a plant, "
+             "an upright piano with its bench, a window, two small wall shelves with potted plants and a vase, "
+             "an entry with a door, a doormat, a shoe rack and coat hooks")
 
 # What the room view knows in each scene, for the judge (the model sees only the snapshot).
 TRUTH = {

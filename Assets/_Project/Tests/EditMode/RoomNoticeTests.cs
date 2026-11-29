@@ -42,6 +42,29 @@ namespace AICompanion.Tests.EditMode
             Assert.That(words, Is.InRange(25, RoomSnapshot.MaxWords), text);
         }
 
+
+        [Test]
+        public void Snapshot_NamesThePieceSheReadsOn_InTheV2Room()
+        {
+            var scene = Scene(RoomActivity.Read, RoomActivity.Sit, new RoomTile(12, 4), new RoomTile(6, 4));
+            scene.HerPiece = "room_hearth_cushion_oatmeal";
+            StringAssert.Contains("You are reading on a cushion by the fireplace.", RoomSnapshot.Text(scene, 0f));
+            scene.HerPiece = "room_bed";
+            StringAssert.Contains("You are reading on your bed.", RoomSnapshot.Text(scene, 0f));
+            scene.HerPiece = "room_pouf";
+            StringAssert.Contains("You are reading on your pouf.", RoomSnapshot.Text(scene, 0f));
+            scene.HerPiece = null;
+            StringAssert.Contains("You are reading on your pouf.", RoomSnapshot.Text(scene, 0f), "v1 default");
+
+            scene.HerDoing = RoomActivity.None;
+            scene.HerHeading = RoomActivity.Read;
+            scene.HerPiece = "room_bed";
+            StringAssert.Contains("You are on your way to read on your bed.", RoomSnapshot.Text(scene, 0f));
+
+            var hearth = Scene(RoomActivity.UsePc, RoomActivity.HearthSit, new RoomTile(8, 2), new RoomTile(12, 4));
+            StringAssert.Contains("The user is sitting on the cushion by the fireplace", RoomSnapshot.Text(hearth, 0f));
+        }
+
         [Test]
         public void Snapshot_SideBySide_AndWalkingOver()
         {

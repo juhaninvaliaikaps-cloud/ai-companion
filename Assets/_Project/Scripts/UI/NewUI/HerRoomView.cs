@@ -820,6 +820,9 @@ namespace AICompanion.NewUI
         {
             if (_routine == null || _notice == null)
                 return;
+            var herActivity = _routine.Doing != RoomActivity.None ? _routine.Doing : _routine.Heading;
+            RoomSlot herSlot;
+            var herPiece = herActivity != RoomActivity.None && _routine.TryGetSlot(herActivity, out herSlot) ? herSlot.Piece : null;
             HerRoomNow.Scene = new RoomScene
             {
                 Her = _herWalk.Tile,
@@ -830,6 +833,7 @@ namespace AICompanion.NewUI
                 PlayerDoing = _playerUse.Doing,
                 PlayerWalking = _playerWalk.Walking,
                 Hobby = _hobby,
+                HerPiece = herPiece,
                 Night = _night,
                 Event = _notice.Event,
                 EventAt = _notice.EventAt,
