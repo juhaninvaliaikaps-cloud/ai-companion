@@ -12,7 +12,8 @@ namespace AICompanion.Core
     /// </summary>
     public sealed class RoomRoutine
     {
-        public const int ActivityCount = 9;
+        // Player-only HearthSit is outside the routine's weighted activities.
+        public const int ActivityCount = (int)RoomActivity.HearthSit;
 
         /// <summary>How much less likely she is to do the same thing twice in a row.</summary>
         public const float RepeatFactor = 0.2f;
@@ -157,6 +158,7 @@ namespace AICompanion.Core
             target = default(RoomTile);
             RoomSlot slot;
             if (night || activity == RoomActivity.None || activity == RoomActivity.Sleep || activity == RoomActivity.SitWithYou
+                || activity == RoomActivity.HearthSit
                 || !Select(activity, player, hour, piece, out slot))
                 return false;
             _doing = RoomActivity.None;
@@ -308,7 +310,7 @@ namespace AICompanion.Core
 
             if (last != RoomActivity.None)
                 Scale(weights, last, RepeatFactor);
-            if (playerDoing != RoomActivity.None)
+            if (playerDoing != RoomActivity.None && playerDoing != RoomActivity.HearthSit)
                 weights[(int)playerDoing] = 0f;
             weights[(int)RoomActivity.Sleep] = 0f;
             weights[(int)RoomActivity.SitWithYou] = 0f;

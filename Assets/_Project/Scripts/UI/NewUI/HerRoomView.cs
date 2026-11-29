@@ -83,6 +83,10 @@ namespace AICompanion.NewUI
         RawImage _fireGlow;
         PieceSwap _fireplace;
         bool _fireOn;
+        bool? _hearthOverride;
+        const string FireplacePiece = "room_fireplace_unlit";
+        const string HearthCushion = "room_hearth_cushion_oatmeal";
+        const string SecondHearthCushion = "room_hearth_cushion_terracotta";
         RectTransform _bubble;
         TextMeshProUGUI _bubbleText;
         int _bubbleRevision = -1;
@@ -199,6 +203,7 @@ namespace AICompanion.NewUI
 
                 _wardrobe?.Collect(textures);
                 _rack?.Collect(textures);
+                _fireplace?.Collect(textures);
                 _herArt.Collect(textures);
                 _playerArt.Collect(textures);
                 _lit.Prepare(textures);
@@ -243,6 +248,7 @@ namespace AICompanion.NewUI
                 _notice = new RoomNotice(Environment.TickCount ^ 0x250);
                 _notice.Reset(Time.unscaledTime);
                 _playerUse.Cancel();
+                _hearthOverride = null;
                 _herPosed = RoomActivity.None;
                 if (_wardrobe != null)
                     _wardrobe.Set(false);
@@ -439,7 +445,7 @@ namespace AICompanion.NewUI
                     _wardrobe = PieceSwap.Keep(catalog, piece, image, rect);
                 else if (piece.id == RoomCatalog.SquatRackId)
                     _rack = PieceSwap.Keep(catalog, piece, image, rect);
-                else if (piece.id == "room_fireplace_unlit")
+                else if (piece.id == FireplacePiece)
                     _fireplace = PieceSwap.Keep(catalog, piece, image, rect, "room_fireplace_lit");
                 if (depth < 0f)
                 {
@@ -704,6 +710,8 @@ namespace AICompanion.NewUI
             if (_rack != null)
                 _rack.Set(doing == RoomActivity.Hobby && !_herWalk.Walking && _slots.TryGet(doing, out slot) && _herArt.HasPose(slot.Pose));
 
+            if (_playerUse.Planned == RoomActivity.HearthSit && HappiHasHearth())
+                _playerUse.Cancel();
             if (_playerUse.Arrive(_slots, _playerWalk.Tile, _playerWalk.Walking, out slot))
                 _playerWalk.Place(slot.Stand, slot.Facing);
 
@@ -803,7 +811,7 @@ namespace AICompanion.NewUI
                 _tinted[i].color = tint;
             _sky.color = RoomLighting.SkyTint(light.Sky);
             _beam.Set(sun, hour, _layout);
-            _fireOn = season == RoomSeason.Winter && (hour >= 17f || hour < 6f);
+            _fireOn = _hearthOverride ?? (season == RoomSeason.Winter && (hour >= 17f || hour < 6f));
             _fireplace?.Set(_fireOn);
             UpdateHearth();
 
@@ -1190,11 +1198,34 @@ namespace AICompanion.NewUI
             var r = _content.rect;
             var point = new Vector2((local.x - r.xMin) / r.width, 1f - (local.y - r.yMin) / r.height);
 
+            UseFloorPoint(point, right);
+        }
+
+        bool HappiHasHearth()
+        {
+            return (_routine.Heading == RoomActivity.Read || _routine.Doing == RoomActivity.Read)
+                && _routine.TryGetSlot(RoomActivity.Read, out var slot) && slot.Piece == HearthCushion;
+        }
+
+        void UseFloorPoint(Vector2 point, bool right)
+        {
             if (_layout.OnWall(point))
                 return;
 
             var piece = RoomCatalog.PieceAt(_room, point);
-            var activity = right && piece == "room_bed" ? RoomActivity.Read : _slots.ForPiece(piece);
+            if (!right && piece == FireplacePiece && _fireplace != null)
+            {
+                _hearthOverride = !_fireOn;
+                Light(Now());
+                return;
+            }
+
+            var hearthSeat = !right && (piece == HearthCushion || piece == SecondHearthCushion);
+            if (hearthSeat && HappiHasHearth())
+                return;
+
+            var activity = hearthSeat ? RoomActivity.HearthSit
+                : right && piece == "room_bed" ? RoomActivity.Read : _slots.ForPiece(piece);
             if (activity == RoomActivity.None && point.x >= _layout.WindowLeft && point.x <= _layout.WindowRight
                 && point.y >= _layout.WindowTop && point.y <= _layout.WindowBottom)
                 activity = RoomActivity.LookWindow;
@@ -1203,6 +1234,9 @@ namespace AICompanion.NewUI
             RoomTile target;
             if (right)
             {
+                if ((piece == HearthCushion || piece == SecondHearthCushion)
+                    && (_playerUse.Planned == RoomActivity.HearthSit || _playerUse.Doing == RoomActivity.HearthSit))
+                    return;
                 if (activity != RoomActivity.None
                     && _routine.Request(activity, _playerWalk.Tile, RoomClock.At(Now()).Night, out target,
                         (float)Now().TimeOfDay.TotalHours, piece))
@@ -1435,7 +1469,7 @@ namespace AICompanion.NewUI
                 }
             }
 
-            foreach (var piece in new[] { "room_bed", "room_hearth_cushion_oatmeal" })
+            foreach (var piece in new[] { "room_bed", HearthCushion })
             {
                 if (!_routine.Request(RoomActivity.Read, _playerWalk.Tile, false, out var goal, _hourOverride, piece))
                     continue;
@@ -1446,6 +1480,30 @@ namespace AICompanion.NewUI
                 yield return new WaitForEndOfFrame();
                 SaveShot(Path.Combine(folder, "reading-" + piece + ".png"));
             }
+
+            _routine.Stop(Time.unscaledTime);
+            _hourOverride = 12.5f;
+            Light(Now());
+            var firebox = RoomLayout.V2Point(1335, 500);
+            UseFloorPoint(firebox, false);
+            if (!_fireOn)
+                Debug.LogError("Her Room v2 hearth check: the player could not light the fireplace.");
+            UseFloorPoint(firebox, false);
+            if (_fireOn)
+                Debug.LogError("Her Room v2 hearth check: the player could not extinguish the fireplace.");
+            UseFloorPoint(firebox, false);
+            UseFloorPoint(RoomLayout.V2Point(1182, 600), false);
+            _playerWalk.Tick(60f);
+            if (_playerUse.Arrive(_slots, _playerWalk.Tile, _playerWalk.Walking, out var seat)
+                && seat.Activity == RoomActivity.HearthSit)
+            {
+                _playerWalk.Place(seat.Stand, seat.Facing);
+                Debug.Log("Her Room v2 hearth check: fireplace toggled and player reached the cushion.");
+            }
+            else
+                Debug.LogError("Her Room v2 hearth check: the player could not sit on the cushion.");
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "player-hearth.png"));
         }
 
         /// <summary>JUH-250: <c>--room-scene=sit</c> with <c>--room-shots</c> runs the sit-down scene instead of the lighting shots.</summary>
