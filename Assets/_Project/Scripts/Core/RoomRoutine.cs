@@ -25,6 +25,35 @@ namespace AICompanion.Core
         RoomActivity _heading;
         RoomActivity _doing;
         RoomActivity _last;
+        RoomSlot _readSlot;
+
+        public bool TryGetSlot(RoomActivity activity, out RoomSlot slot)
+        {
+            if (activity == RoomActivity.Read && _readSlot.Activity == activity)
+            {
+                slot = _readSlot;
+                return true;
+            }
+            return _slots.TryGet(activity, out slot);
+        }
+
+        bool Select(RoomActivity activity, RoomTile player, float hour, string piece, out RoomSlot slot)
+        {
+            if (!_slots.TryGet(activity, out slot))
+                return false;
+            if (activity == RoomActivity.Read && _slots.TryAlternateRead(out var hearth))
+            {
+                var atHearth = piece == hearth.Piece || piece == "room_hearth_cushion_terracotta";
+                var namedSpot = atHearth || piece == slot.Piece;
+                if ((namedSpot && atHearth) || (!namedSpot && (Taken(slot, player)
+                    || (!Taken(hearth, player) && _random.NextDouble() < (hour >= 17f ? 0.25 : 0.5)))))
+                    slot = hearth;
+                if (Taken(slot, player))
+                    return false;
+                _readSlot = slot;
+            }
+            return !Taken(slot, player);
+        }
         float _until;
         float _next;
 
@@ -96,7 +125,7 @@ namespace AICompanion.Core
 
             Weights(hour, mood, _last, playerDoing, _weights);
             var pick = Pick(_weights, _random.NextDouble());
-            if (pick != RoomActivity.None && _slots.TryGet(pick, out slot) && !Taken(slot, player))
+            if (pick != RoomActivity.None && Select(pick, player, hour, null, out slot))
             {
                 _heading = pick;
                 target = slot.Stand;
@@ -123,12 +152,12 @@ namespace AICompanion.Core
         /// Refused at night (she stays in bed), for an activity this room has no slot for, or
         /// when the player is using that spot.
         /// </summary>
-        public bool Request(RoomActivity activity, RoomTile player, bool night, out RoomTile target)
+        public bool Request(RoomActivity activity, RoomTile player, bool night, out RoomTile target, float hour = 12f, string piece = null)
         {
             target = default(RoomTile);
             RoomSlot slot;
             if (night || activity == RoomActivity.None || activity == RoomActivity.Sleep || activity == RoomActivity.SitWithYou
-                || !_slots.TryGet(activity, out slot) || Taken(slot, player))
+                || !Select(activity, player, hour, piece, out slot))
                 return false;
             _doing = RoomActivity.None;
             _heading = activity;
@@ -169,7 +198,7 @@ namespace AICompanion.Core
             if (walking)
                 return false;
             RoomSlot slot;
-            if (!_slots.TryGet(_heading, out slot) && !_slots.TryGet(_doing, out slot))
+            if (!TryGetSlot(_heading, out slot) && !TryGetSlot(_doing, out slot))
             {
                 _heading = RoomActivity.None;
                 return false;

@@ -16,6 +16,7 @@ namespace AICompanion.Core
         public bool walkable;
         public string variantOf;
         public int[] defaultAnchorRoomPx;
+        [NonSerialized] internal Vector2 CanvasPixels = new Vector2(RoomCatalog.RoomPixels, RoomCatalog.RoomPixels);
 
         public bool IsVariant => !string.IsNullOrEmpty(variantOf);
         public bool HasDefaultSpot => defaultAnchorRoomPx != null && defaultAnchorRoomPx.Length == 2;
@@ -52,6 +53,7 @@ namespace AICompanion.Core
         sealed class Data
         {
             public RoomPiece[] furniture;
+            public int[] artworkSizePx;
         }
 
         public readonly RoomPiece[] Pieces;
@@ -68,7 +70,15 @@ namespace AICompanion.Core
             try
             {
                 var data = JsonUtility.FromJson<Data>(json);
-                return new RoomCatalog(data != null ? data.furniture : null);
+                var catalog = new RoomCatalog(data != null ? data.furniture : null);
+                var size = data?.artworkSizePx;
+                var canvas = size != null && size.Length == 2 && size[0] > 0 && size[1] > 0
+                    ? new Vector2(size[0], size[1])
+                    : new Vector2(RoomPixels, RoomPixels);
+                foreach (var piece in catalog.Pieces)
+                    if (piece != null)
+                        piece.CanvasPixels = canvas;
+                return catalog;
             }
             catch (ArgumentException)
             {
@@ -161,7 +171,7 @@ namespace AICompanion.Core
             {
                 id = piece.id, file = piece.file, sizePx = piece.sizePx, anchorPx = piece.anchorPx,
                 placement = piece.placement, walkable = piece.walkable, variantOf = piece.variantOf,
-                defaultAnchorRoomPx = new[] { spot[0], spot[1] },
+                defaultAnchorRoomPx = new[] { spot[0], spot[1] }, CanvasPixels = piece.CanvasPixels,
             };
         }
 
@@ -204,7 +214,8 @@ namespace AICompanion.Core
         {
             var left = piece.defaultAnchorRoomPx[0] - piece.anchorPx[0];
             var top = piece.defaultAnchorRoomPx[1] - piece.anchorPx[1];
-            return new Rect(left / RoomPixels, top / RoomPixels, piece.sizePx[0] / RoomPixels, piece.sizePx[1] / RoomPixels);
+            var canvas = piece.CanvasPixels;
+            return new Rect(left / canvas.x, top / canvas.y, piece.sizePx[0] / canvas.x, piece.sizePx[1] / canvas.y);
         }
 
         /// <summary>
@@ -218,18 +229,18 @@ namespace AICompanion.Core
                 return RugDepth;
             if (piece.OnWall)
                 return WallDepth;
-            var own = piece.defaultAnchorRoomPx[1] / RoomPixels;
+            var own = piece.defaultAnchorRoomPx[1] / piece.CanvasPixels.y;
             if (!piece.OnSurface || room == null)
                 return own;
 
-            var x = piece.defaultAnchorRoomPx[0] / RoomPixels;
+            var x = piece.defaultAnchorRoomPx[0] / piece.CanvasPixels.x;
             foreach (var under in room)
             {
                 if (under == piece || under.OnSurface || under.OnWall || under.walkable)
                     continue;
                 var rect = RectOf(under);
                 if (x >= rect.xMin && x <= rect.xMax && own >= rect.yMin && own <= rect.yMax)
-                    return under.defaultAnchorRoomPx[1] / RoomPixels + 0.0001f;
+                    return under.defaultAnchorRoomPx[1] / under.CanvasPixels.y + 0.0001f;
             }
 
             return own;

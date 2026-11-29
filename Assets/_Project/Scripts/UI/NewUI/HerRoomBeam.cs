@@ -33,13 +33,26 @@ namespace AICompanion.NewUI
             Set(hour, RoomLighting.Sun(sun, hour));
         }
 
-        void Set(float hour, float strength)
+        public void Set(RoomSun sun, float hour, RoomLayout layout)
+        {
+            Set(hour, RoomLighting.Sun(sun, hour), layout);
+        }
+
+        void Set(float hour, float strength, RoomLayout layout = null)
         {
             if (Mathf.Abs(hour - _hour) < 0.02f && Mathf.Abs(strength - _strength) < 0.01f)
                 return;
             _hour = hour;
             _strength = strength;
             RoomLighting.Beam(hour, out _nearLeft, out _nearRight, out _farRight, out _farLeft);
+            if (layout != null)
+            {
+                var offset = layout.FloorTop - RoomLighting.FloorTop;
+                _farLeft += new Vector2(layout.WindowLeft - RoomLighting.WindowLeft, offset);
+                _farRight += new Vector2(layout.WindowRight - RoomLighting.WindowRight, offset);
+                _nearLeft = new Vector2(layout.WindowLeft, layout.FloorTop);
+                _nearRight = new Vector2(layout.WindowRight, layout.FloorTop);
+            }
             enabled = strength > 0.001f;
             SetVerticesDirty();
         }

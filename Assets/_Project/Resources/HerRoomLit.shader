@@ -46,6 +46,8 @@ Shader "Happi/UI/HerRoomLit"
             float4 _HerRoomLight0Color; // rgb = colour times intensity
             float4 _HerRoomLight1Pos;   // the low sun: xyz = where it shines from (for the shading direction)
             float4 _HerRoomLight1Color;
+            float4 _HerRoomHearthPos;
+            float4 _HerRoomHearthColor;
             float4 _HerRoomSunPatch;    // its patch on the floor: xy = near end (under the window), zw = far end
             float4 _HerRoomSunWidth;    // x = half-width at the near end, y = at the far end
 
@@ -97,7 +99,8 @@ Shader "Happi/UI/HerRoomLit"
                 // Into the picture's tangent space: room y goes down, texture y goes up.
                 float3 toLight = float3(light.x - room.x, room.y - light.y, light.z);
                 float flat = length(toLight.xy);
-                float t = saturate(1 - (flat / light.w) * (flat / light.w));
+                float radius = max(light.w, 1e-4);
+                float t = saturate(1 - (flat / radius) * (flat / radius));
                 float falloff = t * t;
                 return color.rgb * falloff * Wrapped(normal, toLight);
             }
@@ -111,7 +114,8 @@ Shader "Happi/UI/HerRoomLit"
 
                 half3 light = input.color.rgb
                     + PointLight(_HerRoomLight0Pos, _HerRoomLight0Color, input.room, n)
-                    + SunPatch(input.room, n);
+                    + SunPatch(input.room, n)
+                    + PointLight(_HerRoomHearthPos, _HerRoomHearthColor, input.room, n);
                 half alpha = albedo.a * input.color.a;
                 return half4(albedo.rgb * light * alpha, alpha);
             }

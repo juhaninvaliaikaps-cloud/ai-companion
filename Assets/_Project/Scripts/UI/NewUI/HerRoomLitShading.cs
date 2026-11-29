@@ -20,6 +20,8 @@ namespace AICompanion.NewUI
         static readonly int Light0ColorId = Shader.PropertyToID("_HerRoomLight0Color");
         static readonly int Light1PosId = Shader.PropertyToID("_HerRoomLight1Pos");
         static readonly int Light1ColorId = Shader.PropertyToID("_HerRoomLight1Color");
+        static readonly int HearthPosId = Shader.PropertyToID("_HerRoomHearthPos");
+        static readonly int HearthColorId = Shader.PropertyToID("_HerRoomHearthColor");
         static readonly int SunPatchId = Shader.PropertyToID("_HerRoomSunPatch");
         static readonly int SunWidthId = Shader.PropertyToID("_HerRoomSunWidth");
         static readonly int LumaStrengthId = Shader.PropertyToID("_LumaStrength");
@@ -118,7 +120,7 @@ namespace AICompanion.NewUI
         }
 
         /// <summary>The lights for this moment (room fractions, y down): the lamp, and the low sun with its patch on the floor.</summary>
-        public static void SetLights(RoomPointLight lamp, RoomPointLight sun, float hour)
+        public static void SetLights(RoomPointLight lamp, RoomPointLight sun, float hour, Vector2 offset, float widthScale)
         {
             Shader.SetGlobalVector(Light0PosId, lamp.PositionRadius);
             Shader.SetGlobalVector(Light0ColorId, lamp.ColorIntensity);
@@ -127,14 +129,22 @@ namespace AICompanion.NewUI
             Vector2 near, far;
             float nearHalfWidth, farHalfWidth;
             RoomLitLights.SunPatch(hour, out near, out far, out nearHalfWidth, out farHalfWidth);
+            near += offset;
+            far += offset;
             Shader.SetGlobalVector(SunPatchId, new Vector4(near.x, near.y, far.x, far.y));
-            Shader.SetGlobalVector(SunWidthId, new Vector4(nearHalfWidth, farHalfWidth, 0f, 0f));
+            Shader.SetGlobalVector(SunWidthId, new Vector4(nearHalfWidth * widthScale, farHalfWidth * widthScale, 0f, 0f));
         }
 
         /// <summary>
         /// The matrix from world space to room fractions (x right, y down from the top left) for the
         /// room's content rect. Set every frame, since the window moves, grows with the door and resizes.
         /// </summary>
+        public static void SetHearth(Vector2 point, float intensity)
+        {
+            Shader.SetGlobalVector(HearthPosId, new Vector4(point.x, point.y, 0.12f, 0.24f));
+            Shader.SetGlobalVector(HearthColorId, new Vector4(intensity * 0.9f, intensity * 0.35f, intensity * 0.11f, 0f));
+        }
+
         public static void SetRoom(RectTransform content)
         {
             var r = content.rect;

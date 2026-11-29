@@ -69,7 +69,7 @@ namespace AICompanion.Core
                 for (var d = 0; d < 4; d++)
                 {
                     var next = new RoomTile(tile.X + StepX[d], tile.Y + StepY[d]);
-                    if (!_layout.IsFree(next))
+                    if (!_layout.CanStep(tile, next))
                         continue;
                     var nextIndex = next.Y * columns + next.X;
                     if (_distance[nextIndex] >= 0)

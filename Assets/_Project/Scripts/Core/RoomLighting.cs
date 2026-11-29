@@ -130,9 +130,11 @@ namespace AICompanion.Core
         /// The night shade's cover at a point (0 = the lamp's light shows through, 1 = full shade).
         /// Baked once into the shade's texture.
         /// </summary>
-        public static float PoolCover(Vector2 point)
+        public static float PoolCover(Vector2 point) => PoolCover(point, LampPool);
+
+        public static float PoolCover(Vector2 point, Vector2 centre)
         {
-            var distance = Vector2.Distance(point, LampPool);
+            var distance = Vector2.Distance(point, centre);
             return Smooth((distance - PoolInner) / (PoolOuter - PoolInner));
         }
 

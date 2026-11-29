@@ -205,9 +205,10 @@ namespace AICompanion.Core
             return ambient;
         }
 
-        public static RoomPointLight Lamp(RoomLight clock)
+        public static RoomPointLight Lamp(RoomLight clock) => Lamp(clock, RoomLighting.LampShade);
+
+        public static RoomPointLight Lamp(RoomLight clock, Vector2 shade)
         {
-            var shade = RoomLighting.LampShade;
             return new RoomPointLight
             {
                 Position = new Vector3(shade.x, shade.y, LampHeight),

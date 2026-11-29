@@ -1,0 +1,507 @@
+{
+  "artworkSizePx": [
+    1494,
+    1052
+  ],
+  "furniture": [
+    {
+      "id": "room_wall_shelf_left",
+      "file": "v2/furniture/room_wall_shelf_left.png",
+      "sizePx": [
+        151,
+        83
+      ],
+      "anchorPx": [
+        77,
+        75
+      ],
+      "defaultAnchorRoomPx": [
+        216,
+        174
+      ],
+      "placement": "wall",
+      "walkable": true
+    },
+    {
+      "id": "room_wall_shelf_right",
+      "file": "v2/furniture/room_wall_shelf_right.png",
+      "sizePx": [
+        126,
+        106
+      ],
+      "anchorPx": [
+        58,
+        93
+      ],
+      "defaultAnchorRoomPx": [
+        844,
+        192
+      ],
+      "placement": "wall",
+      "walkable": true
+    },
+    {
+      "id": "room_bed",
+      "file": "v2/furniture/room_bed.png",
+      "sizePx": [
+        197,
+        316
+      ],
+      "anchorPx": [
+        98,
+        303
+      ],
+      "defaultAnchorRoomPx": [
+        216,
+        475
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_lamp",
+      "file": "v2/furniture/room_lamp.png",
+      "sizePx": [
+        69,
+        150
+      ],
+      "anchorPx": [
+        34,
+        138
+      ],
+      "defaultAnchorRoomPx": [
+        356,
+        348
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_desk_pc",
+      "file": "v2/furniture/room_desk_pc.png",
+      "sizePx": [
+        211,
+        209
+      ],
+      "anchorPx": [
+        107,
+        196
+      ],
+      "defaultAnchorRoomPx": [
+        754,
+        370
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_desk_chair",
+      "file": "v2/furniture/room_desk_chair.png",
+      "sizePx": [
+        98,
+        105
+      ],
+      "anchorPx": [
+        48,
+        92
+      ],
+      "defaultAnchorRoomPx": [
+        753,
+        436
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_rug",
+      "file": "v2/furniture/room_rug.png",
+      "sizePx": [
+        337,
+        335
+      ],
+      "anchorPx": [
+        170,
+        317
+      ],
+      "defaultAnchorRoomPx": [
+        552,
+        742
+      ],
+      "placement": "floor",
+      "walkable": true
+    },
+    {
+      "id": "room_pouf",
+      "file": "v2/furniture/room_pouf.png",
+      "sizePx": [
+        117,
+        110
+      ],
+      "anchorPx": [
+        59,
+        98
+      ],
+      "defaultAnchorRoomPx": [
+        685,
+        541
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_wardrobe",
+      "file": "v2/furniture/room_wardrobe.png",
+      "sizePx": [
+        149,
+        335
+      ],
+      "anchorPx": [
+        67,
+        327
+      ],
+      "defaultAnchorRoomPx": [
+        154,
+        810
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_entry_shoe_rack",
+      "file": "v2/furniture/room_entry_shoe_rack.png",
+      "sizePx": [
+        108,
+        116
+      ],
+      "anchorPx": [
+        55,
+        104
+      ],
+      "defaultAnchorRoomPx": [
+        1049,
+        293
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_entry_doormat",
+      "file": "v2/furniture/room_entry_doormat.png",
+      "sizePx": [
+        139,
+        70
+      ],
+      "anchorPx": [
+        67,
+        62
+      ],
+      "defaultAnchorRoomPx": [
+        1195,
+        326
+      ],
+      "placement": "floor",
+      "walkable": true
+    },
+    {
+      "id": "room_entry_coat_hooks",
+      "file": "v2/furniture/room_entry_coat_hooks.png",
+      "sizePx": [
+        121,
+        139
+      ],
+      "anchorPx": [
+        65,
+        127
+      ],
+      "defaultAnchorRoomPx": [
+        1356,
+        245
+      ],
+      "placement": "wall",
+      "walkable": true
+    },
+    {
+      "id": "room_piano_bench",
+      "file": "v2/furniture/room_piano_bench.png",
+      "sizePx": [
+        88,
+        87
+      ],
+      "anchorPx": [
+        43,
+        74
+      ],
+      "defaultAnchorRoomPx": [
+        1261,
+        862
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_hobby_piano",
+      "file": "v2/furniture/room_hobby_piano.png",
+      "sizePx": [
+        126,
+        265
+      ],
+      "anchorPx": [
+        65,
+        249
+      ],
+      "defaultAnchorRoomPx": [
+        1364,
+        911
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_hearth_cushion_oatmeal",
+      "file": "v2/furniture/room_hearth_cushion_oatmeal.png",
+      "sizePx": [
+        110,
+        96
+      ],
+      "anchorPx": [
+        56,
+        80
+      ],
+      "defaultAnchorRoomPx": [
+        1181,
+        630
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_hearth_cushion_terracotta",
+      "file": "v2/furniture/room_hearth_cushion_terracotta.png",
+      "sizePx": [
+        103,
+        96
+      ],
+      "anchorPx": [
+        47,
+        78
+      ],
+      "defaultAnchorRoomPx": [
+        1274,
+        650
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_book_plant_bench",
+      "file": "v2/furniture/room_book_plant_bench.png",
+      "sizePx": [
+        248,
+        95
+      ],
+      "anchorPx": [
+        124,
+        86
+      ],
+      "defaultAnchorRoomPx": [
+        930,
+        938
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_fireplace_unlit",
+      "file": "v2/furniture/room_fireplace_unlit.png",
+      "sizePx": [
+        180,
+        318
+      ],
+      "anchorPx": [
+        115,
+        300
+      ],
+      "defaultAnchorRoomPx": [
+        1368,
+        589
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_fireplace_lit",
+      "file": "v2/furniture/room_fireplace_lit.png",
+      "sizePx": [
+        180,
+        318
+      ],
+      "anchorPx": [
+        115,
+        300
+      ],
+      "defaultAnchorRoomPx": [
+        1368,
+        589
+      ],
+      "placement": "floor",
+      "walkable": false,
+      "variantOf": "room_fireplace_unlit"
+    },
+    {
+      "id": "room_wardrobe_open",
+      "file": "furniture/room_wardrobe_open.png",
+      "sizePx": [
+        191,
+        323
+      ],
+      "anchorPx": [
+        63,
+        323
+      ],
+      "suggestedTile": [
+        0,
+        4
+      ],
+      "suggestedFootprint": [
+        2,
+        4
+      ],
+      "placement": "floor",
+      "walkable": false,
+      "variantOf": "room_wardrobe"
+    },
+    {
+      "id": "room_hobby_squat_rack",
+      "file": "furniture/room_hobby_squat_rack.png",
+      "sizePx": [
+        153,
+        166
+      ],
+      "anchorPx": [
+        76,
+        156
+      ],
+      "suggestedTile": [
+        10,
+        5
+      ],
+      "suggestedFootprint": [
+        2,
+        2
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_hobby_squat_rack_empty",
+      "file": "furniture/room_hobby_squat_rack_empty.png",
+      "sizePx": [
+        153,
+        166
+      ],
+      "anchorPx": [
+        76,
+        156
+      ],
+      "suggestedTile": [
+        10,
+        5
+      ],
+      "suggestedFootprint": [
+        2,
+        2
+      ],
+      "placement": "floor",
+      "walkable": false,
+      "variantOf": "room_hobby_squat_rack"
+    },
+    {
+      "id": "room_hobby_easel",
+      "file": "furniture/room_hobby_easel.png",
+      "sizePx": [
+        99,
+        198
+      ],
+      "anchorPx": [
+        49,
+        188
+      ],
+      "suggestedTile": [
+        10,
+        5
+      ],
+      "suggestedFootprint": [
+        2,
+        2
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_hobby_guitar_stand",
+      "file": "furniture/room_hobby_guitar_stand.png",
+      "sizePx": [
+        94,
+        198
+      ],
+      "anchorPx": [
+        47,
+        188
+      ],
+      "suggestedTile": [
+        10,
+        5
+      ],
+      "suggestedFootprint": [
+        2,
+        2
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_hobby_plant_table",
+      "file": "furniture/room_hobby_plant_table.png",
+      "sizePx": [
+        129,
+        159
+      ],
+      "anchorPx": [
+        64,
+        150
+      ],
+      "suggestedTile": [
+        10,
+        5
+      ],
+      "suggestedFootprint": [
+        2,
+        2
+      ],
+      "placement": "floor",
+      "walkable": false
+    },
+    {
+      "id": "room_hobby_telescope",
+      "file": "furniture/room_hobby_telescope.png",
+      "sizePx": [
+        115,
+        198
+      ],
+      "anchorPx": [
+        57,
+        188
+      ],
+      "suggestedTile": [
+        10,
+        5
+      ],
+      "suggestedFootprint": [
+        2,
+        2
+      ],
+      "placement": "floor",
+      "walkable": false
+    }
+  ]
+}
