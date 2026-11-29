@@ -119,9 +119,33 @@ namespace AICompanion.Core
         /// </summary>
         public static RoomScene Scene { get; set; }
 
+        /// <summary>
+        /// JUH-250 phase 3: a room action her finished reply chose, waiting for the room view to check
+        /// it against the room as it is now (<see cref="RoomModelActions.Check"/>) and carry it out.
+        /// </summary>
+        public static RoomModelAction Pending { get; private set; }
+
+        /// <summary>The chat hands over her chosen action. Refused (and dropped) while the room is closed.</summary>
+        public static bool Request(RoomModelAction action)
+        {
+            if (!IsOpen || action == RoomModelAction.None)
+                return false;
+            Pending = action;
+            return true;
+        }
+
+        /// <summary>The room view takes the waiting action, once.</summary>
+        public static RoomModelAction TakePending()
+        {
+            var action = Pending;
+            Pending = RoomModelAction.None;
+            return action;
+        }
+
         public static void Reset()
         {
             IsOpen = false;
+            Pending = RoomModelAction.None;
             Window = default(UnityEngine.Rect);
             Scene = default(RoomScene);
             Say(null);

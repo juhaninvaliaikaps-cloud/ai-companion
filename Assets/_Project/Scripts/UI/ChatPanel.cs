@@ -622,13 +622,21 @@ namespace AICompanion.UI
             // so it is never saved in history, and it follows the chat's route: a private send that
             // would reach the cloud carries none, and neither does an 18+ turn (RoomSnapshot.ForTurn).
             var cloudRoute = PrivateChatRouting.IsCloud(providerId);
+            _roomActionOffered = false;
             var room = RoomSnapshot.ForTurn(HerRoomNow.IsOpen, HerRoomNow.Scene, Time.unscaledTime, privateMode, cloudRoute,
                 adultLine || IntimateExpressions.Active);
             if (room.Length > 0)
             {
                 _exchange.TurnReminder += "\n" + room;
+                // JUH-250 phase 3: when it could work now, she may choose to come and sit with him.
+                // Not on an interaction line: only her answer to something he said.
+                _roomActionOffered = !interactionLine && RoomModelActions.Offered(true, HerRoomNow.Scene);
+                if (_roomActionOffered)
+                    _exchange.TurnReminder += "\n" + RoomModelActions.Offer;
+                _roomActionPersona = MemoryRuntime.PersonaId;
                 Debug.Log("Her room: snapshot on this turn (" + RoomSnapshot.Words(room) + " words, "
-                    + (privateMode ? "private, " : string.Empty) + (cloudRoute ? "cloud" : "local") + ").");
+                    + (privateMode ? "private, " : string.Empty) + (cloudRoute ? "cloud" : "local")
+                    + (_roomActionOffered ? ", sit_near_you offered" : string.Empty) + ").");
             }
 
             // JUH-21: read the user's mood on this machine. The face reacts now, before
@@ -812,6 +820,8 @@ namespace AICompanion.UI
             if (result.Ok)
             {
                 ApplyCue();
+                if (remember)
+                    ApplyRoomAction();
                 ApplyForcedStrip(result.Text);
                 if (remember)
                 {
@@ -946,6 +956,35 @@ namespace AICompanion.UI
             }
 
             return count;
+        }
+
+        /// <summary>
+        /// JUH-250 phase 3: the room action her finished reply chose, if this turn offered one. The
+        /// room view checks it against the room as it is now; a closed room drops it here.
+        /// </summary>
+        bool _roomActionOffered;
+        string _roomActionPersona;
+
+        void ApplyRoomAction()
+        {
+            if (!_roomActionOffered)
+                return;
+            _roomActionOffered = false;
+            var action = RoomModelActions.FromTag(_exchange.LastCueTag);
+            if (action == RoomModelAction.None)
+            {
+                Debug.Log("Her room: her reply chose no room action.");
+                return;
+            }
+
+            // The reply belongs to the persona it was sent to; after a switch it doesn't move the new one.
+            if (!string.Equals(_roomActionPersona, MemoryRuntime.PersonaId, StringComparison.Ordinal))
+            {
+                Debug.Log("Her room: her reply chose sit_near_you, but the persona changed; dropped.");
+                return;
+            }
+
+            Debug.Log("Her room: her reply chose sit_near_you" + (HerRoomNow.Request(action) ? "." : ", but the room has closed."));
         }
 
         /// <summary>

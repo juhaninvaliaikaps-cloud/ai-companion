@@ -20,6 +20,9 @@ namespace AICompanion.Core
 
         public RoomHobby Hobby;
 
+        /// <summary>Her bedtime by the room clock (<see cref="RoomBedtime"/>), for the model's room actions.</summary>
+        public bool Night;
+
         /// <summary>The latest event (<see cref="RoomNotice"/>), when it happened, and where he sat for a sit-down.</summary>
         public RoomEvent Event;
         public float EventAt;
@@ -142,6 +145,12 @@ namespace AICompanion.Core
                     return "The user just sat down on the rug; you noticed, but chose to stay where you are.";
                 case RoomEvent.BedtimeStayed:
                     return "The user just sat down on the rug, but it's your bedtime, so you stay in bed.";
+                case RoomEvent.SheAccepted:
+                    return "The user asked you to come and sit with them, and you are coming over.";
+                case RoomEvent.InviteMissedMoved:
+                    return "You meant to come and sit with the user, but they had already got up.";
+                case RoomEvent.InviteMissedBedtime:
+                    return "You meant to come and sit with the user, but it's your bedtime, so you stay in bed.";
                 default:
                     return string.Empty;
             }
