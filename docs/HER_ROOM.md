@@ -268,7 +268,7 @@ Clicking the floor or an arrow key ends his use. The bed is left out for him unt
 The first playable test of the Her Room vision: open the room, sit on the rug, and see whether she notices you without typing anything. Code drives the room; the model only gets a short snapshot of it.
 
 **The snapshot (`RoomSnapshot`, Core)**
-- While the room is open, each chat turn carries one snapshot of about 40 words, never more than 60. It says what she is doing and where, where the user is (sitting on the rug, the pouf or her desk chair, walking, standing near her or across the room), whether they sit side by side, and the latest event if it is under a minute old. Example:
+- While the room is open, each chat turn carries one snapshot of about 40 words, never more than 60. It says what she is doing and where, where the user is (sitting on the rug or a hearth cushion, the pouf or her desk chair, walking, standing near her or across the room), whether they sit side by side, and the latest event if it is under a minute old. Example:
   > (Your room right now, game state: You are reading on your pouf. The user is sitting on the rug, close to you. The user just sat down on the rug; you noticed, but chose to stay where you are. Mention the room only when it fits; don't invent furniture.)
 - It names places, never tiles or numbers, and speaks to her as "you", like the other turn reminders.
 - **Never saved in history.** It rides on the turn reminder (`ChatExchange.TurnReminder`), which is added to the newest user message of the request only, not to the transcript, the next request's history or memory. Each turn gets the state as it is now.
@@ -283,12 +283,17 @@ The first playable test of the Her Room vision: open the room, sit on the rug, a
 - Her routine never picks it (its weight is 0); only `RoomRoutine.Join` starts it, and a right-click request can't. A click on the rug is still the player's spot.
 
 **One decision per moment (`RoomNotice`, Core)**
-- When the player sits down on the rug, she decides once whether she comes over. The chance is 0.5 at affection 0, moves by up to ±0.4 across the affection range (−100 to 100, from `RelationshipKeeper`), and is moved by her mood: Affectionate +0.25, Happy +0.15, Sleepy +0.05, Sad −0.05, Flustered and Anxious −0.1, Annoyed −0.3, and Intimate counts as Content. It stays between 0.05 and 0.95.
+- When the player sits down on the rug or the red hearth cushion, she decides once whether she comes over. The chance is 0.5 at affection 0, moves by up to ±0.4 across the affection range (−100 to 100, from `RelationshipKeeper`), and is moved by her mood: Affectionate +0.25, Happy +0.15, Sleepy +0.05, Sad −0.05, Flustered and Anxious −0.1, Annoyed −0.3, and Intimate counts as Content. It stays between 0.05 and 0.95.
 - **If she comes**, she finishes up first (2–5 s if she was doing something, 0.5–1.5 s if not), then walks over and sits beside him until he gets up.
 - **If she stays**, that's the decision for this moment. There's no new roll while he stays seated, even if her mood changes.
 - **If he gets up** before she sits down, the approach is cancelled: she stops where she is. If he gets up after she sat down, she lingers 4–8 s and then gets up.
 - Sitting down again is a new moment, with a new roll. Sitting on the pouf or the desk chair is an event for the snapshot, but not a moment.
 - The view logs each event and each decision with its chance, affection and mood (`Her room: he sat on the rug; she decided ...`).
+
+**The fireplace cushions (JUH-267)**
+- The red hearth cushion is a second sitting spot. `RoomNotice` uses the same chance, one roll per sit-down, no re-roll, cancel and bedtime rules; she comes to the oatmeal cushion (`RoomActivity.SitWithYouHearth`) instead of the rug.
+- If she is already reading on the oatmeal cushion, she is already beside him: no roll, no walk, and the snapshot says the user is sitting right beside her on the hearth cushion.
+- `RoomModelActions` offers `sit_near_you` on the red cushion too, and the arrival check uses the hearth seat. The oatmeal cushion is her seat; the player uses the red one.
 
 **The night rule (`RoomBedtime`, Core)**
 - From bedtime to morning (`RoomClock`: 22:30 to 06:30), or while she is asleep, she doesn't come over when he sits on the rug. There's no roll; the decision is "bedtime", and the snapshot says she stays in bed.
@@ -299,13 +304,13 @@ The first playable test of the Her Room vision: open the room, sit on the rug, a
 
 **In the player (2026-11-29):** `docs/images/juh-250-she-comes-over.gif` (he sits on the rug, she leaves the piano, walks over and sits beside him) and `docs/images/juh-250-moments.png` (top left she came over; top right she stayed: she had just got up from the rug and stands where she is; bottom left he got up while she walked over, so she stopped; bottom right at 23:00 she stays asleep). At affection 79 (chance 0.81) she came over in three of four sit-downs, with one roll each.
 
-**Tests:** `RoomNoticeTests`: the snapshot's text, word limit, event age, privacy and route rules, and that it never reaches history; the second rug spot; the chance; one roll per sit-down, the cancel, the linger and the new moment; the bedtime rule; and a walk-over from her desk to the rug.
+**Tests:** `RoomNoticeTests`: the snapshot's text, word limit, event age, privacy and route rules, and that it never reaches history; the second rug spot and the hearth spots; the chance; one roll per sit-down, the cancel, the linger and the new moment; the bedtime rule; and a walk-over from her desk to the rug.
 
 ## She comes when you ask (JUH-250, phase 3)
 
 The chat model can choose one room action, `sit_near_you`: the user says "come sit with me" and she walks over. Code drives the room. The model only picks from this menu, and code checks the choice and carries it out (`RoomModelActions`, Core).
 
-**When it's offered.** `RoomModelActions.Offered` offers the action only on a turn that carries the room snapshot, and only when it could work right now: he is sitting on the rug, she isn't already beside him or on her way, and it isn't her bedtime. Because it needs the snapshot, it is never offered while the room is closed, on an 18+ turn, on a private send to the cloud, or on an interaction line (an avatar touch). The offer rides on the turn reminder after the snapshot, so it's never saved in history:
+**When it's offered.** `RoomModelActions.Offered` offers the action only on a turn that carries the room snapshot, and only when it could work right now: he is sitting on the rug or the red hearth cushion, she isn't already beside him or on her way, and it isn't her bedtime. Because it needs the snapshot, it is never offered while the room is closed, on an 18+ turn, on a private send to the cloud, or on an interaction line (an avatar touch). The offer rides on the turn reminder after the snapshot, so it's never saved in history:
 > (Room action: if the user asks you to come and sit with them and you want to, put room="sit_near_you" inside your cue tag, like <animation emotion="happy" room="sit_near_you" />, and the game walks you over. If you'd rather stay, leave it out and give a reason that fits what you are doing.)
 
 **How she chooses: one call, the action in the cue tag.** She writes `room="sit_near_you"` in the cue tag at the start of her reply. The chat reads it from the raw tag (`ChatExchange.LastCueTag`, `RoomModelActions.FromTag`); the tag never shows. An unknown attribute doesn't break the cue.
@@ -328,6 +333,6 @@ The chat model can choose one room action, `sit_near_you`: the user says "come s
 - A recorded reply from the live check, which chose `sit_near_you`, then goes through the room's own path (tag, request, check, walk). The model call itself is measured by the live check, not here.
 - The same reply then arrives after he got up (dropped, and the snapshot says she missed him), and once more at her bedtime (dropped).
 
-**Tests:** `RoomModelActionTests`. They cover reading the tag (and that the tag never shows), when it's offered, that the offer never reaches history, the check when the reply arrives, the hand-over to the room, `Invite` without a roll, the missed-invite snapshot lines, and a whole walk from her reply to the rug.
+**Tests:** `RoomModelActionTests`. They cover reading the tag (and that the tag never shows), when it's offered, that the offer never reaches history, the check when the reply arrives, the hand-over to the room, `Invite` without a roll, the missed-invite snapshot lines, and a whole walk from her reply to the rug or the hearth cushion.
 
 **Not yet:** other actions (`pause_game` and the bed are later), and an offer while he sits on the pouf or her desk chair (there's no spot beside him there).

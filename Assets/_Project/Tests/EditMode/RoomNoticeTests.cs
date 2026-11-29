@@ -48,7 +48,7 @@ namespace AICompanion.Tests.EditMode
         {
             var scene = Scene(RoomActivity.Read, RoomActivity.Sit, new RoomTile(12, 4), new RoomTile(6, 4));
             scene.HerPiece = "room_hearth_cushion_oatmeal";
-            StringAssert.Contains("You are reading on a cushion by the fireplace.", RoomSnapshot.Text(scene, 0f));
+            StringAssert.Contains("You are reading on the oatmeal cushion by the fireplace.", RoomSnapshot.Text(scene, 0f));
             scene.HerPiece = "room_bed";
             StringAssert.Contains("You are reading on your bed.", RoomSnapshot.Text(scene, 0f));
             scene.HerPiece = "room_pouf";
@@ -62,7 +62,7 @@ namespace AICompanion.Tests.EditMode
             StringAssert.Contains("You are on your way to read on your bed.", RoomSnapshot.Text(scene, 0f));
 
             var hearth = Scene(RoomActivity.UsePc, RoomActivity.HearthSit, new RoomTile(8, 2), new RoomTile(12, 4));
-            StringAssert.Contains("The user is sitting on the cushion by the fireplace", RoomSnapshot.Text(hearth, 0f));
+            StringAssert.Contains("The user is sitting on the oatmeal cushion by the fireplace", RoomSnapshot.Text(hearth, 0f));
         }
 
         [Test]
@@ -491,6 +491,129 @@ namespace AICompanion.Tests.EditMode
             Assert.AreEqual(RoomEvent.SheSatBeside, notice.Event);
         }
 
+        // ---- JUH-267: the fireplace cushions ------------------------------------------------
+
+        [Test]
+        public void HearthBesideSpot_IsOnTheOatmealCushion_NextToTheRedOne()
+        {
+            var layout = RoomLayout.V2(RoomHobby.Piano);
+            var slots = RoomSlots.V2(layout, RoomHobby.Piano);
+            RoomSlot beside, oatmeal, red;
+            Assert.IsTrue(slots.TryGet(RoomActivity.SitWithYouHearth, out beside));
+            Assert.IsTrue(slots.TryGet(RoomActivity.HearthSit, out oatmeal));
+            Assert.IsTrue(slots.TryGet(RoomActivity.HearthSitRed, out red));
+            Assert.AreEqual(RoomSlots.HearthCushion, beside.Stand);
+            Assert.AreEqual(oatmeal.Stand, beside.Stand);
+            Assert.AreEqual("room_hearth_cushion_oatmeal", beside.Piece);
+            Assert.AreEqual("sit", beside.Pose);
+            Assert.IsFalse(beside.PlayerSits);
+            Assert.IsTrue(red.PlayerSits);
+            Assert.AreEqual(3, Math.Abs(red.Stand.X - beside.Stand.X) + Math.Abs(red.Stand.Y - beside.Stand.Y),
+                "the red cushion is the next spot over");
+        }
+
+        [Test]
+        public void JoinHearth_WalksToTheOatmealCushion_AndV1HasNoHearth()
+        {
+            var v2 = RoomLayout.V2(RoomHobby.Piano);
+            var routine = new RoomRoutine(v2, RoomSlots.V2(v2, RoomHobby.Piano), 1, 0f);
+            RoomTile target;
+            Assert.IsFalse(routine.JoinHearth(true, out target), "bedtime");
+            Assert.IsTrue(routine.JoinHearth(false, out target));
+            Assert.AreEqual(RoomSlots.HearthCushion, target);
+            Assert.AreEqual(RoomActivity.SitWithYouHearth, routine.Heading);
+
+            var v1 = RoomLayout.V1();
+            var v1Routine = new RoomRoutine(v1, RoomSlots.V1(v1, RoomHobby.Piano), 1, 0f);
+            Assert.IsFalse(v1Routine.JoinHearth(false, out target), "the v1 room has no hearth");
+        }
+
+        [Test]
+        public void Hearth_SheIsAlreadyReadingOnTheOatmealCushion_NoRoll_NoWalk()
+        {
+            var rolls = new Rolls(0.99);
+            var notice = new RoomNotice(rolls.Next);
+            notice.Reset(0f);
+            var step = notice.Tick(1f, RoomActivity.HearthSitRed, RoomActivity.Read, RoomActivity.None,
+                false, 0f, CompanionMood.Content, RoomSlots.HearthCushion);
+            Assert.AreEqual(RoomNoticeStep.None, step);
+            Assert.AreEqual(0, notice.Rolls);
+            Assert.AreEqual(0, rolls.Draws);
+            Assert.AreEqual(RoomNoticeChoice.Comes, notice.Choice);
+            Assert.AreEqual(RoomEvent.UserSat, notice.Event);
+            Assert.AreEqual(RoomActivity.HearthSitRed, notice.EventSeat);
+
+            var scene = Scene(RoomActivity.Read, RoomActivity.HearthSitRed, RoomSlots.HearthCushion, new RoomTile(14, 5));
+            scene.HerPiece = "room_hearth_cushion_oatmeal";
+            var text = RoomSnapshot.Text(scene, 2f);
+            StringAssert.Contains("You are reading on the oatmeal cushion by the fireplace.", text);
+            StringAssert.Contains("The user is sitting right beside you on the hearth cushion.", text);
+        }
+
+        [Test]
+        public void Hearth_OneRoll_ThenSheComesToTheOatmealCushion()
+        {
+            var rolls = new Rolls(0.0, 0.0);
+            var notice = new RoomNotice(rolls.Next);
+            notice.Reset(0f);
+            Assert.AreEqual(RoomNoticeStep.None,
+                notice.Tick(1f, RoomActivity.HearthSitRed, RoomActivity.Read, RoomActivity.None, false, 0f,
+                    CompanionMood.Content, new RoomTile(8, 2)));
+            Assert.AreEqual(RoomNoticeChoice.Comes, notice.Choice);
+            Assert.AreEqual(1, notice.Rolls);
+            Assert.AreEqual(RoomEvent.SheIsComing, notice.Event);
+            Assert.AreEqual(RoomActivity.HearthSitRed, notice.EventSeat);
+            Assert.AreEqual(RoomNoticeStep.Come,
+                notice.Tick(1f + RoomNotice.MinFinishBusy, RoomActivity.HearthSitRed, RoomActivity.Read, RoomActivity.None,
+                    false, 0f, CompanionMood.Content, new RoomTile(8, 2)));
+
+            // She arrives on the oatmeal cushion: no new roll, and the room knows they are side by side.
+            Assert.AreEqual(RoomNoticeStep.None,
+                notice.Tick(10f, RoomActivity.HearthSitRed, RoomActivity.SitWithYouHearth, RoomActivity.None,
+                    false, 0f, CompanionMood.Content, RoomSlots.HearthCushion));
+            Assert.AreEqual(1, notice.Rolls);
+            Assert.AreEqual(RoomEvent.SheSatBeside, notice.Event);
+        }
+
+        [Test]
+        public void Hearth_GettingUpBeforeSheSits_CancelsTheApproach()
+        {
+            var notice = new RoomNotice(new Rolls(0.0, 0.0).Next);
+            notice.Reset(0f);
+            notice.Tick(1f, RoomActivity.HearthSitRed, RoomActivity.None, RoomActivity.None, false, 0f,
+                CompanionMood.Content, new RoomTile(8, 2));
+            Assert.AreEqual(RoomNoticeStep.Come,
+                notice.Tick(1f + RoomNotice.MinFinishIdle, RoomActivity.HearthSitRed, RoomActivity.None, RoomActivity.None,
+                    false, 0f, CompanionMood.Content, new RoomTile(8, 2)));
+            Assert.AreEqual(RoomNoticeStep.Cancel,
+                notice.Tick(3f, RoomActivity.None, RoomActivity.None, RoomActivity.SitWithYouHearth, false, 0f,
+                    CompanionMood.Content, new RoomTile(8, 2)));
+        }
+
+        [Test]
+        public void Hearth_Bedtime_NoRoll()
+        {
+            var rolls = new Rolls(0.0);
+            var notice = new RoomNotice(rolls.Next);
+            notice.Reset(0f);
+            notice.Tick(1f, RoomActivity.HearthSitRed, RoomActivity.Read, RoomActivity.None, true, 100f,
+                CompanionMood.Affectionate, new RoomTile(8, 2));
+            Assert.AreEqual(RoomNoticeChoice.Bedtime, notice.Choice);
+            Assert.AreEqual(0, notice.Rolls);
+            Assert.AreEqual(0, rolls.Draws);
+        }
+
+        [Test]
+        public void Snapshot_NamesTheRedHearthCushion()
+        {
+            var scene = Scene(RoomActivity.UsePc, RoomActivity.HearthSitRed, new RoomTile(8, 2), new RoomTile(14, 5));
+            StringAssert.Contains("The user is sitting on the red cushion by the fireplace", RoomSnapshot.Text(scene, 0f));
+            scene.Event = RoomEvent.UserSat;
+            scene.EventSeat = RoomActivity.HearthSitRed;
+            scene.EventAt = 0f;
+            StringAssert.Contains("The user just sat down on the red cushion by the fireplace.",
+                RoomSnapshot.Text(scene, 1f));
+        }
         sealed class ScriptedProvider : IChatProvider
         {
             public ChatRequest Seen;

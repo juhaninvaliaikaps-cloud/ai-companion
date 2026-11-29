@@ -107,6 +107,8 @@ namespace AICompanion.Core
                 return "It's your bedtime and you are going to bed.";
             if (s.HerHeading == RoomActivity.SitWithYou)
                 return "You are walking over to sit beside the user on the rug.";
+            if (s.HerHeading == RoomActivity.SitWithYouHearth)
+                return "You are walking over to sit beside the user on the hearth cushion.";
             if (s.HerHeading != RoomActivity.None)
                 return "You are on your way to " + Destination(s.HerHeading, s.Hobby, s.HerPiece) + ".";
             if (s.HerDoing != RoomActivity.None && !s.HerWalking)
@@ -121,11 +123,20 @@ namespace AICompanion.Core
             var close = RoomWander.Close(s.Her, s.Player);
             if (s.PlayerDoing == RoomActivity.Sit && s.HerDoing == RoomActivity.SitWithYou && !s.HerWalking)
                 return "The user is sitting right beside you on the rug.";
+            if (s.PlayerDoing == RoomActivity.HearthSitRed && BesideOnHearth(s) && !s.HerWalking)
+                return "The user is sitting right beside you on the hearth cushion.";
             if (s.PlayerDoing != RoomActivity.None && !s.PlayerWalking)
                 return "The user is sitting " + Seat(s.PlayerDoing) + (close ? ", close to you." : ", across the room from you.");
             if (s.PlayerWalking)
                 return "The user is walking across the room.";
             return close ? "The user is standing next to you." : "The user is standing across the room from you.";
+        }
+
+        static bool BesideOnHearth(RoomScene s)
+        {
+            return s.HerDoing == RoomActivity.SitWithYouHearth
+                || (s.HerDoing == RoomActivity.Read
+                    && (s.HerPiece == "room_hearth_cushion_oatmeal" || s.Her == RoomSlots.HearthCushion));
         }
 
         static string Recent(RoomScene s, float now)
@@ -141,13 +152,13 @@ namespace AICompanion.Core
                 case RoomEvent.UserGotUp:
                     return "The user just got up.";
                 case RoomEvent.SheIsComing:
-                    return "The user just sat down on the rug, and you decided to go and sit with them.";
+                    return "The user just sat down " + Seat(s.EventSeat) + ", and you decided to go and sit with them.";
                 case RoomEvent.SheSatBeside:
                     return "You just sat down beside the user.";
                 case RoomEvent.SheStayed:
-                    return "The user just sat down on the rug; you noticed, but chose to stay where you are.";
+                    return "The user just sat down " + Seat(s.EventSeat) + "; you noticed, but chose to stay where you are.";
                 case RoomEvent.BedtimeStayed:
-                    return "The user just sat down on the rug, but it's your bedtime, so you stay in bed.";
+                    return "The user just sat down " + Seat(s.EventSeat) + ", but it's your bedtime, so you stay in bed.";
                 case RoomEvent.SheAccepted:
                     return "The user asked you to come and sit with them, and you are coming over.";
                 case RoomEvent.InviteMissedMoved:
@@ -183,6 +194,8 @@ namespace AICompanion.Core
                     return "asleep in your bed";
                 case RoomActivity.SitWithYou:
                     return "sitting on the rug beside the user";
+                case RoomActivity.SitWithYouHearth:
+                    return "sitting on the oatmeal cushion beside the user";
                 default:
                     return "standing in your room";
             }
@@ -214,6 +227,10 @@ namespace AICompanion.Core
         {
             if (piece == "room_bed")
                 return "on your bed";
+            if (piece == "room_hearth_cushion_oatmeal")
+                return "on the oatmeal cushion by the fireplace";
+            if (piece == "room_hearth_cushion_terracotta")
+                return "on the red cushion by the fireplace";
             if (!string.IsNullOrEmpty(piece) && piece.StartsWith("room_hearth_cushion", System.StringComparison.Ordinal))
                 return "on a cushion by the fireplace";
             return "on your pouf";
@@ -228,8 +245,9 @@ namespace AICompanion.Core
                 case RoomActivity.UsePc:
                     return "on your desk chair";
                 case RoomActivity.HearthSit:
+                    return "on the oatmeal cushion by the fireplace";
                 case RoomActivity.HearthSitRed:
-                    return "on the cushion by the fireplace";
+                    return "on the red cushion by the fireplace";
                 default:
                     return "on the rug";
             }

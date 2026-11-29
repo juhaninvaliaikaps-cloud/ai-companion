@@ -24,6 +24,9 @@ namespace AICompanion.Core
         /// <summary>The player sits on the hearth cushion while it is free.</summary>
         HearthSit = 9,
         HearthSitRed = 10,
+
+        /// <summary>JUH-267: sitting on the oatmeal hearth cushion beside the player on the red one.</summary>
+        SitWithYouHearth = 11,
     }
 
     /// <summary>
@@ -59,6 +62,9 @@ namespace AICompanion.Core
 
         /// <summary>JUH-250: her spot beside the player on the rug, one tile left of his rug spot (6, 4).</summary>
         public static readonly RoomTile BesideYou = new RoomTile(5, 4);
+
+        /// <summary>JUH-267: the oatmeal hearth cushion beside the player's red one at (14, 5).</summary>
+        public static readonly RoomTile HearthCushion = new RoomTile(12, 4);
 
         RoomSlots(RoomHobby hobby, RoomSlot[] slots)
         {
@@ -112,6 +118,9 @@ namespace AICompanion.Core
                     "room_hearth_cushion_oatmeal", 0f, 0f, true),
                 Slot(RoomActivity.HearthSitRed, new RoomTile(14, 5), RoomFacing.Up, Point(1274, 646), string.Empty,
                     "room_hearth_cushion_terracotta", 0f, 0f, true),
+                // JUH-267: she comes to the oatmeal cushion beside the red one, using her sit pose.
+                Slot(RoomActivity.SitWithYouHearth, HearthCushion, RoomFacing.Right, Point(1182, 621), "sit",
+                    "room_hearth_cushion_oatmeal", 0f, 0f, false),
                 Slot(RoomActivity.UsePc, new RoomTile(8, 2), RoomFacing.Up, Point(753, 421), "use_pc", "room_desk_chair", 40f, 90f, true),
                 Slot(RoomActivity.LookWindow, new RoomTile(5, 0), RoomFacing.Up, layout.FeetOf(5, 0), "look_window", string.Empty, 12f, 25f, false),
                 Slot(RoomActivity.Wardrobe, new RoomTile(2, 5), RoomFacing.Left, Point(243, 712), "wardrobe", "room_wardrobe", 6f, 10f, false),

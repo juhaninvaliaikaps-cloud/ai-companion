@@ -787,10 +787,13 @@ namespace AICompanion.NewUI
                     _notice.Missed(now, RoomEvent.InviteMissedBedtime);
             }
 
-            switch (_notice.Tick(now, _playerUse.Doing, _routine.Doing, _routine.Heading, night, affection, mood))
+            switch (_notice.Tick(now, _playerUse.Doing, _routine.Doing, _routine.Heading, night, affection, mood, _herWalk.Tile))
             {
                 case RoomNoticeStep.Come:
-                    if (_routine.Join(night, out target))
+                    var joined = _playerUse.Doing == RoomActivity.HearthSitRed
+                        ? _routine.JoinHearth(night, out target)
+                        : _routine.Join(night, out target);
+                    if (joined)
                         _herWalk.WalkTo(target);
                     break;
                 case RoomNoticeStep.Cancel:
@@ -807,8 +810,9 @@ namespace AICompanion.NewUI
                 return;
             _loggedEvent = _notice.Event;
             _loggedEventAt = _notice.EventAt;
+            var whereHeSat = _notice.EventSeat == RoomActivity.HearthSitRed ? "the red hearth cushion" : "the rug";
             if (_notice.Event == RoomEvent.SheIsComing || _notice.Event == RoomEvent.SheStayed)
-                Debug.Log("Her room: he sat on the rug; she decided " + _notice.Choice + " (roll " + _notice.Rolls
+                Debug.Log("Her room: he sat on " + whereHeSat + "; she decided " + _notice.Choice + " (roll " + _notice.Rolls
                     + ", chance " + _notice.LastChance.ToString("0.00") + ", affection " + affection.ToString("0") + ", mood " + mood + ").");
             else
                 Debug.Log("Her room: " + _notice.Event + (_notice.Event == RoomEvent.UserSat ? " (" + _notice.EventSeat + ")" : string.Empty)

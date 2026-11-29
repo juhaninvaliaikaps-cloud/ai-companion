@@ -255,6 +255,77 @@ namespace AICompanion.Tests.EditMode
             Assert.AreEqual(1, notice.Rolls);
         }
 
+        // ---- JUH-267: the red hearth cushion ------------------------------------------------
+
+        static RoomScene SeatedHearth(RoomActivity herDoing = RoomActivity.Read, RoomTile? her = null)
+        {
+            return new RoomScene
+            {
+                Her = her ?? new RoomTile(8, 2), HerDoing = herDoing, Player = new RoomTile(14, 5),
+                PlayerDoing = RoomActivity.HearthSitRed, Hobby = RoomHobby.Piano,
+            };
+        }
+
+        [Test]
+        public void Offered_OnTheRedHearthCushion_WhenSheIsElsewhere()
+        {
+            Assert.IsTrue(RoomModelActions.Offered(true, SeatedHearth()));
+            var walking = SeatedHearth();
+            walking.PlayerWalking = true;
+            Assert.IsFalse(RoomModelActions.Offered(true, walking), "he is still walking to the cushion");
+
+            var beside = SeatedHearth(RoomActivity.Read, RoomSlots.HearthCushion);
+            beside.HerPiece = "room_hearth_cushion_oatmeal";
+            Assert.IsFalse(RoomModelActions.Offered(true, beside), "she is already reading beside him");
+
+            var sitting = SeatedHearth(RoomActivity.SitWithYouHearth, RoomSlots.HearthCushion);
+            Assert.IsFalse(RoomModelActions.Offered(true, sitting), "she is already sitting beside him");
+
+            var coming = SeatedHearth(RoomActivity.None);
+            coming.HerHeading = RoomActivity.SitWithYouHearth;
+            Assert.IsFalse(RoomModelActions.Offered(true, coming), "she is already on her way");
+
+            var night = SeatedHearth();
+            night.Night = true;
+            Assert.IsFalse(RoomModelActions.Offered(true, night), "bedtime");
+
+            var pouf = SeatedHearth();
+            pouf.PlayerDoing = RoomActivity.HearthSit;
+            Assert.IsFalse(RoomModelActions.Offered(true, pouf), "the oatmeal cushion is not the red one");
+        }
+
+        [Test]
+        public void Check_OnTheRedHearthCushion()
+        {
+            Assert.AreEqual(RoomActionCheck.Done, RoomModelActions.Check(true, SeatedHearth()));
+            var beside = SeatedHearth(RoomActivity.Read, RoomSlots.HearthCushion);
+            beside.HerPiece = "room_hearth_cushion_oatmeal";
+            Assert.AreEqual(RoomActionCheck.AlreadyBeside, RoomModelActions.Check(true, beside));
+            var sitting = SeatedHearth(RoomActivity.SitWithYouHearth, RoomSlots.HearthCushion);
+            Assert.AreEqual(RoomActionCheck.AlreadyBeside, RoomModelActions.Check(true, sitting));
+
+            var up = SeatedHearth();
+            up.PlayerDoing = RoomActivity.None;
+            Assert.AreEqual(RoomActionCheck.UserNotSeated, RoomModelActions.Check(true, up));
+            var night = SeatedHearth();
+            night.Night = true;
+            Assert.AreEqual(RoomActionCheck.Bedtime, RoomModelActions.Check(true, night));
+        }
+
+        [Test]
+        public void Invite_OnTheRedCushion_ComesToTheHearth()
+        {
+            var notice = new RoomNotice(() => 0.99);
+            notice.Reset(0f);
+            notice.Tick(1f, RoomActivity.HearthSitRed, RoomActivity.Read, RoomActivity.None, false, 0f,
+                CompanionMood.Content, new RoomTile(8, 2));
+            Assert.AreEqual(RoomNoticeChoice.Stays, notice.Choice);
+            Assert.IsTrue(notice.Invite(20f));
+            Assert.AreEqual(RoomActivity.HearthSitRed, notice.EventSeat);
+            Assert.AreEqual(RoomNoticeStep.Come,
+                notice.Tick(20f + RoomNotice.MaxFinishIdle, RoomActivity.HearthSitRed, RoomActivity.Read,
+                    RoomActivity.None, false, 0f, CompanionMood.Content, new RoomTile(8, 2)));
+        }
         sealed class ScriptedProvider : IChatProvider
         {
             readonly string _reply;
