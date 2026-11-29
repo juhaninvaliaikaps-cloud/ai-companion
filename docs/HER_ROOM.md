@@ -9,9 +9,9 @@ Her Room is a small 2D top-down room that she and the player share. It is reache
 
 ## v2 (JUH-266)
 
-The live room uses the wide, approved 1494 × 1052 shell in `Resources/HerRoom/v2`. The
+The live room uses the wide, approved 1494 Ã— 1052 shell in `Resources/HerRoom/v2`. The
 eteinen and both closed doors are painted into the shell. The seasonal window replaces only the
-225 × 106 opening. The layout registers a 16 × 9 movement grid to the new artwork. Both keyboard
+225 Ã— 106 opening. The layout registers a 16 Ã— 9 movement grid to the new artwork. Both keyboard
 steps and click paths treat the entryway walls as solid and use the gap to reach the nook. Wall
 overlays draw in front of characters behind the divider.
 
@@ -22,6 +22,12 @@ a hearth cushion to request that reading pose. The fireplace is lit on winter ev
 night, with a flickering point light in Lit mode and a glow in Layers mode. Left-click the
 fireplace to light or extinguish it for this visit. Left-click a hearth cushion to sit on
 that cushion. The red cushion stays available when Happi reads on the oatmeal one.
+
+The lamp and the fire fall off round in the wide room. The lit shader measures their distance in
+room heights (`_HerRoomAspect`, `LightAspect` in `HerRoomView`), which Jussi chose by eye on
+2026-11-30 over the first playtest, where they reached 1.42 times further sideways. The sun's patch
+is unchanged. When the fire lights her feet more than the lamp and the sun, her shadow falls away from
+the fire (`RoomLitLights.Main` with the hearth).
 
 ## v1 in short
 

@@ -45,9 +45,9 @@ namespace AICompanion.NewUI
         const float ArtAspect = (float)RoomLayout.V2Width / RoomLayout.V2Height;
 
         /// <summary>
-        /// JUH-266: the aspect the lit shader measures light distances with. 1 keeps the lamp and the
-        /// fire as approved in the playtest (measured in room fractions, so 1.42 times wider than tall);
-        /// <see cref="ArtAspect"/> makes them round (narrower sideways). Jussi to choose by eye.
+        /// JUH-266: the aspect the lit shader measures light distances with. <see cref="ArtAspect"/>
+        /// makes the lamp and the fire fall off round in the wide room (Jussi chose it by eye on
+        /// 2026-11-30 over the first playtest's look, where 1 made them 1.42 times wider than tall).
         /// </summary>
         const float LightAspect = ArtAspect;
         const string RoomArt = "HerRoom/v2/";
