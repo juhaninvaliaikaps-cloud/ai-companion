@@ -78,6 +78,8 @@ namespace AICompanion.NewUI
         static readonly int WinterAuroraId = Shader.PropertyToID("_Aurora");
         float _winterMotionStarted;
         float _winterDarkness;
+        // Northern lights only on some winter nights, picked per night (RoomWindowMotion.AuroraTonight).
+        bool _auroraTonight;
         bool _previewWinter;
         float _previewMotionTime = -1f;
         RawImage _her;
@@ -720,7 +722,14 @@ namespace AICompanion.NewUI
                 _tinted[i].color = tint;
             _sky.color = RoomLighting.SkyTint(light.Sky);
             if (_previewWinter)
+            {
                 _winterDarkness = RoomWindowMotion.Darkness(light.Sky);
+                // The recorded review capture always shows them; otherwise it's this night's pick.
+                var tonight = _previewMotionTime >= 0f || RoomWindowMotion.AuroraTonight(now, season);
+                if (tonight != _auroraTonight)
+                    Debug.Log("Her room: northern lights tonight: " + (tonight ? "yes" : "no") + ".");
+                _auroraTonight = tonight;
+            }
             _beam.Set(sun, hour);
 
             if (lit)
@@ -767,7 +776,7 @@ namespace AICompanion.NewUI
         {
             _winterMotion.SetFloat(WinterTimeId, seconds);
             _winterMotion.SetFloat(WinterDarknessId, _winterDarkness);
-            _winterMotion.SetFloat(WinterAuroraId, RoomWindowMotion.Aurora(_winterDarkness, seconds));
+            _winterMotion.SetFloat(WinterAuroraId, _auroraTonight ? RoomWindowMotion.Aurora(_winterDarkness, seconds) : 0f);
         }
 
         /// <summary>Where the window and the door go: centred in the visible part of Happi's window.</summary>
