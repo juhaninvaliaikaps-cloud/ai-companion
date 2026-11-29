@@ -164,6 +164,89 @@ namespace AICompanion.Tests.EditMode
             Assert.AreEqual(new Vector2Int(1, 1), RoomNormalMap.Size(0, -3));
         }
 
+        // --- Made once, and only for Her Room ---
+
+        [Test]
+        public void Cache_MakesEachMapOnce_AcrossManyFrames()
+        {
+            var made = 0;
+            var cache = new RoomNormalCache<string>(source => { made++; return "normals of " + source; });
+            // 85 pictures (shell, furniture, character frames), asked for every frame for 600 frames.
+            var pictures = new object[85];
+            for (var i = 0; i < pictures.Length; i++)
+                pictures[i] = new object();
+            for (var frame = 0; frame < 600; frame++)
+            {
+                for (var i = 0; i < pictures.Length; i++)
+                    Assert.IsNotNull(cache.Get(pictures[i]));
+            }
+
+            Assert.AreEqual(85, made);
+            Assert.AreEqual(85, cache.Made);
+            Assert.AreEqual(85, cache.Count);
+            Assert.AreSame(cache.Get(pictures[3]), cache.Get(pictures[3]));
+        }
+
+        [Test]
+        public void Cache_ReopeningTheRoomMakesNoNewMaps()
+        {
+            // The room keeps its cache while it's closed; Open asks for the same pictures again.
+            var cache = new RoomNormalCache<string>(source => "n");
+            var shell = new object();
+            var frame = new object();
+            cache.Get(shell);
+            cache.Get(frame);
+            var before = RoomNormalCache<string>.TotalMade;
+            cache.Get(shell);
+            cache.Get(frame);
+            Assert.AreEqual(2, cache.Made);
+            Assert.AreEqual(before, RoomNormalCache<string>.TotalMade);
+        }
+
+        [Test]
+        public void Cache_NoPictureNoMap_AndClearReleasesEveryMap()
+        {
+            var cache = new RoomNormalCache<string>(source => "n");
+            Assert.IsNull(cache.Get(null));
+            Assert.AreEqual(0, cache.Made);
+            cache.Get(new object());
+            cache.Get(new object());
+            var released = 0;
+            cache.Clear(map => released++);
+            Assert.AreEqual(2, released);
+            Assert.AreEqual(0, cache.Count);
+        }
+
+        [Test]
+        public void NormalMaps_AreMadeOnlyByHerRoom_NeverByTheOverlay()
+        {
+            // The generator (the normals shader and the cache that runs it) is reached only from
+            // Her Room's code; no overlay, avatar or other view can make a normal map.
+            var allowed = new[] { "RoomLitLighting.cs", "HerRoomLitShading.cs", "HerRoomView.cs" };
+            var scripts = System.IO.Path.Combine(Application.dataPath, "_Project/Scripts");
+            var users = new System.Collections.Generic.List<string>();
+            foreach (var file in System.IO.Directory.GetFiles(scripts, "*.cs", System.IO.SearchOption.AllDirectories))
+            {
+                var text = System.IO.File.ReadAllText(file);
+                if (text.Contains("HerRoomLitShading") || text.Contains("RoomNormalCache") || text.Contains("NormalsShaderResource")
+                    || text.Contains("HerRoomNormals") || text.Contains("HerRoomLit\""))
+                    users.Add(System.IO.Path.GetFileName(file));
+            }
+
+            CollectionAssert.IsSubsetOf(users, allowed, "only Her Room may make normal maps");
+            CollectionAssert.Contains(users, "HerRoomView.cs");
+
+            // And Her Room's view itself is only added by the new UI's root, while the Ribbon is on (not by the overlay).
+            var adders = new System.Collections.Generic.List<string>();
+            foreach (var file in System.IO.Directory.GetFiles(scripts, "*.cs", System.IO.SearchOption.AllDirectories))
+            {
+                if (System.IO.File.ReadAllText(file).Contains("AddComponent<HerRoomView>"))
+                    adders.Add(System.IO.Path.GetFileName(file));
+            }
+
+            CollectionAssert.AreEqual(new[] { "NewUiRoot.cs" }, adders);
+        }
+
         static Color[] Picture(int size, System.Func<int, int, Color> at)
         {
             var pixels = new Color[size * size];

@@ -118,6 +118,9 @@ Real light on the painted art, behind a switch. The layers above stay the defaul
   - When the lit look starts, each picture (the shell, the furniture with their in-use variants, every character frame) gets one `Graphics.Blit` through `Resources/HerRoomNormals.shader` into a linear ARGB32 render texture of its own size, with mipmaps.
   - The kernel: a height from the luminance where the picture is, plus a bulge from its alpha sampled 3 texels apart, so a silhouette rounds off at its edge. Sobel slopes then become the normal.
   - `RoomNormalMap` in Core is the same kernel on the CPU, for the tests.
+  - **Made once.** `RoomNormalCache` makes one map per picture on first use and reuses it, so walking frames and reopening the room make none. The room keeps its maps while it's closed. A different hobby (another persona) rebuilds the room, and then its maps.
+    - The `--room-shots` run logs the count: 0 with only the overlay running, 71 after the shots, and still 71 after 300 frames of walking and after a close and reopen.
+  - **Her Room only.** Nothing else reaches the generator, and a test scans the scripts to check that.
   - These are quick stand-ins. The issue also proposes AI depth (Marigold) maps; the shader takes any normal map, so those can replace the generated ones later.
 - **Her soft shadow.** In the lit look, her current frame is drawn as a blurred, dark silhouette (`Resources/HerRoomShadow.shader`):
   - It's flipped down from her feet and squashed onto the floor, and turned away from the stronger light (`RoomLitLights.ShadowAngle`).

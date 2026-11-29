@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace AICompanion.Core
@@ -333,6 +334,60 @@ namespace AICompanion.Core
             x = Mathf.Clamp(x, 0, width - 1);
             y = Mathf.Clamp(y, 0, height - 1);
             return pixels[y * width + x];
+        }
+    }
+
+    /// <summary>
+    /// JUH-259: one normal map per picture, made the first time it's asked for and then reused,
+    /// so a frame never regenerates one and reopening the room doesn't either. Counts what it
+    /// made: <see cref="Made"/> for this cache, <see cref="TotalMade"/> for the whole run (the
+    /// only cache is Her Room's, so the desktop overlay's count stays 0).
+    /// </summary>
+    public sealed class RoomNormalCache<TMap> where TMap : class
+    {
+        readonly Dictionary<object, TMap> _maps = new Dictionary<object, TMap>();
+        readonly Func<object, TMap> _make;
+
+        public RoomNormalCache(Func<object, TMap> make)
+        {
+            _make = make;
+        }
+
+        /// <summary>Normal maps made by every cache of this kind since the app started.</summary>
+        public static int TotalMade { get; private set; }
+
+        /// <summary>Normal maps this cache made (one per distinct picture).</summary>
+        public int Made { get; private set; }
+
+        public int Count => _maps.Count;
+
+        /// <summary>The map for a picture: made once, then the same one every time. Null for no picture.</summary>
+        public TMap Get(object source)
+        {
+            if (source == null)
+                return null;
+            TMap map;
+            if (_maps.TryGetValue(source, out map))
+                return map;
+            map = _make(source);
+            if (map == null)
+                return null;
+            Made++;
+            TotalMade++;
+            _maps[source] = map;
+            return map;
+        }
+
+        /// <summary>Releases every map (the room was torn down).</summary>
+        public void Clear(Action<TMap> release)
+        {
+            if (release != null)
+            {
+                foreach (var map in _maps.Values)
+                    release(map);
+            }
+
+            _maps.Clear();
         }
     }
 }

@@ -1135,6 +1135,8 @@ namespace AICompanion.NewUI
         {
             Directory.CreateDirectory(folder);
             yield return new WaitForSecondsRealtime(5f);
+            // The desktop overlay has been running for 5 s: it must not have made any normal maps.
+            Debug.Log("Her room: normal maps made before the room opened (desktop overlay only): " + HerRoomLitShading.TotalMade);
             Open();
             while (_built && !_door.IsOpen)
                 yield return null;
@@ -1160,10 +1162,32 @@ namespace AICompanion.NewUI
                 }
             }
 
-            _hourOverride = -1f;
-            _holdFigures = false;
-            SetLighting(saved, false);
             Debug.Log("Her room: screenshots saved to " + folder + ".");
+            Debug.Log("Her room: normal maps made after the four shots: " + HerRoomLitShading.TotalMade);
+
+            // The maps are made once: walk her about in the lit look for 300 frames (her frames
+            // change every step), then close and reopen the room; the count must not move.
+            _holdFigures = false;
+            _hourOverride = 21.5f;
+            SetLighting(RoomLightingMode.Lit, false);
+            _herWalk.WalkTo(FreeNear(new RoomTile(8, 6)));
+            _playerWalk.WalkTo(FreeNear(new RoomTile(2, 7)));
+            for (var f = 0; f < 300; f++)
+                yield return null;
+            Debug.Log("Her room: normal maps made after 300 more frames of walking in the lit look: " + HerRoomLitShading.TotalMade);
+            Close();
+            while (!_door.IsClosed)
+                yield return null;
+            yield return new WaitForSecondsRealtime(0.5f);
+            Open();
+            while (!_door.IsOpen)
+                yield return null;
+            for (var f = 0; f < 120; f++)
+                yield return null;
+            Debug.Log("Her room: normal maps made after closing and reopening the room: " + HerRoomLitShading.TotalMade);
+
+            _hourOverride = -1f;
+            SetLighting(saved, false);
             yield return new WaitForSecondsRealtime(0.5f);
             Application.Quit();
         }

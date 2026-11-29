@@ -33,12 +33,13 @@ namespace AICompanion.NewUI
 
         readonly Shader _lit;
         readonly Material _normalsMaterial;
-        readonly Dictionary<Texture, RenderTexture> _normals = new Dictionary<Texture, RenderTexture>();
+        readonly RoomNormalCache<RenderTexture> _normals;
         readonly List<Entry> _entries = new List<Entry>();
         bool _on;
 
         public HerRoomLitShading()
         {
+            _normals = new RoomNormalCache<RenderTexture>(source => Make(source as Texture));
             _lit = Resources.Load<Shader>(RoomLightingChoice.LitShaderResource);
             var normals = Resources.Load<Shader>(RoomLightingChoice.NormalsShaderResource);
             if (normals != null && normals.isSupported)
@@ -55,8 +56,11 @@ namespace AICompanion.NewUI
 
         public bool On => _on;
 
-        /// <summary>How many normal maps were made (for the log).</summary>
-        public int NormalCount => _normals.Count;
+        /// <summary>How many normal maps this room made (one per distinct picture; for the log).</summary>
+        public int NormalCount => _normals.Made;
+
+        /// <summary>How many normal maps the whole app has made since it started (0 until Her Room's lit look runs).</summary>
+        public static int TotalMade => RoomNormalCache<RenderTexture>.TotalMade;
 
         /// <summary>A picture to light. Its texture can change later (her frames, the open wardrobe); <see cref="Sync"/> follows it.</summary>
         public void Add(RawImage image)
@@ -73,7 +77,7 @@ namespace AICompanion.NewUI
             if (!Supported)
                 return;
             for (var i = 0; i < textures.Count; i++)
-                NormalsFor(textures[i]);
+                _normals.Get(textures[i]);
         }
 
         public void Set(bool on)
@@ -107,7 +111,7 @@ namespace AICompanion.NewUI
                 if (texture == entry.Shown)
                     continue;
                 entry.Shown = texture;
-                entry.Material.SetTexture(NormalTexId, NormalsFor(texture));
+                entry.Material.SetTexture(NormalTexId, _normals.Get(texture));
             }
         }
 
@@ -138,14 +142,12 @@ namespace AICompanion.NewUI
             Shader.SetGlobalMatrix(WorldToRoomId, toFraction * content.worldToLocalMatrix);
         }
 
-        RenderTexture NormalsFor(Texture source)
+        /// <summary>One GPU blit: the picture's normal map. Only the cache calls this, once per picture.</summary>
+        RenderTexture Make(Texture source)
         {
             if (source == null)
                 return null;
-            RenderTexture normals;
-            if (_normals.TryGetValue(source, out normals) && normals != null)
-                return normals;
-            normals = new RenderTexture(RoomNormalMap.Descriptor(source.width, source.height))
+            var normals = new RenderTexture(RoomNormalMap.Descriptor(source.width, source.height))
             {
                 name = "HerRoomNormals " + source.name,
                 wrapMode = TextureWrapMode.Clamp,
@@ -154,7 +156,6 @@ namespace AICompanion.NewUI
             };
             normals.Create();
             Graphics.Blit(source, normals, _normalsMaterial);
-            _normals[source] = normals;
             return normals;
         }
 
@@ -169,16 +170,14 @@ namespace AICompanion.NewUI
             }
 
             _entries.Clear();
-            foreach (var pair in _normals)
+            _normals.Clear(map =>
             {
-                if (pair.Value != null)
+                if (map != null)
                 {
-                    pair.Value.Release();
-                    Object.Destroy(pair.Value);
+                    map.Release();
+                    Object.Destroy(map);
                 }
-            }
-
-            _normals.Clear();
+            });
             if (_normalsMaterial != null)
                 Object.Destroy(_normalsMaterial);
             _on = false;
