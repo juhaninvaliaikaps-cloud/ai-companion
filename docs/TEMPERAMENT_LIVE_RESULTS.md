@@ -502,6 +502,18 @@ Cloud: B is the clearest (19/30); C is taken for D most (8/30). Local: C and D s
 
 **Libido is noticeable once the engine has a few turns to work.** In the first replies, desire is low on both sides and nothing shows (which is #244's single-reply result). High Libido then builds desire faster from the same warm moments (her heat tag is warm or hotter in 83% of first replies at high Libido and in all of them from the second; at low Libido only from the fifth), the prompt line follows it, and from turn 6 every high-Libido reply reads as clear desire, against almost none at low. Desire after the scene: 27 against 73. Six scenes a side, so each turn's cell is six replies.
 
-## #244 follow-up: the long-chat fade on the cloud route (not measured yet)
+## #244 follow-up: the long-chat fade on the cloud route
 
-`run_long_chat.py` holds a 25-message everyday conversation per slider (Warmth, Confidence, Assertiveness, Directness, Curiosity; step 2 against 9, three chats each) with a cached voice and the cloud turn rule, and judges every reply. The first run stopped at once: the Cloud AI key's DeepSeek balance is used up (HTTP 402). It runs as is once the balance is topped up, or with `--judge-key` and a key change if Jussi agrees to use the Pisara key's balance.
+`run_long_chat.py`. One everyday conversation of 25 messages per run, with a cached voice and the cloud turn rule after every message; her replies become her history, as in the app. One slider at step 2 against 9, the rest at 5. Kept lean for the API balance: three sliders, two conversations per side, every turn generated but only turns 1–5 and 21–25 judged (`deepseek-v4-pro`, temperature 0, the slider's question from `fixtures.json`). 300 replies, 120 judged, no errors.
+
+| Slider | Turns 1–5 (low → high) | Turns 21–25 (low → high) | Gap early → late |
+| --- | --- | --- | --- |
+| Warmth | 0% → 100% | 0% → 80% | 100 → 80 points |
+| Confidence | 50% → 100% | 80% → 100% | 50 → 20 points |
+| Assertiveness | 0% → 40% | 0% → 10% | 40 → 10 points |
+
+- **Warmth holds** after 20 turns; the cloud turn rule keeps it.
+- **Confidence fades at its low end:** the low-confidence persona sounds sure of herself more often late in the chat (80% against 50%). The high end stays at 100%.
+- **Assertiveness is weak in an everyday chat** and weaker late. Its question asks for a concrete action she proposes, which only some messages invite (#244's 95% used messages that ask for help).
+
+Caveats: ten judged replies a cell, and turns 1–5 and 21–25 are different user messages, so part of a change can come from the messages, not the length. A cleaner check would repeat the same five messages at the start and at turn 21; this run was kept small for the balance.
