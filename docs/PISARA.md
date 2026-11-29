@@ -158,7 +158,7 @@ The character sheet may also carry `temperament.axes` with `axesSet: true`. When
 The middle and the high ends add nothing there.
 
 **The cloud turn rule (JUH-248).** The Cloud AI API gets its own rule in the same place, only for Warmth, which deepseek-flash still ignored with a cached voice reading:
-- Warmth, high: be openly warm and affectionate: say you're glad for them or that you care how they feel;
+- Warmth, high: let your warmth and affection for them show in how you respond to what they said, in your own words; don't repeat an affectionate phrase from your earlier replies (the effect, not a phrase, so she doesn't open every reply the same way);
 - Warmth, low: keep it reserved and matter-of-fact, with no affectionate words or effusive encouragement.
 
 Avatar interactions get no rule on either route. The measurements behind all of this are in [TEMPERAMENT_LIVE_RESULTS.md](TEMPERAMENT_LIVE_RESULTS.md).

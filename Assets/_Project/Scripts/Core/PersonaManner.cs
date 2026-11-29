@@ -147,7 +147,9 @@ namespace AICompanion.Core
         public const string NoQuestion = "do not end with a question";
         public const string ObservationFirst = "start with a short observation before your opinion";
         public const string NoNextStep = "do not suggest what they should do next; leave that to them";
-        public const string WarmthHigh = "be openly warm and affectionate: say you're glad for them or that you care how they feel";
+        // JUH-248 review: the effect, not a phrase; a per-turn instruction that names a phrase gets the same
+        // sentence back every reply (the stock-line repetition of JUH-171).
+        public const string WarmthHigh = "let your warmth and affection for them show in how you respond to what they said, in your own words; don't repeat an affectionate phrase from your earlier replies";
         public const string WarmthLow = "keep it reserved and matter-of-fact, with no affectionate words or effusive encouragement";
 
         /// <summary>The instruction for this turn on the local route, or empty.</summary>

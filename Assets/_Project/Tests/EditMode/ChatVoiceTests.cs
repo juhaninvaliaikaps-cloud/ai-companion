@@ -409,6 +409,15 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void CloudWarmthRule_DescribesTheEffect_NotAPhrase()
+        {
+            // JUH-248 review: a per-turn rule that names a phrase gets the same sentence back every reply.
+            StringAssert.DoesNotContain("glad", PersonaTurnRule.WarmthHigh);
+            StringAssert.DoesNotContain("say ", PersonaTurnRule.WarmthHigh);
+            StringAssert.Contains("don't repeat an affectionate phrase", PersonaTurnRule.WarmthHigh);
+        }
+
+        [Test]
         public void DirectnessLines_SayTheyOutrankTheVoiceStyle()
         {
             // JUH-242: with a cached voice, the block's own style decided how she opened a reply.

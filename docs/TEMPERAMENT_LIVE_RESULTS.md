@@ -427,3 +427,19 @@ Noise is 20% in both cells, well under the gap.
 - A cloud Directness turn rule ("make your first sentence an observation…") was also tried. It measured 0% → 100% on the first sentence, no better than the chat line alone, so it was dropped; the cloud rule is Warmth only.
 
 **After JUH-248, with a cached voice, every chat slider measured here is noticeable on both models:** Assertiveness, Directness (first-sentence judge), Confidence, Warmth and Energy, plus Openness, Playfulness and Curiosity in the JUH-248 baseline. Cloud Energy is the narrowest: 0% → 50%. Still not measured: the in-between steps (3, 4, 7, 8) and the long-chat fade.
+
+### JUH-248 review: the cloud Warmth rule names the effect, not a phrase (2026-11-29)
+
+The first high-Warmth wording ("say you're glad for them or that you care how they feel") went on every cloud turn, and a per-turn instruction that names a phrase tends to come back as the same sentence each reply. The rule now reads: "let your warmth and affection for them show in how you respond to what they said, in your own words; don't repeat an affectionate phrase from your earlier replies". Low Warmth's wording is unchanged; it only adds restraint.
+
+`run_warmth_repeats.py` runs ten-turn cloud conversations at Warmth step 9 with a cached voice, her replies becoming the history, four conversations per rule. Results: `results/juh248-warmth-repeats/`. The app's repeated-phrase line is not added, so this is the stricter case.
+
+| Rule | Repeated openers | Stock phrases per conversation | Warm replies |
+| --- | --- | --- | --- |
+| **effect (current)** | 0 of 36 | **0** | **100%** |
+| phrase (first wording) | 0 of 36 | 5.2 ("I'm really glad", "I care how you…") | 100% |
+| no rule | 0 of 36 | 0 | 50% |
+
+- **The first wording did repeat itself**, though not in the opener: "I'm really glad" and "I care…" came back in three or more of the ten replies in every conversation.
+- **The effect wording keeps her as warm** (every reply judged warm) **with no stock phrases.** No rule at all leaves only half the replies warm.
+- Openers didn't repeat under any rule: each reply opened on what the user had just said.
