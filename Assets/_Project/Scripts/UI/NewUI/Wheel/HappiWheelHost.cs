@@ -665,12 +665,18 @@ namespace AICompanion.NewUI.Wheel
                 }
             }
 
-            var discovered = TemperamentClashHistory.Discovered(profilePersona);
-            for (var i = 0; i < discovered.Count; i++)
+            var discovered = new HashSet<string>(TemperamentClashHistory.Discovered(profilePersona));
+            var allClashes = TemperamentClashes.All;
+            for (var i = 0; i < allClashes.Count; i++)
             {
-                var clash = TemperamentClashes.ById(discovered[i]);
-                if (clash != null)
-                    data.DiscoveredClashes.Add(clash.Hover);
+                if (!discovered.Contains(allClashes[i].Id))
+                    continue;
+                data.DiscoveredClashes.Add(new ProfileTrait
+                {
+                    Id = allClashes[i].Id,
+                    Label = allClashes[i].Hover,
+                    Icon = Resources.Load<Texture2D>(TemperamentClashIcons.ResourcePath(allClashes[i].Id)),
+                });
             }
 
             var relationship = GetComponent<RelationshipKeeper>();

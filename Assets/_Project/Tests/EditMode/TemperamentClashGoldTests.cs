@@ -125,5 +125,19 @@ namespace AICompanion.Tests.EditMode
             StringAssert.Contains("[[/clash]]", text);
             Assert.AreEqual(string.Empty, TemperamentClashTurn.Instruction(string.Empty));
         }
+
+        [Test]
+        public void Icons_FollowTheApprovedTableOrderAndMissingFallsBack()
+        {
+            var all = TemperamentClashes.All;
+            for (var i = 0; i < all.Count; i++)
+            {
+                var file = TemperamentClashIcons.FileName(all[i].Id);
+                StringAssert.StartsWith("trait-" + (i + 1).ToString("00") + "-", file);
+                Assert.AreEqual("RibbonArt/Traits/" + file, TemperamentClashIcons.ResourcePath(all[i].Id));
+            }
+
+            Assert.AreEqual(string.Empty, TemperamentClashIcons.ResourcePath("not-a-clash"));
+        }
     }
 }
