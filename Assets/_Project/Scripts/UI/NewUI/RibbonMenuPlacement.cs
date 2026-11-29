@@ -28,13 +28,39 @@ namespace AICompanion.NewUI
         public const float PreferredFlyoutWidth = 1000f;
         public const float PreferredPersonaWidth = 980f;
 
-        public static Rect MoodBadge(Rect area, float headX, Rect controls, float gap, float size)
+        public static Rect HeadControls(Rect area, float headX, float top, float size, float gap, float headGap)
         {
-            var x = controls.center.x >= headX ? headX - gap - size : headX + gap;
-            if (size <= 0f || x < area.xMin || x + size > area.xMax || size > area.height)
+            var width = size * 2f + gap;
+            var right = headX + headGap;
+            var left = headX - headGap - width;
+            var x = right + width <= area.xMax || left < area.xMin && area.xMax - headX >= headX - area.xMin
+                ? right : left;
+            return new Rect(Mathf.Clamp(x, area.xMin, area.xMax - width), top, width, size);
+        }
+
+        public static Rect MenuTab(float width, float rowHeight, float pitch, int index, float closeGap)
+        {
+            var inset = index switch { 0 => 0f, 1 => 4f, 2 => 1f, 3 => 7f, 4 => 3f, _ => 10f };
+            var trim = index switch { 0 => 19f, 1 => 7f, 2 => 0f, 3 => 13f, 4 => 3f, _ => 40f };
+            return new Rect(inset, index * pitch + (index == 5 ? closeGap : 0f), width - inset - trim, rowHeight);
+        }
+
+        public static (Rect Chat, Rect Mood) MoodControls(Rect area, float headX, Rect controls,
+            float headGap, float chatSize, float moodSize, float gap)
+        {
+            var width = chatSize + gap + moodSize;
+            var controlsOnRight = controls.center.x >= headX;
+            var leftRoom = controls.xMin - gap - area.xMin;
+            var rightRoom = area.xMax - controls.xMax - gap;
+            var onLeft = leftRoom >= width && (controlsOnRight || rightRoom < width);
+            if ((!onLeft && rightRoom < width) || chatSize > area.height || moodSize > area.height)
                 return default;
-            var y = Mathf.Clamp(controls.center.y - size * 0.5f, area.yMin, area.yMax - size);
-            return new Rect(x, y, size, size);
+            var x = onLeft
+                ? Mathf.Clamp(headX - headGap - width, area.xMin, controls.xMin - gap - width)
+                : Mathf.Clamp(headX + headGap, controls.xMax + gap, area.xMax - width);
+            var chatY = Mathf.Clamp(controls.center.y - chatSize * 0.5f, area.yMin, area.yMax - chatSize);
+            var moodY = Mathf.Clamp(controls.center.y - moodSize * 0.5f, area.yMin, area.yMax - moodSize);
+            return (new Rect(x, chatY, chatSize, chatSize), new Rect(x + chatSize + gap, moodY, moodSize, moodSize));
         }
 
         public static float FitScale(Vector2 visibleSize, Vector2 menuSize, float dpiScale)

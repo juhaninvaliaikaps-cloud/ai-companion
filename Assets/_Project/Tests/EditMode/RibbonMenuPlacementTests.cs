@@ -6,17 +6,57 @@ namespace AICompanion.Tests.EditMode
 {
     public sealed class RibbonMenuPlacementTests
     {
+        [TestCase(240f, 264f)]
+        [TestCase(604f, 511f)]
+        public void HeadControlsFitBesideEitherSideOfTheHead(float headX, float expectedX)
+        {
+            var area = new Rect(100f, 25f, 550f, 340f);
+            var controls = RibbonMenuPlacement.HeadControls(area, headX, 80f, 32f, 5f, 24f);
+            Assert.AreEqual(new Rect(expectedX, 80f, 69f, 32f), controls);
+        }
+
         [Test]
-        public void MoodBadgeUsesTheOppositeSideOfTheHead()
+        public void HeadControlsStayInsideANarrowWorkArea()
+        {
+            var area = new Rect(100f, 25f, 175f, 340f);
+            var controls = RibbonMenuPlacement.HeadControls(area, 187f, 80f, 32f, 5f, 24f);
+            Assert.That(controls.xMin, Is.GreaterThanOrEqualTo(area.xMin));
+            Assert.That(controls.xMax, Is.LessThanOrEqualTo(area.xMax));
+            Assert.That(controls.width, Is.EqualTo(69f));
+        }
+
+        [Test]
+        public void CloseTabHasASeparateGapAndShorterSilhouette()
+        {
+            var settings = RibbonMenuPlacement.MenuTab(186f, 38f, 41f, 4, 9f);
+            var close = RibbonMenuPlacement.MenuTab(186f, 38f, 41f, 5, 9f);
+            Assert.That(close.yMin - settings.yMax, Is.EqualTo(12f));
+            Assert.That(close.width, Is.LessThan(settings.width));
+        }
+
+        [Test]
+        public void ShowChatSitsToTheLeftOfMoodOnEitherSideOfTheHead()
         {
             var area = new Rect(100f, 50f, 650f, 500f);
             var controlsRight = new Rect(350f, 170f, 64f, 30f);
             var controlsLeft = new Rect(262f, 170f, 64f, 30f);
-            Assert.AreEqual(new Rect(280f, 172f, 26f, 26f),
-                RibbonMenuPlacement.MoodBadge(area, 330f, controlsRight, 24f, 26f));
-            Assert.AreEqual(new Rect(374f, 172f, 26f, 26f),
-                RibbonMenuPlacement.MoodBadge(area, 350f, controlsLeft, 24f, 26f));
-            Assert.AreEqual(default(Rect), RibbonMenuPlacement.MoodBadge(area, 120f, controlsRight, 24f, 26f));
+            var (chatLeft, moodLeft) = RibbonMenuPlacement.MoodControls(area, 330f, controlsRight, 24f, 32f, 26f, 5f);
+            var (chatRight, moodRight) = RibbonMenuPlacement.MoodControls(area, 350f, controlsLeft, 24f, 32f, 26f, 5f);
+            Assert.AreEqual(new Rect(243f, 169f, 32f, 32f), chatLeft);
+            Assert.AreEqual(new Rect(280f, 172f, 26f, 26f), moodLeft);
+            Assert.AreEqual(new Rect(374f, 169f, 32f, 32f), chatRight);
+            Assert.AreEqual(new Rect(411f, 172f, 26f, 26f), moodRight);
+        }
+
+        [Test]
+        public void MoodPairUsesFreeSpaceWhenTheHeadIsAtTheEdge()
+        {
+            var area = new Rect(100f, 50f, 170f, 150f);
+            var controls = new Rect(130f, 70f, 69f, 32f);
+            var (chat, mood) = RibbonMenuPlacement.MoodControls(area, 106f, controls, 24f, 32f, 26f, 5f);
+            Assert.That(chat.xMin, Is.EqualTo(204f));
+            Assert.That(chat.xMax, Is.LessThan(mood.xMin));
+            Assert.That(mood.xMax, Is.LessThanOrEqualTo(area.xMax));
         }
 
         [Test]
