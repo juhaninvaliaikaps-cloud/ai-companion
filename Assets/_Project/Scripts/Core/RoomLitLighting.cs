@@ -1,0 +1,338 @@
+using System;
+using UnityEngine;
+
+namespace AICompanion.Core
+{
+    /// <summary>JUH-259: how Her Room is lit. <see cref="Layers"/> is the JUH-229 look and stays the default.</summary>
+    public enum RoomLightingMode
+    {
+        /// <summary>Picture layers over the art: tint, sunbeam patch, night shade with the lamp pool, lamp glow.</summary>
+        Layers,
+
+        /// <summary>The experiment: a lit UI shader with normal maps made on the GPU from the art, and real point lights.</summary>
+        Lit,
+    }
+
+    /// <summary>
+    /// JUH-259: picking the lighting. The launch flag wins (<c>--room-lighting=lit</c> or
+    /// <c>--room-lighting=layers</c>), then the saved switch, then the old layers.
+    /// </summary>
+    public static class RoomLightingChoice
+    {
+        public const string Flag = "--room-lighting";
+        public const string PrefKey = "HerRoom.Lighting";
+        public const string LitShader = "Happi/UI/HerRoomLit";
+        public const string LitShaderResource = "HerRoomLit";
+        public const string NormalsShaderResource = "HerRoomNormals";
+        public const string ShadowShaderResource = "HerRoomShadow";
+
+        public const RoomLightingMode Default = RoomLightingMode.Layers;
+
+        public static RoomLightingMode Choose(string[] args, string saved)
+        {
+            RoomLightingMode mode;
+            if (TryFlag(args, out mode))
+                return mode;
+            return TryParse(saved, out mode) ? mode : Default;
+        }
+
+        public static bool TryFlag(string[] args, out RoomLightingMode mode)
+        {
+            mode = Default;
+            if (args == null)
+                return false;
+            for (var i = 0; i < args.Length; i++)
+            {
+                var arg = args[i];
+                if (string.IsNullOrEmpty(arg) || !arg.StartsWith(Flag, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (arg.Length > Flag.Length && arg[Flag.Length] == '=')
+                    return TryParse(arg.Substring(Flag.Length + 1), out mode);
+                if (arg.Length == Flag.Length && i + 1 < args.Length)
+                    return TryParse(args[i + 1], out mode);
+            }
+
+            return false;
+        }
+
+        public static bool TryParse(string text, out RoomLightingMode mode)
+        {
+            mode = Default;
+            if (string.IsNullOrEmpty(text))
+                return false;
+            text = text.Trim();
+            if (string.Equals(text, "lit", StringComparison.OrdinalIgnoreCase) || string.Equals(text, "new", StringComparison.OrdinalIgnoreCase))
+            {
+                mode = RoomLightingMode.Lit;
+                return true;
+            }
+
+            if (string.Equals(text, "layers", StringComparison.OrdinalIgnoreCase) || string.Equals(text, "old", StringComparison.OrdinalIgnoreCase))
+            {
+                mode = RoomLightingMode.Layers;
+                return true;
+            }
+
+            return false;
+        }
+
+        public static string Save(RoomLightingMode mode)
+        {
+            return mode == RoomLightingMode.Lit ? "lit" : "layers";
+        }
+
+        public static RoomLightingMode Toggle(RoomLightingMode mode)
+        {
+            return mode == RoomLightingMode.Lit ? RoomLightingMode.Layers : RoomLightingMode.Lit;
+        }
+
+        /// <summary>The shader the room's pictures use: null keeps Unity's default UI shader (the layers look).</summary>
+        public static string ShaderFor(RoomLightingMode mode)
+        {
+            return mode == RoomLightingMode.Lit ? LitShader : null;
+        }
+
+        /// <summary>The night shade pictures (navy cover and pool mask) show only with the layers; the lit look darkens through its ambient instead.</summary>
+        public static bool UsesShadeLayers(RoomLightingMode mode)
+        {
+            return mode == RoomLightingMode.Layers;
+        }
+
+        /// <summary>The label of the room window's switch.</summary>
+        public static string Label(RoomLightingMode mode)
+        {
+            return mode == RoomLightingMode.Lit ? "New light" : "Old light";
+        }
+    }
+
+    /// <summary>JUH-259: one point light for the lit shader. Position in room fractions (y down), z is its height over the picture.</summary>
+    public struct RoomPointLight
+    {
+        public Vector3 Position;
+        public Color Color;
+        public float Radius;
+        public float Intensity;
+
+        /// <summary>Packed for the shader: xyz = position, w = radius.</summary>
+        public Vector4 PositionRadius => new Vector4(Position.x, Position.y, Position.z, Radius);
+
+        /// <summary>Packed for the shader: rgb = colour times intensity.</summary>
+        public Vector4 ColorIntensity => new Vector4(Color.r * Intensity, Color.g * Intensity, Color.b * Intensity, 1f);
+
+        public bool On => Intensity > 0.001f;
+    }
+
+    /// <summary>
+    /// JUH-259: the lights of the lit look, from the same clock as the layers (<see cref="RoomClock"/>):
+    /// an ambient colour (the clock's tint, deepened toward the night shade's navy), the lamp
+    /// (a warm point light at the shade that falls off with distance) and the sun (a light at
+    /// the window that slides with the clock, as the sunbeam leans).
+    /// </summary>
+    public static class RoomLitLights
+    {
+        static readonly Color Navy = new Color(0.03f, 0.04f, 0.12f, 1f);
+        static readonly Color LampColor = new Color(1f, 0.74f, 0.45f, 1f);
+        static readonly Color SunColor = new Color(1f, 0.93f, 0.78f, 1f);
+
+        /// <summary>The lamp sits just in front of the wall, a little above the picture.</summary>
+        public const float LampHeight = 0.12f;
+        public const float LampRadius = 0.62f;
+        public const float LampIntensity = 1.35f;
+
+        /// <summary>The sun shines in from high outside the window.</summary>
+        public const float SunHeight = 0.45f;
+        public const float SunRadius = 1.4f;
+        public const float SunIntensity = 0.55f;
+
+        /// <summary>How much of the night shade the ambient takes (the layers use up to 0.35 alpha of navy over everything).</summary>
+        public const float NightDepth = 1.35f;
+
+        /// <summary>How much of the daylight moves from the ambient into the sun, so the window side is brighter and the front a little dimmer.</summary>
+        public const float SunShare = 0.3f;
+
+        /// <summary>
+        /// The ambient light: the clock's tint, deepened by the night shade (more than the layers,
+        /// since the lamp now lights back up), and with part of the daylight handed to the sun.
+        /// </summary>
+        public static Color Ambient(RoomLight clock, float hour)
+        {
+            var shade = Mathf.Clamp01(RoomLighting.Shade(clock.Tint) * NightDepth);
+            var ambient = Color.Lerp(clock.Tint, Navy, shade) * (1f - SunShare * RoomLighting.Sun(hour));
+            ambient.a = 1f;
+            return ambient;
+        }
+
+        public static RoomPointLight Lamp(RoomLight clock)
+        {
+            var shade = RoomLighting.LampShade;
+            return new RoomPointLight
+            {
+                Position = new Vector3(shade.x, shade.y, LampHeight),
+                Color = LampColor,
+                Radius = LampRadius,
+                Intensity = Mathf.Clamp01(clock.Lamp) * LampIntensity,
+            };
+        }
+
+        public static RoomPointLight Sun(float hour)
+        {
+            // From the middle of the window, sliding opposite the beam's far end (sun left of the window throws the beam right).
+            var centre = (RoomLighting.WindowLeft + RoomLighting.WindowRight) * 0.5f;
+            var x = centre - RoomLighting.Lean(hour) * 0.35f;
+            return new RoomPointLight
+            {
+                Position = new Vector3(x, RoomLighting.FloorTop * 0.55f, SunHeight),
+                Color = SunColor,
+                Radius = SunRadius,
+                Intensity = RoomLighting.Sun(hour) * SunIntensity,
+            };
+        }
+
+        /// <summary>The light that throws her shadow: the stronger of the two, or false when both are off.</summary>
+        public static bool Main(RoomPointLight lamp, RoomPointLight sun, out RoomPointLight main)
+        {
+            main = lamp.Intensity >= sun.Intensity ? lamp : sun;
+            return main.On;
+        }
+
+        /// <summary>
+        /// The falloff the shader uses: 1 at the light, 0 at its radius, smooth (squared both ways).
+        /// <paramref name="distance"/> is in room fractions on the picture plane.
+        /// </summary>
+        public static float Falloff(float distance, float radius)
+        {
+            if (radius <= 0f)
+                return 0f;
+            var t = Mathf.Clamp01(1f - (distance / radius) * (distance / radius));
+            return t * t;
+        }
+
+        /// <summary>
+        /// Her soft shadow's turn in degrees (UI z rotation, counter-clockwise) for a silhouette
+        /// flipped down from her feet, so it points away from the light. 0 = straight toward you.
+        /// Points are room fractions, y down.
+        /// </summary>
+        public static float ShadowAngle(Vector2 feet, Vector2 light)
+        {
+            var away = feet - light;
+            if (away.sqrMagnitude < 1e-8f)
+                return 0f;
+            return Mathf.Atan2(away.x, away.y) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>The shadow's darkness from the main light's strength, and fainter the further she is from it.</summary>
+        public static float ShadowAlpha(RoomPointLight main, Vector2 feet)
+        {
+            if (!main.On)
+                return 0f;
+            var d = Vector2.Distance(feet, new Vector2(main.Position.x, main.Position.y));
+            var near = Mathf.Lerp(1f, 0.45f, Mathf.Clamp01(d / Mathf.Max(0.01f, main.Radius)));
+            return Mathf.Clamp01(main.Intensity) * 0.42f * near;
+        }
+    }
+
+    /// <summary>
+    /// JUH-259: the normal maps, made on the GPU from the painted art when the lit look starts
+    /// (Resources/HerRoomNormals.shader, one blit per picture), not stored as files. This is the
+    /// same kernel on the CPU, so the tests can check what the shader does: a height from the
+    /// picture (its luminance, plus a bulge from its blurred alpha so a silhouette rounds off at
+    /// its edge), then a Sobel slope into a tangent-space normal (x right, y up, z out).
+    /// </summary>
+    public static class RoomNormalMap
+    {
+        /// <summary>How strongly the painted shading becomes relief, and how much a silhouette's edge rounds.</summary>
+        public const float LumaStrength = 2.2f;
+        public const float EdgeStrength = 1.6f;
+
+        /// <summary>The alpha bulge is sampled this many texels apart, so the rim is a few pixels wide rather than one.</summary>
+        public const int EdgeStep = 3;
+
+        /// <summary>Normal maps are never bigger than this (the shell is 1024 px; characters 256 px).</summary>
+        public const int MaxSize = 1024;
+
+        /// <summary>
+        /// The render texture for one picture's normals: its own size (capped at <see cref="MaxSize"/>,
+        /// keeping its aspect), 8-bit RGBA, linear (sRGB off, it holds vectors, not colours), with mipmaps
+        /// because the room is drawn smaller than the art.
+        /// </summary>
+        public static RenderTextureDescriptor Descriptor(int width, int height)
+        {
+            var size = Size(width, height);
+            var descriptor = new RenderTextureDescriptor(size.x, size.y, RenderTextureFormat.ARGB32, 0)
+            {
+                sRGB = false,
+                useMipMap = true,
+                autoGenerateMips = true,
+                msaaSamples = 1,
+            };
+            return descriptor;
+        }
+
+        public static Vector2Int Size(int width, int height)
+        {
+            width = Mathf.Max(1, width);
+            height = Mathf.Max(1, height);
+            var longest = Mathf.Max(width, height);
+            if (longest <= MaxSize)
+                return new Vector2Int(width, height);
+            var scale = (float)MaxSize / longest;
+            return new Vector2Int(Mathf.Max(1, Mathf.RoundToInt(width * scale)), Mathf.Max(1, Mathf.RoundToInt(height * scale)));
+        }
+
+        /// <summary>The luminance part of the height (the shader works on linear colour, as here).</summary>
+        public static float Luma(Color c)
+        {
+            return 0.299f * c.r + 0.587f * c.g + 0.114f * c.b;
+        }
+
+        /// <summary>
+        /// The normal at (x, y) of a picture given row by row from the bottom (texture order).
+        /// Edges clamp. Returns a unit vector (x right, y up, z out of the picture).
+        /// </summary>
+        public static Vector3 NormalAt(Color[] pixels, int width, int height, int x, int y)
+        {
+            float lx, ly, ax, ay;
+            Sobel(pixels, width, height, x, y, 1, false, out lx, out ly);
+            Sobel(pixels, width, height, x, y, EdgeStep, true, out ax, out ay);
+            var a = At(pixels, width, height, x, y).a;
+            // The painted shading counts only where the picture is; the alpha bulge rounds its edge.
+            var gx = lx * LumaStrength * a + ax * EdgeStrength;
+            var gy = ly * LumaStrength * a + ay * EdgeStrength;
+            return new Vector3(-gx, -gy, 1f).normalized;
+        }
+
+        /// <summary>A normal stored in a texture: each axis from -1..1 to 0..1.</summary>
+        public static Color Encode(Vector3 normal, float alpha)
+        {
+            return new Color(normal.x * 0.5f + 0.5f, normal.y * 0.5f + 0.5f, normal.z * 0.5f + 0.5f, alpha);
+        }
+
+        static void Sobel(Color[] pixels, int width, int height, int x, int y, int step, bool alpha, out float gx, out float gy)
+        {
+            float H(int dx, int dy)
+            {
+                var c = At(pixels, width, height, x + dx * step, y + dy * step);
+                return alpha ? c.a : Luma(c);
+            }
+
+            var tl = H(-1, 1);
+            var t = H(0, 1);
+            var tr = H(1, 1);
+            var l = H(-1, 0);
+            var r = H(1, 0);
+            var bl = H(-1, -1);
+            var b = H(0, -1);
+            var br = H(1, -1);
+            // Per texel step, so the strength doesn't depend on the sample spacing.
+            gx = ((tr + 2f * r + br) - (tl + 2f * l + bl)) / (8f * step);
+            gy = ((tl + 2f * t + tr) - (bl + 2f * b + br)) / (8f * step);
+        }
+
+        static Color At(Color[] pixels, int width, int height, int x, int y)
+        {
+            x = Mathf.Clamp(x, 0, width - 1);
+            y = Mathf.Clamp(y, 0, height - 1);
+            return pixels[y * width + x];
+        }
+    }
+}

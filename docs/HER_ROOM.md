@@ -98,6 +98,36 @@ Tests: `RoomLogicTests`, `RoomWanderTests`, `WallpaperCropTests`, `RoomArtTests`
 - **Lamp glow:** the glow picture on the lamp shade, faded by the clock's lamp level.
 - The lighting is worked out twice a second, not every frame.
 
+### The lit look, an experiment (JUH-259)
+
+Real light on the painted art, behind a switch. The layers above stay the default until Jussi approves the new look by eye.
+
+- **The switch.**
+  - Use the title bar's **Old light / New light** button, or press **L** while the room has the keys.
+  - The choice is saved in PlayerPrefs `HerRoom.Lighting`.
+  - `--room-lighting=lit` or `--room-lighting=layers` overrides it for one run.
+  - If the GPU can't run the shaders, the room keeps the layers.
+- **The shader.** The room's own `RawImage`s (shell, furniture, her, the player) switch to `Resources/HerRoomLit.shader` (`Happi/UI/HerRoomLit`).
+  - It is a UI shader on the room's canvas: no 2D renderer and no `Light2D`, so the desktop overlay is untouched.
+  - The vertex colour is the ambient light: the clock's tint, deepened toward the night navy and dimmed a little by day for the sun (`RoomLitLights.Ambient`).
+  - Two point lights are shader globals, set twice a second from the clock:
+    - **The lamp:** warm, at the shade, falling off over 0.62 of the room. It's on with `RoomClock`'s lamp.
+    - **The sun:** high outside the window. It slides against the beam's lean, so the light comes from the left in the morning and the right in the evening.
+  - Positions come from a world-to-room matrix (`HerRoomLitShading.SetRoom`), set every frame, since the window moves, grows with the door and resizes.
+- **Normal maps are made on the GPU, not stored.**
+  - When the lit look starts, each picture (the shell, the furniture with their in-use variants, every character frame) gets one `Graphics.Blit` through `Resources/HerRoomNormals.shader` into a linear ARGB32 render texture of its own size, with mipmaps.
+  - The kernel: a height from the luminance where the picture is, plus a bulge from its alpha sampled 3 texels apart, so a silhouette rounds off at its edge. Sobel slopes then become the normal.
+  - `RoomNormalMap` in Core is the same kernel on the CPU, for the tests.
+  - These are quick stand-ins. The issue also proposes AI depth (Marigold) maps; the shader takes any normal map, so those can replace the generated ones later.
+- **Her soft shadow.** In the lit look, her current frame is drawn as a blurred, dark silhouette (`Resources/HerRoomShadow.shader`):
+  - It's flipped down from her feet and squashed onto the floor, and turned away from the stronger light (`RoomLitLights.ShadowAngle`).
+  - It lies on the floor layer, so furniture covers it.
+  - It's fainter the further she is from the light, and hidden while she sleeps.
+- **What stays in the lit look:** the sky, the sunbeam patch and the lamp glow picture. **What goes:** the navy night shade and its baked lamp pool, since the lamp now lights the room itself.
+- **Not done yet:** the miniature blur on the nearest and farthest layers, and a separate lamp bloom (the glow picture stands in).
+- **Screenshots:** `--room-shots=<folder>` (with `--ribbon-ui`) opens the room, holds both figures still near the lamp, saves the room window at 12:30 and 21:30 with the old and new lighting (`her-room-day-old.png` and so on), and quits. It doesn't change the saved switch.
+- **Tests:** `RoomLitLightingTests` (the switch and its default, which shader each mode uses, the lights, the shadow, and the normal map's size, format and kernel).
+
 **Pathing:** the blocked tiles match the art. The desk is now columns 8–10, the desk chair is (9,1), the pouf (8,3) and the piano bench (9,7). `RoomArtTests` checks that every floor piece stands on a blocked tile.
 
 ## Activities, slots and her hobby (phase 2a, JUH-231, Core)

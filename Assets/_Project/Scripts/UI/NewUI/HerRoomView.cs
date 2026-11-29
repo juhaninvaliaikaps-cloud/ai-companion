@@ -1,5 +1,7 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using AICompanion.Core;
 using AICompanion.NewUI.Wheel;
 using AICompanion.Overlay;
@@ -26,6 +28,10 @@ namespace AICompanion.NewUI
     /// the furniture, the open wardrobe, her hobby piece in the hobby slot, and clicks on
     /// furniture: left-click and the player uses it (he sits on the rug, the pouf or the desk
     /// chair), right-click and she is asked to.
+    /// JUH-259: an experimental lit look behind a switch (the title bar's light button, the L key,
+    /// or --room-lighting=lit): a lit UI shader on the room's pictures with normal maps made on
+    /// the GPU from the art, the lamp and the sun as real point lights, and her soft shadow
+    /// (HerRoomLitShading, RoomLitLights). The layers stay the default.
     /// </summary>
     public sealed class HerRoomView : MonoBehaviour, IOverlayKeepAwake
     {
@@ -86,6 +92,18 @@ namespace AICompanion.NewUI
         RectTransform _doorPanel;
         RawImage _doorImage;
 
+        // JUH-259: the lighting switch, the lit look, her shadow, and the screenshot hook's clock.
+        const string ShotsFlag = "--room-shots";
+        RoomLightingMode _lighting = RoomLightingChoice.Default;
+        HerRoomLitShading _lit;
+        RawImage _herShadow;
+        Material _shadowMaterial;
+        HappiButton _lightSwitch;
+        float _hourOverride = -1f;
+        bool _holdFigures;
+        RoomPointLight _mainLight;
+        bool _hasMainLight;
+
         Texture2D _shellTexture;
         Texture2D _poolMask;
         Texture2D _wallpaper;
@@ -125,7 +143,63 @@ namespace AICompanion.NewUI
             _settingsView = GetComponent<HappiSettingsView>();
             _wheel = GetComponent<HappiWheelHost>();
             _wantedSide = PlayerPrefs.GetFloat(SidePref, RoomWindowSize.Default);
+            var args = Environment.GetCommandLineArgs();
+            _lighting = RoomLightingChoice.Choose(args, PlayerPrefs.GetString(RoomLightingChoice.PrefKey, string.Empty));
+            var shots = ShotsDirectory(args);
+            if (!string.IsNullOrEmpty(shots))
+                StartCoroutine(TakeShots(shots));
         }
+
+        /// <summary>JUH-259: the light button and the L key: old layers or the new lit look, saved.</summary>
+        public void ToggleLighting()
+        {
+            SetLighting(RoomLightingChoice.Toggle(_lighting), true);
+        }
+
+        void SetLighting(RoomLightingMode mode, bool save)
+        {
+            _lighting = mode;
+            if (save)
+                PlayerPrefs.SetString(RoomLightingChoice.PrefKey, RoomLightingChoice.Save(mode));
+            ApplyLighting();
+        }
+
+        /// <summary>Puts the room's pictures on the chosen look. The lit look's normal maps are made here, once, on the GPU.</summary>
+        void ApplyLighting()
+        {
+            if (!_built)
+                return;
+            var lit = _lighting == RoomLightingMode.Lit && _lit != null && _lit.Supported;
+            if (lit)
+            {
+                var textures = new List<Texture>();
+                textures.Add(_shellTexture);
+                for (var i = 0; i < _tinted.Count; i++)
+                {
+                    var raw = _tinted[i] as RawImage;
+                    if (raw != null && raw.texture != null && !textures.Contains(raw.texture))
+                        textures.Add(raw.texture);
+                }
+
+                _wardrobe?.Collect(textures);
+                _rack?.Collect(textures);
+                _herArt.Collect(textures);
+                _playerArt.Collect(textures);
+                _lit.Prepare(textures);
+                Debug.Log("Her room: lit look on, " + _lit.NormalCount + " normal maps made on the GPU.");
+            }
+            else if (_lighting == RoomLightingMode.Lit)
+                Debug.LogWarning("Her room: the lit look isn't supported here; keeping the layers.");
+
+            _lit?.Set(lit);
+            if (_herShadow != null)
+                _herShadow.gameObject.SetActive(lit && _shadowMaterial != null);
+            if (_lightSwitch != null)
+                _lightSwitch.Text = RoomLightingChoice.Label(lit ? RoomLightingMode.Lit : RoomLightingMode.Layers);
+            _nextLight = 0f;
+        }
+
+        bool LitOn => _lit != null && _lit.On;
 
         /// <summary>The door glyph: opens the room, or closes it when it is open.</summary>
         public void Toggle()
@@ -228,6 +302,14 @@ namespace AICompanion.NewUI
             close.Rect.anchoredPosition = new Vector2(-6f, -5f);
             close.Rect.sizeDelta = new Vector2(26f, 24f);
 
+            // JUH-259: the lighting switch, beside the close button.
+            _lightSwitch = HappiUiKit.Button(_frame, "Room lighting", RoomLightingChoice.Label(_lighting),
+                HappiTheme.Current.FontBody * 0.85f, ToggleLighting);
+            _lightSwitch.Rect.anchorMin = _lightSwitch.Rect.anchorMax = new Vector2(1f, 1f);
+            _lightSwitch.Rect.pivot = new Vector2(1f, 1f);
+            _lightSwitch.Rect.anchoredPosition = new Vector2(-38f, -5f);
+            _lightSwitch.Rect.sizeDelta = new Vector2(84f, 24f);
+
             // The room, back to front: the sky behind the shell's open window, the shell, the rug and
             // wall pieces, the sunbeam, the furniture and the characters (sorted every frame), the
             // night shade, and the lamp glow.
@@ -247,6 +329,17 @@ namespace AICompanion.NewUI
             _beam.transform.SetParent(_content, false);
             _beam.raycastTarget = false;
             HappiUiKit.Stretch(_beam.rectTransform, 0f, 0f, 0f, 0f);
+            // JUH-259: her soft shadow lies on the floor, so it's under all the furniture (lit look only).
+            _herShadow = Raw(_content, "Her shadow", null, false);
+            _herShadow.rectTransform.pivot = new Vector2(0.5f, FeetPivot);
+            var shadowShader = Resources.Load<Shader>(RoomLightingChoice.ShadowShaderResource);
+            if (shadowShader != null && shadowShader.isSupported)
+            {
+                _shadowMaterial = new Material(shadowShader) { name = "HerRoomShadow", hideFlags = HideFlags.DontSave };
+                _herShadow.material = _shadowMaterial;
+            }
+
+            _herShadow.gameObject.SetActive(false);
             _things = HappiUiKit.Rect(_content, "Furniture and people");
             HappiUiKit.Stretch(_things, 0f, 0f, 0f, 0f);
             BuildFurniture(back);
@@ -284,6 +377,11 @@ namespace AICompanion.NewUI
 
             _canvas.gameObject.SetActive(false);
             _built = true;
+
+            _lit = new HerRoomLitShading();
+            for (var i = 0; i < _tinted.Count; i++)
+                _lit.Add(_tinted[i] as RawImage);
+            ApplyLighting();
             return true;
         }
 
@@ -374,6 +472,15 @@ namespace AICompanion.NewUI
                 };
             }
 
+            /// <summary>JUH-259: both pictures, for the normal maps.</summary>
+            public void Collect(List<Texture> into)
+            {
+                if (_normal != null && !into.Contains(_normal))
+                    into.Add(_normal);
+                if (_inUse != null && !into.Contains(_inUse))
+                    into.Add(_inUse);
+            }
+
             public void Set(bool inUse)
             {
                 if (inUse == _on || _image == null)
@@ -399,12 +506,23 @@ namespace AICompanion.NewUI
                 Destroy(_canvas.gameObject);
             if (_poolMask != null)
                 Destroy(_poolMask);
+            DisposeLit();
             _canvas = null;
             _poolMask = null;
             _tinted.Clear();
             _wardrobe = null;
             _rack = null;
             _built = false;
+        }
+
+        void DisposeLit()
+        {
+            _lit?.Dispose();
+            _lit = null;
+            if (_shadowMaterial != null)
+                Destroy(_shadowMaterial);
+            _shadowMaterial = null;
+            _herShadow = null;
         }
 
         /// <summary>The night shade's cover, baked once: clear around the lamp, full elsewhere.</summary>
@@ -488,14 +606,14 @@ namespace AICompanion.NewUI
                 return;
             }
 
-            var now = DateTime.Now;
+            var now = Now();
             if (Time.unscaledTime >= _nextLight)
             {
                 _nextLight = Time.unscaledTime + LightEvery;
                 Light(now);
             }
 
-            if (!_door.IsOpen)
+            if (!_door.IsOpen || _holdFigures)
             {
                 PlaceFigures();
                 return;
@@ -506,6 +624,9 @@ namespace AICompanion.NewUI
                 Close();
                 return;
             }
+
+            if (Input.GetKeyDown(KeyCode.L) && CanTakeKeys())
+                ToggleLighting();
 
             ReadArrows();
             _playerWalk.Tick(delta);
@@ -546,10 +667,26 @@ namespace AICompanion.NewUI
         {
             var light = RoomClock.At(now);
             var hour = (float)now.TimeOfDay.TotalHours;
+            var lit = LitOn;
+            // JUH-259: in the lit look the tint is the ambient light under the lamp and the sun.
+            var tint = lit ? RoomLitLights.Ambient(light, hour) : light.Tint;
             for (var i = 0; i < _tinted.Count; i++)
-                _tinted[i].color = light.Tint;
+                _tinted[i].color = tint;
             _sky.color = RoomLighting.SkyTint(light.Sky);
             _beam.Set(hour);
+
+            if (lit)
+            {
+                var lampLight = RoomLitLights.Lamp(light);
+                var sunLight = RoomLitLights.Sun(hour);
+                HerRoomLitShading.SetLights(lampLight, sunLight);
+                _hasMainLight = RoomLitLights.Main(lampLight, sunLight, out _mainLight);
+                _shadePool.enabled = false;
+                _shadePlain.enabled = false;
+                _glow.color = new Color(1f, 1f, 1f, RoomLighting.Glow(light.Lamp));
+                _glow.enabled = light.Lamp > 0.001f;
+                return;
+            }
 
             var shade = RoomLighting.Shade(light.Tint);
             var lamp = Mathf.Clamp01(light.Lamp);
@@ -667,7 +804,52 @@ namespace AICompanion.NewUI
                     item.SetSiblingIndex(k);
             }
 
+            PlaceShadow();
             PlaceBubble(side);
+        }
+
+        /// <summary>
+        /// JUH-259: the lit look follows the window (its room matrix) and her current frame's
+        /// normals, and lays her soft shadow flat from her feet, away from the main light.
+        /// </summary>
+        void PlaceShadow()
+        {
+            if (!LitOn)
+                return;
+            HerRoomLitShading.SetRoom(_content);
+            _lit.Sync();
+            if (_herShadow == null)
+                return;
+
+            var her = _her.rectTransform;
+            var feet = new Vector2(her.anchorMin.x, 1f - her.anchorMin.y);
+            var asleep = _routine != null && _routine.Doing == RoomActivity.Sleep && !_herWalk.Walking;
+            var alpha = _hasMainLight && !asleep ? RoomLitLights.ShadowAlpha(_mainLight, feet) : 0f;
+            if (alpha <= 0.001f)
+            {
+                if (_herShadow.enabled)
+                    _herShadow.enabled = false;
+                return;
+            }
+
+            if (!_herShadow.enabled)
+                _herShadow.enabled = true;
+            var rect = _herShadow.rectTransform;
+            rect.anchorMin = rect.anchorMax = her.anchorMin;
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = her.sizeDelta;
+            // Flipped down from her feet and squashed onto the floor, turned away from the light.
+            rect.localScale = new Vector3(0.9f, -0.32f, 1f);
+            var lightPoint = new Vector2(_mainLight.Position.x, _mainLight.Position.y);
+            rect.localRotation = Quaternion.Euler(0f, 0f, RoomLitLights.ShadowAngle(feet, lightPoint));
+            _herShadow.texture = _her.texture;
+            _herShadow.color = new Color(0.02f, 0.02f, 0.06f, alpha);
+        }
+
+        /// <summary>The room's clock: the computer's, unless the screenshot hook set an hour.</summary>
+        DateTime Now()
+        {
+            return _hourOverride >= 0f ? DateTime.Today.AddHours(_hourOverride) : DateTime.Now;
         }
 
         /// <summary>JUH-239: her current line over her head while the room is open; the text is set only when it changes.</summary>
@@ -778,6 +960,26 @@ namespace AICompanion.NewUI
                 return frames[RoomFrames.Pose(time)];
             }
 
+            /// <summary>JUH-259: every frame, for the normal maps.</summary>
+            public void Collect(List<Texture> into)
+            {
+                for (var i = 0; i < Idle.Length; i++)
+                    AddOnce(into, Idle[i]);
+                for (var i = 0; i < Walk.Length; i++)
+                    AddOnce(into, Walk[i]);
+                foreach (var frames in _poses.Values)
+                {
+                    for (var i = 0; i < frames.Length; i++)
+                        AddOnce(into, frames[i]);
+                }
+            }
+
+            static void AddOnce(List<Texture> into, Texture texture)
+            {
+                if (texture != null && !into.Contains(texture))
+                    into.Add(texture);
+            }
+
             static readonly string[] Directions = { "down", "up", "left", "right" };
 
             /// <summary>Null when the first idle frame is missing; any other missing frame falls back to it.</summary>
@@ -841,7 +1043,7 @@ namespace AICompanion.NewUI
             if (right)
             {
                 if (activity != RoomActivity.None
-                    && _routine.Request(activity, _playerWalk.Tile, RoomClock.At(DateTime.Now).Night, out target))
+                    && _routine.Request(activity, _playerWalk.Tile, RoomClock.At(Now()).Night, out target))
                     _herWalk.WalkTo(target);
                 return;
             }
@@ -905,8 +1107,102 @@ namespace AICompanion.NewUI
             ReleaseWallpaper();
             if (_poolMask != null)
                 Destroy(_poolMask);
+            DisposeLit();
             if (_canvas != null)
                 Destroy(_canvas.gameObject);
+        }
+
+        /// <summary>JUH-259: <c>--room-shots=&lt;folder&gt;</c> takes the day and night, old and new screenshots and quits.</summary>
+        static string ShotsDirectory(string[] args)
+        {
+            for (var i = 0; i < args.Length; i++)
+            {
+                var arg = args[i];
+                if (arg.StartsWith(ShotsFlag + "=", StringComparison.OrdinalIgnoreCase))
+                    return arg.Substring(ShotsFlag.Length + 1).Trim('"');
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// JUH-259, a test hook for the side-by-side comparison (synthetic clicks don't open the door,
+        /// JUH-253): opens the room, holds both figures still in the lamp's corner, and saves the
+        /// room window at midday and in the evening with the old layers and the new lit look. The
+        /// saved lighting switch isn't changed.
+        /// </summary>
+        IEnumerator TakeShots(string folder)
+        {
+            Directory.CreateDirectory(folder);
+            yield return new WaitForSecondsRealtime(5f);
+            Open();
+            while (_built && !_door.IsOpen)
+                yield return null;
+            if (!_built)
+                yield break;
+
+            _holdFigures = true;
+            _herWalk.Place(FreeNear(new RoomTile(4, 2)), RoomFacing.Down);
+            _playerWalk.Place(FreeNear(new RoomTile(7, 5)), RoomFacing.Up);
+            var saved = _lighting;
+            var hours = new[] { 12.5f, 21.5f };
+            var names = new[] { "day", "night" };
+            for (var h = 0; h < hours.Length; h++)
+            {
+                for (var m = 0; m < 2; m++)
+                {
+                    var mode = m == 0 ? RoomLightingMode.Layers : RoomLightingMode.Lit;
+                    _hourOverride = hours[h];
+                    SetLighting(mode, false);
+                    yield return new WaitForSecondsRealtime(0.6f);
+                    yield return new WaitForEndOfFrame();
+                    SaveShot(Path.Combine(folder, "her-room-" + names[h] + "-" + (m == 0 ? "old" : "new") + ".png"));
+                }
+            }
+
+            _hourOverride = -1f;
+            _holdFigures = false;
+            SetLighting(saved, false);
+            Debug.Log("Her room: screenshots saved to " + folder + ".");
+            yield return new WaitForSecondsRealtime(0.5f);
+            Application.Quit();
+        }
+
+        RoomTile FreeNear(RoomTile wanted)
+        {
+            for (var r = 0; r < 6; r++)
+            {
+                for (var dy = -r; dy <= r; dy++)
+                {
+                    for (var dx = -r; dx <= r; dx++)
+                    {
+                        var tile = new RoomTile(wanted.X + dx, wanted.Y + dy);
+                        if (_layout.IsFree(tile))
+                            return tile;
+                    }
+                }
+            }
+
+            return _layout.HerEntry;
+        }
+
+        void SaveShot(string path)
+        {
+            var shot = ScreenCapture.CaptureScreenshotAsTexture();
+            var x = Mathf.Clamp(Mathf.RoundToInt(_frameRect.x), 0, shot.width - 1);
+            var y = Mathf.Clamp(Mathf.RoundToInt(Screen.height - _frameRect.yMax), 0, shot.height - 1);
+            var w = Mathf.Clamp(Mathf.RoundToInt(_frameRect.width), 1, shot.width - x);
+            var h = Mathf.Clamp(Mathf.RoundToInt(_frameRect.height), 1, shot.height - y);
+            var crop = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            var pixels = shot.GetPixels(x, y, w, h);
+            for (var i = 0; i < pixels.Length; i++)
+                pixels[i].a = 1f;
+            crop.SetPixels(pixels);
+            crop.Apply(false);
+            File.WriteAllBytes(path, crop.EncodeToPNG());
+            Destroy(crop);
+            Destroy(shot);
+            Debug.Log("Her room: saved " + path);
         }
     }
 }
