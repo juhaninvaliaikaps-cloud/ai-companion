@@ -150,6 +150,26 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void ShortDaylight_RampsOverlapWithoutALampStep()
+        {
+            var shortDay = RoomDaylight.ForDate(Winter, 67.3, 25.7, HelsinkiWinter);
+            Assert.Less(shortDay.SunsetHour - shortDay.SunriseHour, 1d, "under an hour of daylight");
+            var edge = (float)(shortDay.SunriseHour + 0.5d);
+            var before = RoomClock.AtHour(edge - 0.001f, shortDay);
+            var after = RoomClock.AtHour(edge + 0.001f, shortDay);
+            Assert.Less(Math.Abs(before.Lamp - after.Lamp), 0.05f,
+                "morning and sunset ramps overlap without a step");
+
+            var veryShort = RoomDaylight.ForDate(Winter, 67.36, 25.7, HelsinkiWinter);
+            Assert.Less(veryShort.SunsetHour - veryShort.SunriseHour, 0.5d, "under half an hour of daylight");
+            var shortEdge = (float)(veryShort.SunriseHour + 0.5d);
+            var shortBefore = RoomClock.AtHour(shortEdge - 0.001f, veryShort);
+            var shortAfter = RoomClock.AtHour(shortEdge + 0.001f, veryShort);
+            Assert.Less(Math.Abs(shortBefore.Lamp - shortAfter.Lamp), 0.05f,
+                "the half-hour ramp handover is continuous");
+        }
+
+        [Test]
         public void DawnKeepsTheLampOnUntilTheSkyIsBright()
         {
             var winter = RoomDaylight.ForDate(Winter, 60.17, 24.94, HelsinkiWinter);

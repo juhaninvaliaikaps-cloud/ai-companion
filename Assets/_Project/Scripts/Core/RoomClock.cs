@@ -174,40 +174,39 @@ namespace AICompanion.Core
         }
 
         /// <summary>
-        /// The lamp stays on through the dark morning and fades across the dawn shoulder: it
-        /// reaches zero about half an hour after sunrise, never before the sky brightens.
+        /// The lamp stays on through the dark morning and fades across the dawn shoulder. Both
+        /// bounded ramps are evaluated and the greater one is used, so a very short daylight
+        /// period cannot make the sunset ramp take over with a step when the morning ramp ends.
         /// </summary>
         static float LampFor(float hour, RoomSun sun)
         {
             var lamp = 0f;
             var any = false;
-            var inDaylight = false;
             for (var offset = -1; offset <= 1; offset++)
             {
                 var span = SpanFor(sun, offset);
                 if (!span.HasSunrise)
                     continue;
+                var next = SpanFor(sun, offset + 1);
                 var rise = (float)span.Rise;
                 var set = (float)span.Set;
+                var nextRise = next.HasSunrise ? (float)next.Rise : set + 24f;
                 if (hour >= rise && hour <= set)
-                {
                     any = true;
-                    inDaylight = true;
-                    if (hour < rise + 0.5f)
-                    {
-                        var t = Mathf.Clamp01((hour - (rise - 1.5f)) / 2f);
-                        lamp = Mathf.Max(lamp, 1f - Smooth(0f, 1f, t));
-                    }
-                    else if (hour >= set - 0.5f)
-                    {
-                        lamp = Mathf.Max(lamp, Mathf.Clamp01((hour - (set - 0.5f)) / 0.5f));
-                    }
-                }
-                else if (!inDaylight && hour >= rise - 1.5f && hour < rise)
+
+                if (hour >= rise - 1.5f && hour <= rise + 0.5f)
                 {
                     any = true;
                     var t = Mathf.Clamp01((hour - (rise - 1.5f)) / 2f);
                     lamp = Mathf.Max(lamp, 1f - Smooth(0f, 1f, t));
+                }
+
+                var nightEnd = Mathf.Max(set, nextRise - 1.5f);
+                if (hour >= set - 0.5f && hour <= nightEnd)
+                {
+                    any = true;
+                    var t = Mathf.Clamp01((hour - (set - 0.5f)) / 0.5f);
+                    lamp = Mathf.Max(lamp, t);
                 }
             }
 
