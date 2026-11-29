@@ -22,6 +22,7 @@ namespace AICompanion.NewUI
         static readonly int Light1ColorId = Shader.PropertyToID("_HerRoomLight1Color");
         static readonly int HearthPosId = Shader.PropertyToID("_HerRoomHearthPos");
         static readonly int HearthColorId = Shader.PropertyToID("_HerRoomHearthColor");
+        static readonly int AspectId = Shader.PropertyToID("_HerRoomAspect");
         static readonly int SunPatchId = Shader.PropertyToID("_HerRoomSunPatch");
         static readonly int SunWidthId = Shader.PropertyToID("_HerRoomSunWidth");
         static readonly int LumaStrengthId = Shader.PropertyToID("_LumaStrength");
@@ -135,18 +136,22 @@ namespace AICompanion.NewUI
             Shader.SetGlobalVector(SunWidthId, new Vector4(nearHalfWidth * widthScale, farHalfWidth * widthScale, 0f, 0f));
         }
 
+        /// <summary>JUH-266: the fireplace, the third light (<see cref="RoomLitLights.Hearth"/>; intensity 0 when it's out).</summary>
+        public static void SetHearth(RoomPointLight hearth)
+        {
+            Shader.SetGlobalVector(HearthPosId, hearth.PositionRadius);
+            Shader.SetGlobalVector(HearthColorId, hearth.ColorIntensity);
+        }
+
         /// <summary>
         /// The matrix from world space to room fractions (x right, y down from the top left) for the
         /// room's content rect. Set every frame, since the window moves, grows with the door and resizes.
+        /// JUH-266: also the room's width over its height (<paramref name="aspect"/>), so the lamp
+        /// and the fire fall off round in the wide room.
         /// </summary>
-        public static void SetHearth(Vector2 point, float intensity)
+        public static void SetRoom(RectTransform content, float aspect)
         {
-            Shader.SetGlobalVector(HearthPosId, new Vector4(point.x, point.y, 0.12f, 0.24f));
-            Shader.SetGlobalVector(HearthColorId, new Vector4(intensity * 0.9f, intensity * 0.35f, intensity * 0.11f, 0f));
-        }
-
-        public static void SetRoom(RectTransform content)
-        {
+            Shader.SetGlobalFloat(AspectId, aspect > 0f ? aspect : 1f);
             var r = content.rect;
             var w = Mathf.Max(1e-4f, r.width);
             var h = Mathf.Max(1e-4f, r.height);

@@ -43,6 +43,13 @@ namespace AICompanion.NewUI
         /// <summary>A 256 px character frame drawn at this fraction of the room's side (256 of the shell's 1024 px).</summary>
         const float FigureFrame = 256f / RoomLayout.V2Height;
         const float ArtAspect = (float)RoomLayout.V2Width / RoomLayout.V2Height;
+
+        /// <summary>
+        /// JUH-266: the aspect the lit shader measures light distances with. 1 keeps the lamp and the
+        /// fire as approved in the playtest (measured in room fractions, so 1.42 times wider than tall);
+        /// <see cref="ArtAspect"/> makes them round (narrower sideways). Jussi to choose by eye.
+        /// </summary>
+        const float LightAspect = 1f;
         const string RoomArt = "HerRoom/v2/";
 
         /// <summary>How often the lighting is worked out again from the clock (it changes slowly).</summary>
@@ -114,6 +121,10 @@ namespace AICompanion.NewUI
         bool _holdFigures;
         RoomPointLight _mainLight;
         bool _hasMainLight;
+        // JUH-266: the lamp, the sun and the fire as last worked out, for choosing the light her shadow falls from.
+        RoomPointLight _lampLight;
+        RoomPointLight _sunLight;
+        RoomPointLight _hearthLight;
 
         Texture2D _shellTexture;
         Texture2D _poolMask;
@@ -851,6 +862,8 @@ namespace AICompanion.NewUI
                 _shotSun = sun;
                 _shotSunIntensity = sunLight.Intensity;
                 _shotLamp = lampLight.Intensity;
+                _lampLight = lampLight;
+                _sunLight = sunLight;
                 _hasMainLight = RoomLitLights.Main(lampLight, sunLight, out _mainLight);
                 _shadePool.enabled = false;
                 _shadePlain.enabled = false;
@@ -876,8 +889,10 @@ namespace AICompanion.NewUI
             _fireGlow.enabled = _fireGlow.texture != null && _fireOn && !LitOn;
             if (_fireGlow.enabled)
                 _fireGlow.color = new Color(1f, 1f, 1f, 0.5f * intensity);
+            // JUH-266: kept as a light, so her shadow can fall away from the fire when it's the main light.
+            _hearthLight = RoomLitLights.Hearth(RoomLayout.V2Hearth, intensity);
             if (LitOn)
-                HerRoomLitShading.SetHearth(RoomLayout.V2Hearth, intensity);
+                HerRoomLitShading.SetHearth(_hearthLight);
         }
 
         /// <summary>Where the window and the door go: centred in the visible part of Happi's window.</summary>
@@ -889,7 +904,9 @@ namespace AICompanion.NewUI
             var pad = Padding * _scale;
             var title = TitleHeight * _scale;
             var maxWidth = Mathf.Max(1f, Mathf.Min(area.width - 2f * pad, (area.height - title - 2f * pad) * ArtAspect));
-            var artWidth = RoomWindowSize.Clamp(_wantedSide * _scale * ArtAspect, maxWidth);
+            // JUH-266: the saved size, its default and the minimum are the room's height (as in v1);
+            // the width follows from the art's aspect.
+            var artWidth = RoomWindowSize.Width(_wantedSide * _scale, maxWidth, ArtAspect);
 
             // JUH-239: leave space beside the room for the chat box when it shows (shrinking the
             // room down to its minimum if needed); otherwise the chat box sits over its lower edge.
@@ -1015,12 +1032,14 @@ namespace AICompanion.NewUI
 
             if (!LitOn)
                 return;
-            HerRoomLitShading.SetRoom(_content);
+            HerRoomLitShading.SetRoom(_content, LightAspect);
             _lit.Sync();
             if (_herShadow == null)
                 return;
 
             var feet = new Vector2(her.anchorMin.x, 1f - her.anchorMin.y);
+            // JUH-266: by the hearth on a winter evening the fire, not the lamp, throws her shadow.
+            _hasMainLight = RoomLitLights.Main(_lampLight, _sunLight, _hearthLight, feet, LightAspect, out _mainLight);
             var asleep = _routine != null && _routine.Doing == RoomActivity.Sleep && !_herWalk.Walking;
             var alpha = _hasMainLight && !asleep ? RoomLitLights.ShadowAlpha(_mainLight, feet) : 0f;
             if (alpha <= 0.001f)

@@ -48,6 +48,7 @@ Shader "Happi/UI/HerRoomLit"
             float4 _HerRoomLight1Color;
             float4 _HerRoomHearthPos;
             float4 _HerRoomHearthColor;
+            float _HerRoomAspect;       // JUH-266: the room's width over its height (v2: 1494 / 1052), so point lights fall off round
             float4 _HerRoomSunPatch;    // its patch on the floor: xy = near end (under the window), zw = far end
             float4 _HerRoomSunWidth;    // x = half-width at the near end, y = at the far end
 
@@ -96,11 +97,16 @@ Shader "Happi/UI/HerRoomLit"
 
             half3 PointLight(float4 light, float4 color, float2 room, half3 normal)
             {
-                // Into the picture's tangent space: room y goes down, texture y goes up.
-                float3 toLight = float3(light.x - room.x, room.y - light.y, light.z);
+                // A light that was never set (radius 0) adds nothing.
+                if (light.w <= 0)
+                    return 0;
+                // Into the picture's tangent space: room y goes down, texture y goes up. JUH-266: x is
+                // measured in heights (times the room's aspect), so the lamp and the fire fall off round
+                // in the wide room instead of 1.42 times wider than tall. Unset (0) counts as square.
+                float aspect = _HerRoomAspect > 0 ? _HerRoomAspect : 1;
+                float3 toLight = float3((light.x - room.x) * aspect, room.y - light.y, light.z);
                 float flat = length(toLight.xy);
-                float radius = max(light.w, 1e-4);
-                float t = saturate(1 - (flat / radius) * (flat / radius));
+                float t = saturate(1 - (flat / light.w) * (flat / light.w));
                 float falloff = t * t;
                 return color.rgb * falloff * Wrapped(normal, toLight);
             }

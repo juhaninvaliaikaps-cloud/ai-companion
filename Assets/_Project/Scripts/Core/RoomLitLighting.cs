@@ -291,6 +291,66 @@ namespace AICompanion.Core
         }
 
         /// <summary>
+        /// JUH-266: with the fireplace too. The fire throws her shadow when it lights her feet more
+        /// than the lamp does there (both fall off with distance) and more than the sun; otherwise
+        /// it's the lamp or the sun as before. <paramref name="aspect"/> is the room's width over its
+        /// height, so distances are measured as the shader measures them.
+        /// </summary>
+        public static bool Main(RoomPointLight lamp, RoomPointLight sun, RoomPointLight fire, Vector2 feet, float aspect,
+            out RoomPointLight main)
+        {
+            var on = Main(lamp, sun, out main);
+            if (!fire.On)
+                return on;
+            var atFeet = AtFeet(fire, feet, aspect);
+            if (atFeet > AtFeet(lamp, feet, aspect) && atFeet > sun.Intensity)
+            {
+                main = fire;
+                return true;
+            }
+
+            return on;
+        }
+
+        /// <summary>How strongly a point light lights her feet: its intensity times the shader's falloff.</summary>
+        public static float AtFeet(RoomPointLight light, Vector2 feet, float aspect)
+        {
+            if (!light.On)
+                return 0f;
+            return light.Intensity * Falloff(Distance(feet, new Vector2(light.Position.x, light.Position.y), aspect), light.Radius);
+        }
+
+        /// <summary>JUH-266: a distance in room heights (x times the room's aspect), as the lit shader measures it.</summary>
+        public static float Distance(Vector2 a, Vector2 b, float aspect)
+        {
+            var dx = (a.x - b.x) * (aspect > 0f ? aspect : 1f);
+            var dy = a.y - b.y;
+            return Mathf.Sqrt(dx * dx + dy * dy);
+        }
+
+        /// <summary>JUH-266: the fire's colour (warm orange), height over the hearth, reach, and her shadow's length by it.</summary>
+        static readonly Color HearthColor = new Color(0.9f, 0.35f, 0.11f, 1f);
+        public const float HearthHeight = 0.12f;
+        public const float HearthRadius = 0.24f;
+        public const float HearthShadow = 0.4f;
+
+        /// <summary>
+        /// JUH-266: the fireplace as a light at <paramref name="hearth"/> (room fraction, y down), at
+        /// this strength (its flicker; 0 when the fire is out).
+        /// </summary>
+        public static RoomPointLight Hearth(Vector2 hearth, float intensity)
+        {
+            return new RoomPointLight
+            {
+                Position = new Vector3(hearth.x, hearth.y, HearthHeight),
+                Color = HearthColor,
+                Radius = HearthRadius,
+                Intensity = Mathf.Max(0f, intensity),
+                Shadow = HearthShadow,
+            };
+        }
+
+        /// <summary>
         /// The falloff the shader uses: 1 at the light, 0 at its radius, smooth (squared both ways).
         /// <paramref name="distance"/> is in room fractions on the picture plane.
         /// </summary>
