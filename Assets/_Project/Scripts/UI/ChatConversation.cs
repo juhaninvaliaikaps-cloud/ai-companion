@@ -375,6 +375,7 @@ namespace AICompanion.UI
         public ChatRequest BuildRequest(string systemPrompt, float temperature, int maxTokens, bool includeLocalOnly)
         {
             var messages = new List<ChatMessage>();
+            List<KeyValuePair<string, IReadOnlyList<ChatMemoryLink>>> links = null;
             var first = Math.Max(0, HistoryStart);
             for (var i = first; i < _lines.Count; i++)
             {
@@ -386,6 +387,11 @@ namespace AICompanion.UI
 
                 var role = line.Kind == ChatLineKind.Assistant ? ChatRole.Assistant : ChatRole.User;
                 messages.Add(new ChatMessage(role, line.Text));
+                if (role == ChatRole.Assistant && line.MemoryLinks != null && line.MemoryLinks.Count > 0)
+                {
+                    links ??= new List<KeyValuePair<string, IReadOnlyList<ChatMemoryLink>>>();
+                    links.Add(new KeyValuePair<string, IReadOnlyList<ChatMemoryLink>>(line.Text, line.MemoryLinks));
+                }
             }
 
             while (messages.Count > _maxMessages || (messages.Count > 1 && Count(messages) > _maxCharacters))
@@ -398,6 +404,7 @@ namespace AICompanion.UI
                 MaxTokens = maxTokens,
                 Messages = messages,
                 Roleplay = true,
+                HistoryMemoryLinks = links,
             };
             return request;
         }
@@ -617,6 +624,9 @@ namespace AICompanion.UI
         public string ClashAllowedId = string.Empty;
         public int ClashTurn;
         ChatMemorySources _memorySources;
+        // JUH-221: what the user said this session; a detail they said is not a recollection.
+        readonly List<string> _sessionUserTexts = new List<string>();
+        MemoryCiteStreamFilter _citeFilter;
 
         CueStreamFilter _filter;
         TemperamentClashStreamFilter _clashFilter;
@@ -653,6 +663,8 @@ namespace AICompanion.UI
             var generation = _conversation.Generation;
             _generation = generation;
             _memorySources = null;
+            if (!string.IsNullOrWhiteSpace(userText))
+                _sessionUserTexts.Add(userText);
             if (IncludeMemoryLinks && (options == null || !options.Ephemeral && !options.SingleTurn))
                 request.MemorySources = sources =>
                 {
@@ -661,6 +673,7 @@ namespace AICompanion.UI
                 };
             _filter = new CueStreamFilter();
             _clashFilter = new TemperamentClashStreamFilter();
+            _citeFilter = new MemoryCiteStreamFilter();
             _sawPiece = false;
             LastCue = AnimationCueParser.NeutralCue;
             LastCueTag = string.Empty;
@@ -681,8 +694,9 @@ namespace AICompanion.UI
                     if (shown.Length == 0)
                         return;
 
-                    // JUH-246: hide clash markers before either the transcript or TTS sees them.
-                    var visible = _clashFilter.Push(shown);
+                    // JUH-246 and JUH-221: hide clash markers, then memory citation markers,
+                    // before either the transcript or TTS sees them.
+                    var visible = _citeFilter.Push(_clashFilter.Push(shown));
                     if (visible.Length == 0)
                         return;
                     _conversation.PushDelta(generation, visible);
@@ -756,20 +770,22 @@ namespace AICompanion.UI
                     _filter.Push(result.Text);
                 }
 
+                // JUH-246 and JUH-221: the cue tail goes through both marker filters and both flush,
+                // so a marker split between the streamed pieces and the tail never shows.
                 var tail = _filter.Flush();
-                if (tail.Length > 0 && !result.Ok)
-                    _conversation.PushDelta(_generation, tail);
+                var rest = _citeFilter.Push(_clashFilter.Push(tail) + _clashFilter.Flush()) + _citeFilter.Flush();
+                if (rest.Length > 0)
+                    _conversation.PushDelta(_generation, rest);
 
                 if (result.Ok)
                 {
-                    var visible = TemperamentClashMarkup.Strip(_filter.Text, out var clash);
+                    var spans = new List<MemoryCiteSpan>();
+                    var visible = MemoryCiteMarkup.Strip(TemperamentClashMarkup.Strip(_filter.Text, out var clash), spans);
                     if (clash != null && !string.Equals(clash.clashId, ClashAllowedId, StringComparison.Ordinal))
                         clash = null;
-                    // JUH-246: flush the held clash text through the same filter, including a
-                    // marker that was split between the streamed pieces and the cue tail.
-                    var rest = _clashFilter.Push(tail) + _clashFilter.Flush();
-                    if (rest.Length > 0)
-                        _conversation.PushDelta(_generation, rest);
+                    // A memory marker nested inside the clash span is not part of its phrase.
+                    if (clash != null)
+                        clash.phrase = MemoryCiteMarkup.Strip(clash.phrase, null);
 
                     if (!_sawPiece)
                     {
@@ -785,7 +801,14 @@ namespace AICompanion.UI
                     LastCueTag = _filter.RawTag;
                     LastCueStatus = _filter.Status;
                     CueSerial++;
-                    var links = _memorySources?.Verify(visible, LastCue.Memory, LastCue.Memory2);
+                    Action<string> trace = ChatMemorySources.TraceEnabled
+                        ? message => UnityEngine.Debug.Log($"Memory trace turn {_generation}: {message}")
+                        : null;
+                    if (spans.Count > 0 && _memorySources == null)
+                        trace?.Invoke("inline: span written but no sources were offered");
+                    var links = _memorySources?.Verify(visible, spans, _sessionUserTexts, trace);
+                    if (_memorySources != null)
+                        UnityEngine.Debug.Log($"Memory links: {_memorySources.Count} offered, {links?.Length ?? 0} verified.");
                     if (clash != null)
                     {
                         var all = links == null
@@ -797,11 +820,13 @@ namespace AICompanion.UI
                             TemperamentClashHistory.MarkShown(ClashPersonaId, clash.clashId, ClashTurn);
                     }
 
-                    _conversation.ReplaceStreamingAssistant(_generation, visible, links);
+                    var attached = _conversation.ReplaceStreamingAssistant(_generation, visible, links);
+                    trace?.Invoke($"transcript attachment {(attached ? "accepted" : "rejected")}, {links?.Length ?? 0} links");
                     result = ChatResult.Success(visible);
                 }
             }
 
+            _memorySources = null;
             _conversation.Complete(result);
             return result;
         }

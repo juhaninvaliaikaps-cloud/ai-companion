@@ -40,9 +40,13 @@ Entries can also carry her world (JUH-117): `origin`, `horizon`, `happenedAtUtc`
 
 Memory retrieval searches the user's message before chat adds its animation and relationship instructions. Those instructions still go to the chat model.
 
-Ribbon includes temporary references beside the facts and timeline entries selected for a conversational reply. When Happi uses a detail, she can identify the entry and quote the short phrase in her final animation cue. The app shows at most two links after the reply. A link requires a reference from that turn and a unique, exact phrase with a matching detail. Cue metadata stays out of the displayed or spoken reply and future chat prompts.
+Ribbon includes temporary references (r1, r2, ...) beside the facts and timeline entries selected for a conversational reply. When Happi uses one, she wraps the words that recall it as she writes them: `[[mem:r1]]your teal Vespa[[/mem]]` (JUH-221). On the local route the newest user message also gets a one-line reminder, only when references were offered. The markers are removed while the reply streams (`MemoryCiteStreamFilter`), so they never reach the chat, speech, saved history or later prompts.
 
-Hover a highlighted phrase or focus its message to preview the recalled detail. Activate the phrase to open the exact saved item in Profile → Memories. Saved chat keeps the local reference and phrase, with the current memory looked up again when used. A missing, closed, or inaccessible item has no active link. Private memory links are available only in Private mode.
+`ChatMemorySources.Verify` accepts at most two citations. A citation needs a valid reference for this turn, a phrase that appears once in the reply, and a distinctive word shared with the cited entry. It is rejected when another offered entry matches the same words as well. The word must also not appear in the user's messages this session (since the app started): hearing is not recall, and a miss is better than a false gold link. There is no link without a citation.
+
+On the local route, earlier replies keep their citations in the request (`ChatRequest.HistoryMemoryLinks`, `MemoryChatProvider.WithHistoryCitations`), renumbered to this turn's references, so the model keeps seeing itself cite. A link whose entry is not offered in this turn stays plain text. The saved transcript stays clean.
+
+Hover a gold, underlined phrase or focus its message to preview the recalled detail. Activate the phrase to open the exact saved item in Profile → Memories. Saved chat keeps the local reference and phrase, with the current memory looked up again when used. A missing, closed, or inaccessible item has no active link. Private memory links are available only in Private mode.
 
 ### Relationship timeline retrieval (JUH-141)
 

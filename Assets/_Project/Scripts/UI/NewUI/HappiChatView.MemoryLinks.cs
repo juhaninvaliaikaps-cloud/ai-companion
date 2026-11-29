@@ -16,6 +16,7 @@ namespace AICompanion.NewUI
         bool _memoryPrivate;
         int _memoryRevision = -1;
         HappiMemoryLinkInput _memoryPreviewOwner;
+        ChatLine _lastTracedMemoryLine;
 
         void SyncMemoryLinkContext()
         {
@@ -73,7 +74,7 @@ namespace AICompanion.NewUI
                 if (links[index].clash)
                     output.Append("<color=#f5c542>");
                 else
-                    output.Append("<color=#8eeaff><u>");
+                    output.Append("<color=").Append(ChatLineColors.Gold).Append("><u>");
                 output.Append(HappiUiKit.Literal(phrase));
                 output.Append(links[index].clash ? "</color></link>" : "</u></color></link>");
                 atEnd = at + phrase.Length;
@@ -84,6 +85,11 @@ namespace AICompanion.NewUI
         {
             var links = line?.MemoryLinks;
             var interactive = links != null && text.text.IndexOf("<link=", System.StringComparison.Ordinal) >= 0;
+            if (ChatMemorySources.TraceEnabled && links != null && !ReferenceEquals(line, _lastTracedMemoryLine))
+            {
+                _lastTracedMemoryLine = line;
+                Debug.Log($"Memory trace render: {links.Count} transcript links, markup {(interactive ? "present" : "absent")}");
+            }
             var input = text.GetComponent<HappiMemoryLinkInput>();
             if (interactive && input == null)
                 input = text.gameObject.AddComponent<HappiMemoryLinkInput>();

@@ -10,8 +10,9 @@ namespace AICompanion.Memory
 {
     /// <summary>
     /// Adds remembered facts to the system prompt of any provider, and keeps
-    /// private-mode memories away from the cloud. The inner provider is untouched;
-    /// only the <see cref="ChatRequest.SystemPrompt"/> grows.
+    /// private-mode memories away from the cloud. Ribbon requests with retrieved
+    /// sources ask for inline [[mem:rN]] citations; on the local route the outgoing
+    /// user message also gets a one-line reminder.
     /// </summary>
     public sealed class MemoryChatProvider : IChatProvider
     {
@@ -172,18 +173,24 @@ namespace AICompanion.Memory
                 builder.Append(timelineBlock);
             }
 
+            var messages = request.Messages;
             if (sources != null && sources.Count > 0)
             {
                 request.MemorySources(sources);
-                builder.Append("\n\nIf your reply actually uses a numbered recollection above, add memory=\"r1|exact short phrase from your reply\" ")
-                    .Append("to the final animation tag, substituting the matching reference and verbatim reply phrase. ")
-                    .Append("Use memory2 for a second recollection. Keep aliases out of your dialogue and leave these attributes out when no recollection was used.");
+                builder.Append("\n\n").Append(InlineCiteInstruction);
+                // Local models follow the newest turn more than the system prompt (JUH-122).
+                // Earlier replies keep their citations on the local route only; the transcript stays clean.
+                if (IsLocal)
+                {
+                    messages = WithHistoryCitations(messages, request.HistoryMemoryLinks, sources);
+                    messages = WithReminder(messages, InlineCiteReminder);
+                }
             }
 
             return new ChatRequest
             {
                 SystemPrompt = builder.ToString(),
-                Messages = request.Messages,
+                Messages = messages,
                 Model = request.Model,
                 Temperature = request.Temperature,
                 MaxTokens = request.MaxTokens,
@@ -193,7 +200,79 @@ namespace AICompanion.Memory
                 NoMemory = request.NoMemory,
                 Roleplay = request.Roleplay,
                 MemoryQuery = request.MemoryQuery,
+                HistoryMemoryLinks = request.HistoryMemoryLinks,
             };
+        }
+
+        /// <summary>JUH-221: the model marks recalled words as it writes them.</summary>
+        public const string InlineCiteInstruction =
+            "When your reply uses a numbered recollection above, wrap the few words that recall it in a marker with that recollection's alias, " +
+            "for example [[mem:r1]]the words you say[[/mem]]. Wrap at most two places, only words that come from a recollection, and never anything the user just told you.";
+
+        /// <summary>The short line on the newest user message, local route only, when recollections were offered.</summary>
+        public const string InlineCiteReminder =
+            "(If you recall one of the numbered recollections, wrap those words like [[mem:r1]]the words[[/mem]].)";
+
+        /// <summary>
+        /// JUH-221: earlier replies keep their citations in the request, renumbered to this turn's
+        /// aliases, so the model sees itself citing. A link whose entry is not offered now stays plain.
+        /// </summary>
+        public static List<ChatMessage> WithHistoryCitations(List<ChatMessage> messages,
+            List<KeyValuePair<string, IReadOnlyList<AICompanion.Core.ChatMemoryLink>>> history,
+            AICompanion.Core.ChatMemorySources sources)
+        {
+            if (messages == null || history == null || history.Count == 0 || sources == null || sources.Count == 0)
+                return messages;
+            List<ChatMessage> outgoing = null;
+            for (var i = 0; i < messages.Count; i++)
+            {
+                var message = messages[i];
+                if (message.Role != ChatRole.Assistant)
+                    continue;
+                var marked = Mark(message.Content, history, sources);
+                if (ReferenceEquals(marked, message.Content))
+                    continue;
+                outgoing ??= new List<ChatMessage>(messages);
+                outgoing[i] = new ChatMessage(ChatRole.Assistant, marked);
+            }
+            return outgoing ?? messages;
+        }
+
+        static string Mark(string content, List<KeyValuePair<string, IReadOnlyList<AICompanion.Core.ChatMemoryLink>>> history,
+            AICompanion.Core.ChatMemorySources sources)
+        {
+            foreach (var pair in history)
+            {
+                if (!string.Equals(pair.Key, content, StringComparison.Ordinal) || pair.Value == null)
+                    continue;
+                var text = content;
+                foreach (var link in pair.Value)
+                {
+                    var alias = sources.AliasOf(link);
+                    var at = alias > 0 ? AICompanion.Core.ChatMemoryLink.UniquePosition(text, link.phrase) : -1;
+                    if (at < 0)
+                        continue;
+                    text = text.Substring(0, at) + AICompanion.Core.MemoryCiteMarkup.Open + "r" + alias + "]]" + link.phrase
+                        + AICompanion.Core.MemoryCiteMarkup.Close + text.Substring(at + link.phrase.Length);
+                }
+                return string.Equals(text, content, StringComparison.Ordinal) ? content : text;
+            }
+            return content;
+        }
+
+        static List<ChatMessage> WithReminder(List<ChatMessage> messages, string reminder)
+        {
+            if (messages == null)
+                return null;
+            for (var i = messages.Count - 1; i >= 0; i--)
+            {
+                if (messages[i].Role != ChatRole.User)
+                    continue;
+                var outgoing = new List<ChatMessage>(messages);
+                outgoing[i] = new ChatMessage(ChatRole.User, messages[i].Content + "\n\n" + reminder);
+                return outgoing;
+            }
+            return messages;
         }
 
         /// <summary>The user message before the latest one, or empty.</summary>
