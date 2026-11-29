@@ -20,6 +20,12 @@ namespace AICompanion.Core
 
         public RoomHobby Hobby;
 
+        /// <summary>The piece she uses or heads for (the slot's catalogue id; the v2 room reads on the bed or by the fireplace), or null.</summary>
+        public string HerPiece;
+
+        /// <summary>Her bedtime by the room clock (<see cref="RoomBedtime"/>), for the model's room actions.</summary>
+        public bool Night;
+
         /// <summary>The latest event (<see cref="RoomNotice"/>), when it happened, and where he sat for a sit-down.</summary>
         public RoomEvent Event;
         public float EventAt;
@@ -102,9 +108,9 @@ namespace AICompanion.Core
             if (s.HerHeading == RoomActivity.SitWithYou)
                 return "You are walking over to sit beside the user on the rug.";
             if (s.HerHeading != RoomActivity.None)
-                return "You are on your way to " + Destination(s.HerHeading, s.Hobby) + ".";
+                return "You are on your way to " + Destination(s.HerHeading, s.Hobby, s.HerPiece) + ".";
             if (s.HerDoing != RoomActivity.None && !s.HerWalking)
-                return "You are " + Doing(s.HerDoing, s.Hobby) + ".";
+                return "You are " + Doing(s.HerDoing, s.Hobby, s.HerPiece) + ".";
             if (s.HerWalking)
                 return "You are walking around your room.";
             return "You are standing in your room.";
@@ -142,20 +148,29 @@ namespace AICompanion.Core
                     return "The user just sat down on the rug; you noticed, but chose to stay where you are.";
                 case RoomEvent.BedtimeStayed:
                     return "The user just sat down on the rug, but it's your bedtime, so you stay in bed.";
+                case RoomEvent.SheAccepted:
+                    return "The user asked you to come and sit with them, and you are coming over.";
+                case RoomEvent.InviteMissedMoved:
+                    return "You meant to come and sit with the user, but they had already got up.";
+                case RoomEvent.InviteMissedBedtime:
+                    return "You meant to come and sit with the user, but it's your bedtime, so you stay in bed.";
                 default:
                     return string.Empty;
             }
         }
 
         /// <summary>What she is doing, after "You are".</summary>
-        public static string Doing(RoomActivity activity, RoomHobby hobby)
+        public static string Doing(RoomActivity activity, RoomHobby hobby, string piece = null)
         {
             switch (activity)
             {
                 case RoomActivity.Sit:
                     return "sitting on the rug";
                 case RoomActivity.Read:
-                    return "reading on your pouf";
+                    return "reading " + ReadingPlace(piece);
+                case RoomActivity.HearthSit:
+                case RoomActivity.HearthSitRed:
+                    return "sitting on a cushion by the fireplace";
                 case RoomActivity.UsePc:
                     return "at your desk, using your PC";
                 case RoomActivity.LookWindow:
@@ -173,14 +188,14 @@ namespace AICompanion.Core
             }
         }
 
-        static string Destination(RoomActivity activity, RoomHobby hobby)
+        static string Destination(RoomActivity activity, RoomHobby hobby, string piece)
         {
             switch (activity)
             {
                 case RoomActivity.Sit:
                     return "sit on the rug";
                 case RoomActivity.Read:
-                    return "read on your pouf";
+                    return "read " + ReadingPlace(piece);
                 case RoomActivity.UsePc:
                     return "your desk";
                 case RoomActivity.LookWindow:
@@ -192,6 +207,16 @@ namespace AICompanion.Core
                 default:
                     return "another spot";
             }
+        }
+
+        /// <summary>Where she reads: the v1 pouf, or in the v2 room her bed or a cushion by the fireplace.</summary>
+        static string ReadingPlace(string piece)
+        {
+            if (piece == "room_bed")
+                return "on your bed";
+            if (!string.IsNullOrEmpty(piece) && piece.StartsWith("room_hearth_cushion", System.StringComparison.Ordinal))
+                return "on a cushion by the fireplace";
+            return "on your pouf";
         }
 
         static string Seat(RoomActivity activity)

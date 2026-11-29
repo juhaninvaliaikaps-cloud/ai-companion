@@ -35,6 +35,40 @@ static class Program
                 continue;
             }
 
+            // JUH-250 phase 3: "--room-tags <file.json>" reads a JSON list of replies and prints, for
+            // each, the cue tag as the chat reads it (CueStreamFilter) and the room action in it.
+            if (args[i] == "--room-tags" && i + 1 < args.Length)
+            {
+                var replies = JsonSerializer.Deserialize<string[]>(File.ReadAllText(args[++i]));
+                var tags = new StringBuilder("[");
+                for (var r = 0; r < replies.Length; r++)
+                {
+                    var filter = new CueStreamFilter();
+                    filter.Push(replies[r] ?? string.Empty);
+                    filter.Flush();
+                    if (r > 0)
+                        tags.Append(',');
+                    tags.Append("{\"tag\":").Append(Quote(filter.RawTag ?? string.Empty))
+                        .Append(",\"action\":").Append(RoomModelActions.FromTag(filter.RawTag) == RoomModelAction.SitNearYou ? "true" : "false")
+                        .Append('}');
+                }
+
+                Console.OutputEncoding = Encoding.UTF8;
+                Console.WriteLine(tags.Append(']').ToString());
+                return 0;
+            }
+
+            // JUH-250: "room:<scene>" prints the production room snapshot for a synthetic scene
+            // (RoomSnapshot.Text) and the cue reminder it rides with.
+            if (args[i].StartsWith("room:", StringComparison.Ordinal))
+            {
+                if (!first)
+                    sb.Append(',');
+                first = false;
+                AppendRoom(sb, args[i]);
+                continue;
+            }
+
             // JUH-247: "adult:innocence=11,libido=50,desire=30,confidence=44" with the 18+ gate open.
             if (args[i].StartsWith("adult:", StringComparison.Ordinal))
             {
@@ -93,6 +127,52 @@ static class Program
         Console.OutputEncoding = Encoding.UTF8;
         Console.WriteLine(sb.Append(']').ToString());
         return 0;
+    }
+
+    /// <summary>
+    /// JUH-250: one synthetic Her Room scene, as the room view would publish it, and the snapshot
+    /// the chat turn carries (production text). Scenes: beside (they sit side by side on the rug,
+    /// she just sat down), piano (she plays, he sits on the rug across the room), asleep (bedtime,
+    /// he sat on the rug), reading (she reads on the pouf, he just sat on the rug and she stayed),
+    /// moved (she sits beside him; he moved there from her desk chair a moment ago).
+    /// </summary>
+    static void AppendRoom(StringBuilder sb, string key)
+    {
+        var scene = new RoomScene { Hobby = RoomHobby.Piano, EventAt = 100f };
+        switch (key.Substring("room:".Length))
+        {
+            case "beside":
+                scene.Her = RoomSlots.BesideYou; scene.HerDoing = RoomActivity.SitWithYou;
+                scene.Player = new RoomTile(6, 4); scene.PlayerDoing = RoomActivity.Sit;
+                scene.Event = RoomEvent.SheSatBeside;
+                break;
+            case "piano":
+                scene.Her = new RoomTile(8, 7); scene.HerDoing = RoomActivity.Hobby;
+                scene.Player = new RoomTile(6, 4); scene.PlayerDoing = RoomActivity.Sit;
+                scene.Event = RoomEvent.None;
+                break;
+            case "asleep":
+                scene.Her = RoomWander.BedSide; scene.HerDoing = RoomActivity.Sleep;
+                scene.Player = new RoomTile(6, 4); scene.PlayerDoing = RoomActivity.Sit;
+                scene.Event = RoomEvent.BedtimeStayed;
+                break;
+            case "reading":
+                scene.Her = new RoomTile(8, 4); scene.HerDoing = RoomActivity.Read;
+                scene.Player = new RoomTile(6, 4); scene.PlayerDoing = RoomActivity.Sit;
+                scene.Event = RoomEvent.SheStayed;
+                break;
+            case "moved":
+                scene.Her = RoomSlots.BesideYou; scene.HerDoing = RoomActivity.SitWithYou;
+                scene.Player = new RoomTile(6, 4); scene.PlayerDoing = RoomActivity.Sit;
+                scene.Event = RoomEvent.UserSat; scene.EventSeat = RoomActivity.Sit;
+                break;
+        }
+
+        sb.Append("{\"key\":").Append(Quote(key))
+          .Append(",\"snapshot\":").Append(Quote(RoomSnapshot.Text(scene, 110f)))
+          .Append(",\"reminder\":").Append(Quote(AnimationCueParser.TurnReminder))
+          .Append(",\"offer\":").Append(Quote(RoomModelActions.Offered(true, scene) ? RoomModelActions.Offer : string.Empty))
+          .Append('}');
     }
 
     /// <summary>

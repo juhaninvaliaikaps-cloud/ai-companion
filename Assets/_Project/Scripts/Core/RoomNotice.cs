@@ -58,6 +58,15 @@ namespace AICompanion.Core
 
         /// <summary>He sat on the rug at her bedtime: she stayed in (or went to) bed.</summary>
         BedtimeStayed = 7,
+
+        /// <summary>Phase 3: he asked her over and she chose to come (<see cref="RoomModelActions"/>).</summary>
+        SheAccepted = 8,
+
+        /// <summary>Phase 3: she chose to come, but he had got up by the time her reply arrived.</summary>
+        InviteMissedMoved = 9,
+
+        /// <summary>Phase 3: she chose to come, but her bedtime had started by the time her reply arrived.</summary>
+        InviteMissedBedtime = 10,
     }
 
     /// <summary>
@@ -277,6 +286,29 @@ namespace AICompanion.Core
             }
 
             return RoomNoticeStep.None;
+        }
+
+        /// <summary>
+        /// Phase 3: he asked her over in chat and she chose <c>sit_near_you</c>, and the room still
+        /// allows it (<see cref="RoomModelActions.Check"/>). It replaces this moment's decision without
+        /// a roll (her choice was in her reply): she finishes up briefly and comes. False when he isn't
+        /// seated on the rug.
+        /// </summary>
+        public bool Invite(float now)
+        {
+            if (!_seated)
+                return false;
+            Choice = RoomNoticeChoice.Comes;
+            _sent = false;
+            _comeAt = now + Between(MinFinishIdle, MaxFinishIdle);
+            Record(RoomEvent.SheAccepted, now);
+            return true;
+        }
+
+        /// <summary>Phase 3: her choice to come arrived too late (<see cref="RoomEvent.InviteMissedMoved"/> or <see cref="RoomEvent.InviteMissedBedtime"/>).</summary>
+        public void Missed(float now, RoomEvent why)
+        {
+            Record(why, now);
         }
 
         void Decide(float now, RoomActivity herDoing, RoomActivity herHeading, bool night, bool asleep, float affection,

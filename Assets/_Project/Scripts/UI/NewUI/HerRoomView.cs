@@ -142,6 +142,7 @@ namespace AICompanion.NewUI
         RoomNotice _notice;
         RelationshipKeeper _relationship;
         RoomEvent _loggedEvent;
+        bool _night;
         float _loggedEventAt = -1f;
         RoomHobby _hobby;
         RoomActivity _herPosed;
@@ -180,7 +181,10 @@ namespace AICompanion.NewUI
             _lighting = RoomLightingChoice.Choose(args, PlayerPrefs.GetString(RoomLightingChoice.PrefKey, string.Empty));
             var shots = ShotsDirectory(args);
             if (!string.IsNullOrEmpty(shots))
-                StartCoroutine(SitScene(args) ? TakeSitShots(shots) : TakeShots(shots));
+            {
+                var scene = SceneName(args);
+                StartCoroutine(scene == "sit" ? TakeSitShots(shots) : scene == "invite" ? TakeInviteShots(shots) : TakeShots(shots));
+            }
         }
 
         /// <summary>JUH-259: the light button and the L key: old layers or the new lit look, saved.</summary>
@@ -260,6 +264,7 @@ namespace AICompanion.NewUI
                 _routine = new RoomRoutine(_layout, _slots, Environment.TickCount, Time.unscaledTime);
                 _notice = new RoomNotice(Environment.TickCount ^ 0x250);
                 _notice.Reset(Time.unscaledTime);
+                HerRoomNow.TakePending();
                 _playerUse.Cancel();
                 _hearthOverride = null;
                 _herPosed = RoomActivity.None;
@@ -764,9 +769,24 @@ namespace AICompanion.NewUI
             if (_relationship == null)
                 _relationship = GetComponent<RelationshipKeeper>();
             var affection = _relationship != null ? _relationship.AffectionNow : 0f;
+            _night = night;
             var mood = CompanionMoodNow.Effective;
             var now = Time.unscaledTime;
             RoomTile target;
+            // JUH-250 phase 3: her reply chose to come and sit with him. Check it against the room as it is now.
+            if (HerRoomNow.TakePending() == RoomModelAction.SitNearYou)
+            {
+                PublishScene();
+                var check = RoomModelActions.Check(true, HerRoomNow.Scene);
+                Debug.Log("Her room: her reply chose sit_near_you: " + check + ".");
+                if (check == RoomActionCheck.Done)
+                    _notice.Invite(now);
+                else if (check == RoomActionCheck.UserNotSeated)
+                    _notice.Missed(now, RoomEvent.InviteMissedMoved);
+                else if (check == RoomActionCheck.Bedtime)
+                    _notice.Missed(now, RoomEvent.InviteMissedBedtime);
+            }
+
             switch (_notice.Tick(now, _playerUse.Doing, _routine.Doing, _routine.Heading, night, affection, mood))
             {
                 case RoomNoticeStep.Come:
@@ -800,6 +820,9 @@ namespace AICompanion.NewUI
         {
             if (_routine == null || _notice == null)
                 return;
+            var herActivity = _routine.Doing != RoomActivity.None ? _routine.Doing : _routine.Heading;
+            RoomSlot herSlot;
+            var herPiece = herActivity != RoomActivity.None && _routine.TryGetSlot(herActivity, out herSlot) ? herSlot.Piece : null;
             HerRoomNow.Scene = new RoomScene
             {
                 Her = _herWalk.Tile,
@@ -810,6 +833,8 @@ namespace AICompanion.NewUI
                 PlayerDoing = _playerUse.Doing,
                 PlayerWalking = _playerWalk.Walking,
                 Hobby = _hobby,
+                HerPiece = herPiece,
+                Night = _night,
                 Event = _notice.Event,
                 EventAt = _notice.EventAt,
                 EventSeat = _notice.EventSeat,
@@ -1585,17 +1610,6 @@ namespace AICompanion.NewUI
         /// <summary>JUH-250: <c>--room-scene=sit</c> with <c>--room-shots</c> runs the sit-down scene instead of the lighting shots.</summary>
         const string SceneFlag = "--room-scene";
 
-        static bool SitScene(string[] args)
-        {
-            for (var i = 0; i < args.Length; i++)
-            {
-                if (string.Equals(args[i], SceneFlag + "=sit", StringComparison.OrdinalIgnoreCase))
-                    return true;
-            }
-
-            return false;
-        }
-
         /// <summary>
         /// JUH-250, the player check for "she notices you" (synthetic clicks don't open the door,
         /// JUH-253). At 15:00 it opens the room, lets her settle into her routine, then seats the
@@ -1661,6 +1675,125 @@ namespace AICompanion.NewUI
             LogSnapshot("bedtime, " + _notice.Choice);
 
             Debug.Log("Her room: sit-down scene saved to " + folder + ".");
+            _hourOverride = -1f;
+            yield return new WaitForSecondsRealtime(0.5f);
+            Application.Quit();
+        }
+
+        /// <summary>The scene named by <c>--room-scene=</c> (sit or invite), or empty for the lighting shots.</summary>
+        static string SceneName(string[] args)
+        {
+            for (var i = 0; i < args.Length; i++)
+            {
+                if (args[i].StartsWith(SceneFlag + "=", StringComparison.OrdinalIgnoreCase))
+                    return args[i].Substring(SceneFlag.Length + 1).Trim().ToLowerInvariant();
+            }
+
+            return string.Empty;
+        }
+
+        /// <summary>
+        /// A recorded reply from the JUH-250 live check (cloud, she was reading on the pouf and was
+        /// asked "Come sit with me?"). The model call itself is measured there; this replays its tag
+        /// and spoken line through the room's own path.
+        /// </summary>
+        const string InviteTag = "<animation emotion=\"happy\" room=\"sit_near_you\" />";
+        const string InviteLine = "Coming. So how was your day?";
+
+        /// <summary>
+        /// JUH-250 phase 3, the player check for sit_near_you. At 15:00 she reads on her pouf and he
+        /// sits on the rug, again until she decides to stay (one roll each time). Then her recorded
+        /// reply chooses sit_near_you: the tag is read with <see cref="RoomModelActions.FromTag"/>,
+        /// handed over with <see cref="HerRoomNow.Request"/>, checked against the room and carried
+        /// out, and a frame is saved every half second while she walks over. Then the same reply
+        /// arrives after he got up (dropped, and the snapshot says she missed him), and once more at
+        /// her bedtime (dropped). Each step logs the snapshot the next turn would carry.
+        /// </summary>
+        IEnumerator TakeInviteShots(string folder, int tries = 10)
+        {
+            Directory.CreateDirectory(folder);
+            yield return new WaitForSecondsRealtime(5f);
+            _hourOverride = 15f;
+            Open();
+            while (_built && !_door.IsOpen)
+                yield return null;
+            if (!_built)
+                yield break;
+
+            var frame = 0;
+            RoomTile target;
+            var stayed = false;
+            for (var t = 1; t <= tries && !stayed; t++)
+            {
+                if (_routine.Request(RoomActivity.Read, _playerWalk.Tile, false, out target))
+                    _herWalk.WalkTo(target);
+                var until = Time.unscaledTime + 20f;
+                while (_routine.Doing != RoomActivity.Read && Time.unscaledTime < until)
+                    yield return null;
+                SitDown();
+                until = Time.unscaledTime + 15f;
+                while (_notice.Choice == RoomNoticeChoice.None && Time.unscaledTime < until)
+                    yield return null;
+                Debug.Log("Her room: invite scene, sit-down " + t + ": she decided " + _notice.Choice + ".");
+                if (_notice.Choice == RoomNoticeChoice.Stays)
+                {
+                    stayed = true;
+                    break;
+                }
+
+                // She came anyway: let her sit, then he gets up and they try again.
+                until = Time.unscaledTime + 20f;
+                while (_routine.Doing != RoomActivity.SitWithYou && Time.unscaledTime < until)
+                    yield return null;
+                GetUp();
+                until = Time.unscaledTime + 12f;
+                while (_routine.Doing == RoomActivity.SitWithYou && Time.unscaledTime < until)
+                    yield return null;
+            }
+
+            if (!stayed)
+            {
+                Debug.Log("Her room: invite scene: she came over every time; no invite to show.");
+                _hourOverride = -1f;
+                Application.Quit();
+                yield break;
+            }
+
+            yield return SitFrames(folder, "1-stayed", 2f, () => frame++, () => false);
+            LogSnapshot("she stayed; sit_near_you offered: " + RoomModelActions.Offered(true, HerRoomNow.Scene));
+
+            // He asks her over; her reply chooses to come.
+            HerRoomNow.Say(InviteLine);
+            Debug.Log("Her room: invite scene: her reply chose sit_near_you, handed over: "
+                + HerRoomNow.Request(RoomModelActions.FromTag(InviteTag)) + ".");
+            yield return SitFrames(folder, "2-invite", 15f, () => frame++, () => _routine.Doing == RoomActivity.SitWithYou);
+            LogSnapshot("after the invite");
+            yield return SitFrames(folder, "3-beside", 3f, () => frame++, () => false);
+            HerRoomNow.Say(null);
+
+            // A late reply: he got up before it arrived.
+            GetUp();
+            var wait = Time.unscaledTime + 12f;
+            while ((_routine.Doing == RoomActivity.SitWithYou || _playerWalk.Walking) && Time.unscaledTime < wait)
+                yield return null;
+            HerRoomNow.Request(RoomModelActions.FromTag(InviteTag));
+            yield return SitFrames(folder, "4-late", 2f, () => frame++, () => false);
+            LogSnapshot("a reply that chose sit_near_you arrived after he got up");
+
+            // At bedtime: the night rule wins.
+            _hourOverride = 23f;
+            wait = Time.unscaledTime + 25f;
+            while (!(_routine.Doing == RoomActivity.Sleep && !_herWalk.Walking) && Time.unscaledTime < wait)
+                yield return null;
+            SitDown();
+            wait = Time.unscaledTime + 10f;
+            while (_playerUse.Doing != RoomActivity.Sit && Time.unscaledTime < wait)
+                yield return null;
+            HerRoomNow.Request(RoomModelActions.FromTag(InviteTag));
+            yield return SitFrames(folder, "5-bedtime", 3f, () => frame++, () => false);
+            LogSnapshot("a reply that chose sit_near_you arrived at her bedtime");
+
+            Debug.Log("Her room: invite scene saved to " + folder + ".");
             _hourOverride = -1f;
             yield return new WaitForSecondsRealtime(0.5f);
             Application.Quit();
