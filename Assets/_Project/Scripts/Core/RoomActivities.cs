@@ -14,6 +14,12 @@ namespace AICompanion.Core
         Wardrobe = 5,
         Hobby = 6,
         Sleep = 7,
+
+        /// <summary>
+        /// JUH-250: sitting on the rug beside the player. Never picked by her routine: only
+        /// <see cref="RoomNotice"/> starts it, when he sits on the rug and she decides to come over.
+        /// </summary>
+        SitWithYou = 8,
     }
 
     /// <summary>
@@ -47,6 +53,9 @@ namespace AICompanion.Core
         readonly RoomSlot[] _slots;
         public readonly RoomHobby Hobby;
 
+        /// <summary>JUH-250: her spot beside the player on the rug, one tile left of his rug spot (6, 4).</summary>
+        public static readonly RoomTile BesideYou = new RoomTile(5, 4);
+
         RoomSlots(RoomHobby hobby, RoomSlot[] slots)
         {
             Hobby = hobby;
@@ -78,6 +87,9 @@ namespace AICompanion.Core
                         hobbyPose, RoomHobbies.PieceId(hobby), 30f, 70f, false),
                 // JUH-252: up 107 px, so her head lies on the pillow (it lay mid-bed).
                 Slot(RoomActivity.Sleep, RoomWander.BedSide, RoomFacing.Up, Px(202f, 323f), "sleep", "room_bed", 0f, 0f, false),
+                // JUH-250: the second rug spot, one tile left of his (6, 4), in the same sit pose. She stays
+                // until he gets up (RoomNotice), so it has no length of its own.
+                Slot(RoomActivity.SitWithYou, BesideYou, RoomFacing.Down, layout.FeetOf(5f, 4f), "sit", "room_rug", 0f, 0f, false),
             };
             return new RoomSlots(hobby, slots.ToArray());
         }

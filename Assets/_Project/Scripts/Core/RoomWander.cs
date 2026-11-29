@@ -112,10 +112,18 @@ namespace AICompanion.Core
             LineRevision++;
         }
 
+        /// <summary>
+        /// JUH-250: what is happening in the room now (where she is, what she is doing, where the
+        /// player is, the latest event), for the chat snapshot (<see cref="RoomSnapshot"/>). Set
+        /// every frame while the room is open; read only while <see cref="IsOpen"/>.
+        /// </summary>
+        public static RoomScene Scene { get; set; }
+
         public static void Reset()
         {
             IsOpen = false;
             Window = default(UnityEngine.Rect);
+            Scene = default(RoomScene);
             Say(null);
         }
     }

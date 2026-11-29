@@ -618,6 +618,19 @@ namespace AICompanion.UI
                     _exchange.TurnReminder += "\n" + TemperamentClashTurn.Instruction(clash.Id);
             }
 
+            // JUH-250: what is happening in Her Room, while it is open. It rides on the turn reminder,
+            // so it is never saved in history, and it follows the chat's route: a private send that
+            // would reach the cloud carries none, and neither does an 18+ turn (RoomSnapshot.ForTurn).
+            var cloudRoute = PrivateChatRouting.IsCloud(providerId);
+            var room = RoomSnapshot.ForTurn(HerRoomNow.IsOpen, HerRoomNow.Scene, Time.unscaledTime, privateMode, cloudRoute,
+                adultLine || IntimateExpressions.Active);
+            if (room.Length > 0)
+            {
+                _exchange.TurnReminder += "\n" + room;
+                Debug.Log("Her room: snapshot on this turn (" + RoomSnapshot.Words(room) + " words, "
+                    + (privateMode ? "private, " : string.Empty) + (cloudRoute ? "cloud" : "local") + ").");
+            }
+
             // JUH-21: read the user's mood on this machine. The face reacts now, before
             // the reply, and the model gets one hint line. The reply cue replaces the face.
             // An interaction event is not the user's speech, so it must not take that path.

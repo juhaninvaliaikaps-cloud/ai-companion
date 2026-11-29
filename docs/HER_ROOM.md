@@ -31,7 +31,7 @@ Her Room is a small 2D top-down room that she and the player share. It is reache
 | `RoomLatitude` | Offline country table for the Windows region, with a manual latitude override. No location service, IP lookup or network. |
 | `RoomWindowSize` | Keeps the square window between 480 px and the work-area height, and converts a click in the window to a point on the room picture. |
 
-Tests: `RoomLogicTests`, `RoomWanderTests`, `WallpaperCropTests`, `RoomArtTests`, `RoomActivityTests`, `RoomViewLogicTests` and `RoomChatDockTests`.
+Tests: `RoomLogicTests`, `RoomWanderTests`, `WallpaperCropTests`, `RoomArtTests`, `RoomActivityTests`, `RoomViewLogicTests`, `RoomChatDockTests` and `RoomNoticeTests`.
 
 ## The room window (phase 1b, NewUI assembly)
 
@@ -166,6 +166,7 @@ Real light on the painted art. **Jussi approved it as the default on 2026-11-29*
 | Wardrobe | (2,5) | left | wardrobe | wardrobe (opens) | 6–10 s |
 | Hobby | (8,7) piano, (9,6) others | right | the hobby's | hobby piece | 30–70 s |
 | Sleep | (1,3) | up | sleep | bed | until morning |
+| Sit beside you (JUH-250) | (5,4) on the rug | down | sit | rug | until he gets up |
 
 The player can sit on the rug, the pouf and the desk chair (he has a sit pose). A click on a piece of furniture maps to its activity: for example the bookshelf means reading, the desk the PC, the bench the piano.
 
@@ -239,3 +240,39 @@ Clicking the floor or an arrow key ends his use. The bed is left out for him unt
 - The room draws it in a Ribbon-style bubble over her head, kept inside the room and following her as she moves.
 - Lines over 140 characters are cut at a word (`RoomChatDock.BubbleText`).
 - The text and size are set only when the line changes.
+
+## She notices you (JUH-250, milestone 1)
+
+The first playable test of the Her Room vision: open the room, sit on the rug, and see whether she notices you without typing anything. Code drives the room; the model only gets a short snapshot of it.
+
+**The snapshot (`RoomSnapshot`, Core)**
+- While the room is open, each chat turn carries one snapshot of about 40 words, never more than 60. It says what she is doing and where, where the user is (sitting on the rug, the pouf or her desk chair, walking, standing near her or across the room), whether they sit side by side, and the latest event if it is under a minute old. Example:
+  > (Your room right now, game state: You are reading on your pouf. The user is sitting on the rug, close to you. The user just sat down on the rug; you noticed, but chose to stay where you are. Mention the room only when it fits; don't invent furniture.)
+- It names places, never tiles or numbers, and speaks to her as "you", like the other turn reminders.
+- **Never saved in history.** It rides on the turn reminder (`ChatExchange.TurnReminder`), which is added to the newest user message of the request only, not to the transcript, the next request's history or memory. Each turn gets the state as it is now.
+- **Only while the room is open.** The first turn after it closes carries none (`HerRoomNow.Reset` clears the scene).
+- **It follows the chat's route.** In private mode the chat goes to the local model (or the private Custom server), and the snapshot goes with it. A private send that would reach the cloud carries none (`PrivateChatRouting.IsCloud`).
+- **Not on an 18+ turn** (an adult interaction line, or while the 18+ gate is open): 18+ stays out of the room, and the room stays out of 18+ chat.
+- The view publishes the scene every frame as a struct (`HerRoomNow.Scene`, no allocation); `ChatPanel.TrySend` builds the text once per send and logs its length.
+
+**A place beside you**
+- A second rug spot, `RoomActivity.SitWithYou`, at tile (5, 4) (`RoomSlots.BesideYou`): one tile left of the player's rug spot (6, 4), level with him, facing the viewer.
+- It uses her existing `sit` pose. Both sit poses face the viewer and a seated figure is about 65 px wide, so one tile (73 px) apart they read as side by side. No new art is needed.
+- Her routine never picks it (its weight is 0); only `RoomRoutine.Join` starts it, and a right-click request can't. A click on the rug is still the player's spot.
+
+**One decision per moment (`RoomNotice`, Core)**
+- When the player sits down on the rug, she decides once whether she comes over. The chance is 0.5 at affection 0, moves by up to ±0.4 across the affection range (−100 to 100, from `RelationshipKeeper`), and is moved by her mood: Affectionate +0.25, Happy +0.15, Sleepy +0.05, Sad −0.05, Flustered and Anxious −0.1, Annoyed −0.3, and Intimate counts as Content. It stays between 0.05 and 0.95.
+- **If she comes**, she finishes up first (2–5 s if she was doing something, 0.5–1.5 s if not), then walks over and sits beside him until he gets up.
+- **If she stays**, that's the decision for this moment. There's no new roll while he stays seated, even if her mood changes.
+- **If he gets up** before she sits down, the approach is cancelled: she stops where she is. If he gets up after she sat down, she lingers 4–8 s and then gets up.
+- Sitting down again is a new moment, with a new roll. Sitting on the pouf or the desk chair is an event for the snapshot, but not a moment.
+- The view logs each event and each decision with its chance, affection and mood (`Her room: he sat on the rug; she decided ...`).
+
+**The night rule (`RoomBedtime`, Core)**
+- From bedtime to morning (`RoomClock`: 22:30 to 06:30), or while she is asleep, she doesn't come over when he sits on the rug. There's no roll; the decision is "bedtime", and the snapshot says she stays in bed.
+- If bedtime starts while she is finishing up, walking over or sitting beside him, bedtime wins: she goes to bed (the routine's night branch).
+- Right-click requests stay refused at night, as before. Sleeping together and waking her are phase 3 (JUH-175).
+
+**Player check:** `--ribbon-ui --room-shots=<folder> --room-scene=sit` opens the room at 15:00 and seats the player on the rug the way a click does. It saves a frame every half second (`sit-NNN-<step>.png`) while she decides and walks over. He stays seated to show there's no new roll, gets up, and sits again, until she has come over once and one approach has been cancelled. Then at 23:00 he sits at her bedtime. Each step logs the snapshot the next chat turn would carry.
+
+**Tests:** `RoomNoticeTests`: the snapshot's text, word limit, event age, privacy and route rules, and that it never reaches history; the second rug spot; the chance; one roll per sit-down, the cancel, the linger and the new moment; the bedtime rule; and a walk-over from her desk to the rug.
