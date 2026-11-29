@@ -203,6 +203,7 @@ namespace AICompanion.Core
                 case RoomActivity.UsePc:
                     return "on your desk chair";
                 case RoomActivity.HearthSit:
+                case RoomActivity.HearthSitRed:
                     return "on the cushion by the fireplace";
                 default:
                     return "on the rug";

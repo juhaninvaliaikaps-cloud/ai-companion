@@ -158,7 +158,7 @@ namespace AICompanion.Core
             target = default(RoomTile);
             RoomSlot slot;
             if (night || activity == RoomActivity.None || activity == RoomActivity.Sleep || activity == RoomActivity.SitWithYou
-                || activity == RoomActivity.HearthSit
+                || (int)activity >= ActivityCount
                 || !Select(activity, player, hour, piece, out slot))
                 return false;
             _doing = RoomActivity.None;
@@ -310,7 +310,7 @@ namespace AICompanion.Core
 
             if (last != RoomActivity.None)
                 Scale(weights, last, RepeatFactor);
-            if (playerDoing != RoomActivity.None && playerDoing != RoomActivity.HearthSit)
+            if (playerDoing != RoomActivity.None && (int)playerDoing < weights.Length)
                 weights[(int)playerDoing] = 0f;
             weights[(int)RoomActivity.Sleep] = 0f;
             weights[(int)RoomActivity.SitWithYou] = 0f;

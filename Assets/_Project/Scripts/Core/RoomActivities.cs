@@ -23,6 +23,7 @@ namespace AICompanion.Core
 
         /// <summary>The player sits on the hearth cushion while it is free.</summary>
         HearthSit = 9,
+        HearthSitRed = 10,
     }
 
     /// <summary>
@@ -109,6 +110,8 @@ namespace AICompanion.Core
                     "room_hearth_cushion_oatmeal", 40f, 90f, false),
                 Slot(RoomActivity.HearthSit, new RoomTile(12, 4), RoomFacing.Right, Point(1182, 621), string.Empty,
                     "room_hearth_cushion_oatmeal", 0f, 0f, true),
+                Slot(RoomActivity.HearthSitRed, new RoomTile(14, 5), RoomFacing.Up, Point(1274, 646), string.Empty,
+                    "room_hearth_cushion_terracotta", 0f, 0f, true),
                 Slot(RoomActivity.UsePc, new RoomTile(8, 2), RoomFacing.Up, Point(753, 421), "use_pc", "room_desk_chair", 40f, 90f, true),
                 Slot(RoomActivity.LookWindow, new RoomTile(5, 0), RoomFacing.Up, layout.FeetOf(5, 0), "look_window", string.Empty, 12f, 25f, false),
                 Slot(RoomActivity.Wardrobe, new RoomTile(2, 5), RoomFacing.Left, Point(243, 712), "wardrobe", "room_wardrobe", 6f, 10f, false),

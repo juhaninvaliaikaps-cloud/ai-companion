@@ -20,8 +20,8 @@ space. The revised furniture catalogue uses pixel anchors on the wider canvas. T
 use the bed and the hearth cushion, with the bed preferred in the evening. Right-click the bed or
 a hearth cushion to request that reading pose. The fireplace is lit on winter evenings and at
 night, with a flickering point light in Lit mode and a glow in Layers mode. Left-click the
-fireplace to light or extinguish it for this visit. Left-click a hearth cushion to sit at the
-reading spot when Happi is using another spot.
+fireplace to light or extinguish it for this visit. Left-click a hearth cushion to sit on
+that cushion. The red cushion stays available when Happi reads on the oatmeal one.
 
 ## v1 in short
 
