@@ -74,6 +74,21 @@ namespace AICompanion.Core
         public readonly RoomTile PlayerEntry;
 
         readonly bool[] _blocked;
+        Rect[] _walls = Array.Empty<Rect>();
+
+        public const int V2Width = 1494;
+        public const int V2Height = 1052;
+        public static readonly Vector2 V2Lamp = V2Point(356, 238);
+        public static readonly Vector2 V2Hearth = V2Point(1328, 509);
+
+        public static Vector2 V2Point(float x, float y) => new Vector2(x / V2Width, y / V2Height);
+
+        public static Rect V2Rect(float x, float y, float width, float height)
+        {
+            var start = V2Point(x, y);
+            var size = V2Point(width, height);
+            return new Rect(start, size);
+        }
 
         public RoomLayout(int columns, int rows, float floorLeft, float floorTop, float floorRight, float floorBottom,
             float windowLeft, float windowTop, float windowRight, float windowBottom, RoomTile herEntry, RoomTile playerEntry)
@@ -123,6 +138,55 @@ namespace AICompanion.Core
             if (hobby == RoomHobby.Piano)
                 layout.Block(9, 7, 1, 1);   // piano bench
             return layout;
+        }
+
+        /// <summary>The approved wider shell, registered to the logical 16 × 9 movement grid.</summary>
+        public static RoomLayout V2(RoomHobby hobby)
+        {
+            var floor = V2Rect(94, 265, 1313, 679);
+            var window = V2Rect(399, 91, 225, 106);
+            var layout = new RoomLayout(16, 9, floor.xMin, floor.yMin, floor.xMax, floor.yMax,
+                window.xMin, window.yMin, window.xMax, window.yMax, new RoomTile(4, 8), new RoomTile(5, 8))
+            {
+                // Feet cross the low walls between rows 0 and 1. The gap is centred on column 13.
+                _walls = new[] { V2Rect(952, 265, 48, 80), V2Rect(952, 344, 190, 36), V2Rect(1247, 344, 160, 36) },
+            };
+            layout.Block(0, 0, 3, 3);  // bed and lamp near the wall
+            layout.Block(7, 0, 2, 2);  // desk and its chair
+            layout.Block(7, 3, 1, 1);  // pouf
+            layout.Block(0, 3, 2, 4);  // wardrobe
+            layout.Block(10, 0, 1, 1); // solid vertical section of the entry divider
+            layout.Block(14, 1, 2, 3); // hearth and chimney
+            layout.Block(13, 4, 3, 1); // cushions and hearth edge
+            layout.Block(9, 8, 3, 1);  // book bench
+            layout.Block(15, 5, 1, 4); // hobby piece
+            if (hobby == RoomHobby.Piano)
+                layout.Block(14, 7, 1, 1);
+            return layout;
+        }
+
+        public bool OnWall(Vector2 point)
+        {
+            foreach (var wall in _walls)
+                if (wall.Contains(point))
+                    return true;
+            return false;
+        }
+
+        // Both keyboard steps and click paths use the same solid wall boundaries.
+        public bool CanStep(RoomTile from, RoomTile to)
+        {
+            if (!IsFree(to))
+                return false;
+            var a = FeetOf(from.X, from.Y);
+            var b = FeetOf(to.X, to.Y);
+            foreach (var wall in _walls)
+            {
+                if (Mathf.Max(a.x, b.x) > wall.xMin && Mathf.Min(a.x, b.x) < wall.xMax
+                    && Mathf.Max(a.y, b.y) > wall.yMin && Mathf.Min(a.y, b.y) < wall.yMax)
+                    return false;
+            }
+            return true;
         }
 
         public float TileWidth => (FloorRight - FloorLeft) / Columns;

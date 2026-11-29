@@ -20,6 +20,10 @@ namespace AICompanion.Core
         /// <see cref="RoomNotice"/> starts it, when he sits on the rug and she decides to come over.
         /// </summary>
         SitWithYou = 8,
+
+        /// <summary>The player sits on the hearth cushion while it is free.</summary>
+        HearthSit = 9,
+        HearthSitRed = 10,
     }
 
     /// <summary>
@@ -94,6 +98,48 @@ namespace AICompanion.Core
             return new RoomSlots(hobby, slots.ToArray());
         }
 
+        public static RoomSlots V2(RoomLayout layout, RoomHobby hobby)
+        {
+            Vector2 Point(int x, int y) => RoomLayout.V2Point(x, y);
+            var piano = hobby == RoomHobby.Piano;
+            return new RoomSlots(hobby, new[]
+            {
+                Slot(RoomActivity.Sit, new RoomTile(6, 4), RoomFacing.Down, layout.FeetOf(6, 4), "sit", "room_rug", 20f, 45f, true),
+                Slot(RoomActivity.Read, new RoomTile(2, 3), RoomFacing.Left, Point(215, 359), "read_bed", "room_bed", 40f, 90f, false),
+                Slot(RoomActivity.Read, new RoomTile(12, 4), RoomFacing.Right, Point(1182, 621), "read_fireplace_cushion",
+                    "room_hearth_cushion_oatmeal", 40f, 90f, false),
+                Slot(RoomActivity.HearthSit, new RoomTile(12, 4), RoomFacing.Right, Point(1182, 621), string.Empty,
+                    "room_hearth_cushion_oatmeal", 0f, 0f, true),
+                Slot(RoomActivity.HearthSitRed, new RoomTile(14, 5), RoomFacing.Up, Point(1274, 646), string.Empty,
+                    "room_hearth_cushion_terracotta", 0f, 0f, true),
+                Slot(RoomActivity.UsePc, new RoomTile(8, 2), RoomFacing.Up, Point(753, 421), "use_pc", "room_desk_chair", 40f, 90f, true),
+                Slot(RoomActivity.LookWindow, new RoomTile(5, 0), RoomFacing.Up, layout.FeetOf(5, 0), "look_window", string.Empty, 12f, 25f, false),
+                Slot(RoomActivity.Wardrobe, new RoomTile(2, 5), RoomFacing.Left, Point(243, 712), "wardrobe", "room_wardrobe", 6f, 10f, false),
+                Slot(RoomActivity.Hobby, new RoomTile(13, 7), RoomFacing.Right,
+                    piano ? Point(1269, 850) : Point(1364, 877), RoomHobbies.Pose(hobby), RoomHobbies.PieceId(hobby), 30f, 70f, false),
+                Slot(RoomActivity.Sleep, new RoomTile(2, 3), RoomFacing.Up, Point(215, 344), "sleep", "room_bed", 0f, 0f, false),
+                Slot(RoomActivity.SitWithYou, BesideYou, RoomFacing.Down, layout.FeetOf(5, 4), "sit", "room_rug", 0f, 0f, false),
+            });
+        }
+
+        public bool TryAlternateRead(out RoomSlot slot)
+        {
+            var found = false;
+            foreach (var candidate in _slots)
+            {
+                if (candidate.Activity != RoomActivity.Read)
+                    continue;
+                if (found)
+                {
+                    slot = candidate;
+                    return true;
+                }
+                found = true;
+            }
+            slot = default;
+            return false;
+        }
+
         static RoomSlot Slot(RoomActivity activity, RoomTile stand, RoomFacing facing, Vector2 pose, string poseName,
             string piece, float min, float max, bool playerSits)
         {
@@ -134,6 +180,8 @@ namespace AICompanion.Core
                 return RoomActivity.None;
             switch (pieceId)
             {
+                case "room_book_plant_bench":
+                case "room_hearth_cushion_terracotta":
                 case "room_bookshelf":
                     return RoomActivity.Read;
                 case "room_desk_pc":
@@ -142,6 +190,7 @@ namespace AICompanion.Core
                     return Hobby == RoomHobby.Piano ? RoomActivity.Hobby : RoomActivity.None;
                 case "room_wardrobe_open":
                     return RoomActivity.Wardrobe;
+                case "room_bed":
                 case "room_bed_together":
                     return RoomActivity.Sleep;
             }

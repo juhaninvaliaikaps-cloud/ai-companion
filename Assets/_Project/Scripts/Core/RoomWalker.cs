@@ -79,7 +79,7 @@ namespace AICompanion.Core
             Facing = direction;
             var tile = Tile;
             var next = new RoomTile(tile.X + Dx(direction), tile.Y + Dy(direction));
-            if (!_layout.IsFree(next))
+            if (!_layout.CanStep(tile, next))
                 return false;
             _path.Clear();
             _path.Add(next);

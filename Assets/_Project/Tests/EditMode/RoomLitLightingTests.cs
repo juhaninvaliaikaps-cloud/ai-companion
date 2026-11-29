@@ -430,5 +430,91 @@ namespace AICompanion.Tests.EditMode
             var middle = RoomNormalMap.NormalAt(disc, size, size, 16, 16);
             Assert.AreEqual(1f, middle.z, 1e-4f);
         }
+
+        // --- JUH-266: the wide room and the fireplace ---
+
+        const float V2Aspect = 1494f / 1052f;
+
+        [Test]
+        public void Hearth_IsTheSameLightAsBefore_AsAPointLight()
+        {
+            // What PR #260 sent the shader directly: position (x, y, 0.12), radius 0.24, colour times intensity.
+            var hearth = RoomLitLights.Hearth(RoomLayout.V2Hearth, 0.9f);
+            Assert.AreEqual(new Vector4(RoomLayout.V2Hearth.x, RoomLayout.V2Hearth.y, 0.12f, 0.24f), hearth.PositionRadius);
+            Assert.AreEqual(0.9f * 0.9f, hearth.ColorIntensity.x, 1e-5f);
+            Assert.AreEqual(0.9f * 0.35f, hearth.ColorIntensity.y, 1e-5f);
+            Assert.AreEqual(0.9f * 0.11f, hearth.ColorIntensity.z, 1e-5f);
+            Assert.IsFalse(RoomLitLights.Hearth(RoomLayout.V2Hearth, 0f).On, "out");
+        }
+
+        [Test]
+        public void Distance_IsMeasuredInRoomHeights_SoLightsAreRound()
+        {
+            var a = new Vector2(0.5f, 0.5f);
+            // In the square v1 room it's the plain distance.
+            Assert.AreEqual(Vector2.Distance(a, new Vector2(0.6f, 0.5f)), RoomLitLights.Distance(a, new Vector2(0.6f, 0.5f), 1f), 1e-6f);
+            // In the wide room a step across is the aspect times longer than the same fraction down.
+            Assert.AreEqual(0.1f * V2Aspect, RoomLitLights.Distance(a, new Vector2(0.6f, 0.5f), V2Aspect), 1e-5f);
+            Assert.AreEqual(0.1f, RoomLitLights.Distance(a, new Vector2(0.5f, 0.6f), V2Aspect), 1e-5f);
+            // So the same pixel distance across or down lights equally: 105.2 px is 0.0704 of the width, 0.1 of the height.
+            var lamp = RoomLitLights.Lamp(RoomClock.AtHour(21.5f), new Vector2(0.5f, 0.5f));
+            var across = RoomLitLights.AtFeet(lamp, new Vector2(0.5f + 105.2f / 1494f, 0.5f), V2Aspect);
+            var down = RoomLitLights.AtFeet(lamp, new Vector2(0.5f, 0.6f), V2Aspect);
+            Assert.AreEqual(down, across, 1e-3f);
+        }
+
+        [Test]
+        public void Shadow_FallsAwayFromTheFire_OnlyNearIt()
+        {
+            var night = RoomClock.AtHour(21.5f);
+            var lamp = RoomLitLights.Lamp(night, RoomLayout.V2Lamp);
+            var sun = RoomLitLights.Sun(21.5f);
+            var fire = RoomLitLights.Hearth(RoomLayout.V2Hearth, 0.92f);
+            RoomPointLight main;
+
+            // On the cushion by the hearth: the fire.
+            var byTheHearth = RoomLayout.V2Point(1182, 621);
+            Assert.IsTrue(RoomLitLights.Main(lamp, sun, fire, byTheHearth, V2Aspect, out main));
+            Assert.AreEqual(RoomLitLights.HearthRadius, main.Radius, 1e-5f);
+            Assert.AreEqual(RoomLitLights.HearthShadow, main.Shadow, 1e-5f);
+
+            // Beside the bed, under the lamp: still the lamp.
+            var byTheBed = RoomLayout.V2Point(300, 420);
+            Assert.IsTrue(RoomLitLights.Main(lamp, sun, fire, byTheBed, V2Aspect, out main));
+            Assert.AreEqual(RoomLitLights.LampRadius, main.Radius, 1e-5f);
+
+            // With the fire out it's exactly the old choice.
+            var outFire = RoomLitLights.Hearth(RoomLayout.V2Hearth, 0f);
+            RoomPointLight old;
+            RoomLitLights.Main(lamp, sun, out old);
+            RoomLitLights.Main(lamp, sun, outFire, byTheHearth, V2Aspect, out main);
+            Assert.AreEqual(old.Position, main.Position);
+        }
+
+        [Test]
+        public void Shadow_DayTimeSunBeatsAWeakFire()
+        {
+            var lamp = RoomLitLights.Lamp(RoomClock.AtHour(8f), RoomLayout.V2Lamp);
+            var sun = RoomLitLights.Sun(8f);
+            var fire = RoomLitLights.Hearth(RoomLayout.V2Hearth, 0.05f);
+            RoomPointLight main;
+            RoomLitLights.Main(lamp, sun, fire, RoomLayout.V2Point(1182, 621), V2Aspect, out main);
+            Assert.AreEqual(RoomLitLights.SunHeight, main.Position.z, 1e-5f);
+        }
+
+        [Test]
+        public void RoomWidth_KeepsTheSavedSizeAsItsHeight()
+        {
+            // A roomy area: the saved 720 px is the height; the width follows the art.
+            Assert.AreEqual(720f * V2Aspect, RoomWindowSize.Width(720f, 1900f, V2Aspect), 1e-3f);
+            // A missing size falls back to 720 px tall (it used to become 720 px wide, 507 tall).
+            Assert.AreEqual(RoomWindowSize.Default * V2Aspect, RoomWindowSize.Width(0f, 1900f, V2Aspect), 1e-3f);
+            // The minimum is 480 px tall while the area allows it.
+            Assert.AreEqual(RoomWindowSize.Min * V2Aspect, RoomWindowSize.Width(300f, 1900f, V2Aspect), 1e-3f);
+            // A narrow area caps the width.
+            Assert.AreEqual(600f, RoomWindowSize.Width(720f, 600f, V2Aspect), 1e-3f);
+            // The square v1 room is unchanged.
+            Assert.AreEqual(RoomWindowSize.Clamp(650f, 1000f), RoomWindowSize.Width(650f, 1000f, 1f), 1e-4f);
+        }
     }
 }

@@ -8,6 +8,24 @@ namespace AICompanion.Tests.EditMode
     public sealed class RoomChatDockTests
     {
         [Test]
+        public void WideRoomLeavesChatMarginAt1080p()
+        {
+            var screen = new Rect(0f, 0f, 1920f, 1080f);
+            var chat = new Vector2(900f, 520f);
+            var aspect = (float)RoomLayout.V2Width / RoomLayout.V2Height;
+            const float pad = 8f;
+            const float gap = 12f;
+            Assert.IsTrue(RoomChatDock.FitBeside(screen.width, 720f * aspect, pad, chat.x, gap,
+                480f * aspect, out var width, pad + 1f));
+            var frameWidth = width + 2f * pad;
+            var x = RoomChatDock.FrameLeft(screen, frameWidth, chat.x, gap, true);
+            var room = new Rect(x, 100f, frameWidth, width / aspect + 34f + 2f * pad);
+            var centre = RoomChatDock.Center(room, chat, screen, gap, pad);
+            Assert.GreaterOrEqual(centre.x - chat.x / 2f, room.xMax + gap - 0.01f);
+            Assert.LessOrEqual(centre.x + chat.x / 2f, screen.xMax - pad);
+        }
+
+        [Test]
         public void FitBeside_KeepsTheRoom_ShrinksIt_OrGivesUp()
         {
             float side;

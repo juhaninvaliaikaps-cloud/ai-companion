@@ -27,6 +27,70 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void V2Catalogue_UsesTheWideCanvasAndOnlyFurnishings()
+        {
+            const string assets = "HerRoom/v2/";
+            var shell = Resources.Load<Texture2D>(assets + "room_shell");
+            Assert.IsNotNull(shell);
+            Assert.AreEqual(1494, shell.width);
+            Assert.AreEqual(1052, shell.height);
+            var catalogue = Resources.Load<TextAsset>(assets + "room_catalog");
+            Assert.IsNotNull(catalogue);
+            var room = RoomCatalog.Parse(catalogue.text).DefaultRoom();
+            Assert.IsNull(Find(room, "room_yard_door_closed"));
+            Assert.IsNull(Find(room, "room_kitchen_door_closed"));
+            Assert.IsNull(Find(room, "room_bookshelf"));
+            var bed = Find(room, "room_bed");
+            Assert.IsNotNull(bed);
+            Assert.AreEqual(118f / 1494f, RoomCatalog.RectOf(bed).xMin, 1e-5f);
+            Assert.AreEqual(172f / 1052f, RoomCatalog.RectOf(bed).yMin, 1e-5f);
+            foreach (var piece in room)
+                Assert.IsNotNull(Resources.Load<Texture2D>(piece.ResourcePath), piece.id);
+        }
+
+        [Test]
+        public void V2Paths_ReachTheEteinenOnlyViaTheGap()
+        {
+            var layout = RoomLayout.V2(RoomHobby.Piano);
+            var outside = new RoomTile(12, 1);
+            var inside = new RoomTile(12, 0);
+            var gap = new RoomTile(13, 1);
+            Assert.IsFalse(layout.CanStep(outside, inside));
+            Assert.IsFalse(layout.CanStep(inside, outside));
+            Assert.IsTrue(layout.CanStep(gap, new RoomTile(13, 0)));
+            Assert.IsTrue(layout.OnWall(RoomLayout.V2Point(1060, 365)));
+            Assert.IsFalse(layout.OnWall(RoomLayout.V2Point(1190, 365)));
+            var walker = new RoomWalker(layout, outside, RoomFacing.Up);
+            Assert.IsFalse(walker.Step(RoomFacing.Up), "keyboard steps also respect the divider");
+            var path = new System.Collections.Generic.List<RoomTile>();
+            var paths = new RoomPaths(layout);
+            Assert.AreEqual(inside, paths.Find(outside, inside, path));
+            CollectionAssert.Contains(path, gap);
+        }
+
+        [Test]
+        public void V2Slots_AreReachableAndReadRequestsUseTheClickedSpot()
+        {
+            var layout = RoomLayout.V2(RoomHobby.Piano);
+            var slots = RoomSlots.V2(layout, RoomHobby.Piano);
+            var paths = new RoomPaths(layout);
+            var path = new System.Collections.Generic.List<RoomTile>();
+            for (var i = 0; i < slots.Count; i++)
+            {
+                Assert.IsTrue(layout.IsFree(slots[i].Stand), slots[i].Pose);
+                Assert.AreEqual(slots[i].Stand, paths.Find(layout.HerEntry, slots[i].Stand, path), slots[i].Pose);
+            }
+            var routine = new RoomRoutine(layout, slots, 42, 0f);
+            Assert.IsTrue(routine.Request(RoomActivity.Read, layout.PlayerEntry, false, out var target, 18f, "room_hearth_cushion_oatmeal"));
+            Assert.IsTrue(routine.TryGetSlot(RoomActivity.Read, out var reading));
+            Assert.AreEqual(target, reading.Stand);
+            Assert.AreEqual("read_fireplace_cushion", reading.Pose);
+            Assert.IsTrue(routine.Request(RoomActivity.Read, layout.PlayerEntry, false, out _, 12f, "room_bed"));
+            Assert.IsTrue(routine.TryGetSlot(RoomActivity.Read, out reading));
+            Assert.AreEqual("read_bed", reading.Pose);
+        }
+
+        [Test]
         public void Catalogue_DefaultRoom_HasItsOwnPieces_NotTheAlternates()
         {
             var room = Real().DefaultRoom();

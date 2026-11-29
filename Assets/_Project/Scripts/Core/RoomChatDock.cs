@@ -16,12 +16,12 @@ namespace AICompanion.Core
         /// space: then the two overlap.
         /// </summary>
         public static bool FitBeside(float areaWidth, float wantedSide, float padding, float chatWidth, float gap,
-            float minSide, out float side)
+            float minSide, out float side, float edgeMargin = 0f)
         {
             side = wantedSide;
             if (chatWidth <= 0f)
                 return false;
-            var space = areaWidth - chatWidth - gap - 2f * padding;
+            var space = areaWidth - chatWidth - gap - 2f * (padding + edgeMargin);
             if (space >= wantedSide)
                 return true;
             if (space >= minSide)

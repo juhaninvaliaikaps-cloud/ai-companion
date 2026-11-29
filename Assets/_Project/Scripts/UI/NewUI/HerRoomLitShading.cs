@@ -20,6 +20,9 @@ namespace AICompanion.NewUI
         static readonly int Light0ColorId = Shader.PropertyToID("_HerRoomLight0Color");
         static readonly int Light1PosId = Shader.PropertyToID("_HerRoomLight1Pos");
         static readonly int Light1ColorId = Shader.PropertyToID("_HerRoomLight1Color");
+        static readonly int HearthPosId = Shader.PropertyToID("_HerRoomHearthPos");
+        static readonly int HearthColorId = Shader.PropertyToID("_HerRoomHearthColor");
+        static readonly int AspectId = Shader.PropertyToID("_HerRoomAspect");
         static readonly int SunPatchId = Shader.PropertyToID("_HerRoomSunPatch");
         static readonly int SunWidthId = Shader.PropertyToID("_HerRoomSunWidth");
         static readonly int LumaStrengthId = Shader.PropertyToID("_LumaStrength");
@@ -118,7 +121,7 @@ namespace AICompanion.NewUI
         }
 
         /// <summary>The lights for this moment (room fractions, y down): the lamp, and the low sun with its patch on the floor.</summary>
-        public static void SetLights(RoomPointLight lamp, RoomPointLight sun, float hour)
+        public static void SetLights(RoomPointLight lamp, RoomPointLight sun, float hour, Vector2 offset, float widthScale)
         {
             Shader.SetGlobalVector(Light0PosId, lamp.PositionRadius);
             Shader.SetGlobalVector(Light0ColorId, lamp.ColorIntensity);
@@ -127,16 +130,28 @@ namespace AICompanion.NewUI
             Vector2 near, far;
             float nearHalfWidth, farHalfWidth;
             RoomLitLights.SunPatch(hour, out near, out far, out nearHalfWidth, out farHalfWidth);
+            near += offset;
+            far += offset;
             Shader.SetGlobalVector(SunPatchId, new Vector4(near.x, near.y, far.x, far.y));
-            Shader.SetGlobalVector(SunWidthId, new Vector4(nearHalfWidth, farHalfWidth, 0f, 0f));
+            Shader.SetGlobalVector(SunWidthId, new Vector4(nearHalfWidth * widthScale, farHalfWidth * widthScale, 0f, 0f));
+        }
+
+        /// <summary>JUH-266: the fireplace, the third light (<see cref="RoomLitLights.Hearth"/>; intensity 0 when it's out).</summary>
+        public static void SetHearth(RoomPointLight hearth)
+        {
+            Shader.SetGlobalVector(HearthPosId, hearth.PositionRadius);
+            Shader.SetGlobalVector(HearthColorId, hearth.ColorIntensity);
         }
 
         /// <summary>
         /// The matrix from world space to room fractions (x right, y down from the top left) for the
         /// room's content rect. Set every frame, since the window moves, grows with the door and resizes.
+        /// JUH-266: also the room's width over its height (<paramref name="aspect"/>), so the lamp
+        /// and the fire fall off round in the wide room.
         /// </summary>
-        public static void SetRoom(RectTransform content)
+        public static void SetRoom(RectTransform content, float aspect)
         {
+            Shader.SetGlobalFloat(AspectId, aspect > 0f ? aspect : 1f);
             var r = content.rect;
             var w = Mathf.Max(1e-4f, r.width);
             var h = Mathf.Max(1e-4f, r.height);

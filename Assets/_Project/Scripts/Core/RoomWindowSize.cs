@@ -23,6 +23,18 @@ namespace AICompanion.Core
         }
 
         /// <summary>
+        /// JUH-266: the room's width for a room <paramref name="aspect"/> times wider than tall.
+        /// The wanted size, its default and the minimum stay the room's height, as in the square
+        /// v1 room; <paramref name="maxWidth"/> is the most the area allows.
+        /// </summary>
+        public static float Width(float wantedHeight, float maxWidth, float aspect)
+        {
+            if (aspect <= 0f || float.IsNaN(aspect))
+                aspect = 1f;
+            return Clamp(wantedHeight, maxWidth / aspect) * aspect;
+        }
+
+        /// <summary>
         /// A point in the room area (left and top of the area, its side length, the point, all in
         /// the same pixels with y down) as a fraction of the room picture. False outside the area.
         /// </summary>

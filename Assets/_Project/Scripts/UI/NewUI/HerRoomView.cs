@@ -41,18 +41,26 @@ namespace AICompanion.NewUI
         const float Padding = 8f;
 
         /// <summary>A 256 px character frame drawn at this fraction of the room's side (256 of the shell's 1024 px).</summary>
-        const float FigureFrame = 0.25f;
+        const float FigureFrame = 256f / RoomLayout.V2Height;
+        const float ArtAspect = (float)RoomLayout.V2Width / RoomLayout.V2Height;
+
+        /// <summary>
+        /// JUH-266: the aspect the lit shader measures light distances with. <see cref="ArtAspect"/>
+        /// makes the lamp and the fire fall off round in the wide room (Jussi chose it by eye on
+        /// 2026-11-30 over the first playtest's look, where 1 made them 1.42 times wider than tall).
+        /// </summary>
+        const float LightAspect = ArtAspect;
+        const string RoomArt = "HerRoom/v2/";
 
         /// <summary>How often the lighting is worked out again from the clock (it changes slowly).</summary>
         const float LightEvery = 0.5f;
 
         /// <summary>The lamp glow picture is 384 px on the 1024 px shell.</summary>
-        const float GlowSize = 384f / 1024f;
+        static readonly Vector2 GlowSize = RoomLayout.V2Point(384f, 384f);
 
         static readonly Color NightShade = RoomLitLights.NightShade;
 
         /// <summary>JUH-239: the gap between the room window and the docked chat box, and the bubble's limits.</summary>
-        const float ChatGap = 10f;
         const int BubbleChars = 140;
         const float BubbleWidth = 0.46f;
         const float BubblePad = 7f;
@@ -79,6 +87,13 @@ namespace AICompanion.NewUI
         RawImage _shadePool;
         Image _shadePlain;
         RawImage _glow;
+        RawImage _fireGlow;
+        PieceSwap _fireplace;
+        bool _fireOn;
+        bool? _hearthOverride;
+        const string FireplacePiece = "room_fireplace_unlit";
+        const string HearthCushion = "room_hearth_cushion_oatmeal";
+        const string SecondHearthCushion = "room_hearth_cushion_terracotta";
         RectTransform _bubble;
         TextMeshProUGUI _bubbleText;
         int _bubbleRevision = -1;
@@ -98,12 +113,18 @@ namespace AICompanion.NewUI
         RoomLightingMode _lighting = RoomLightingChoice.Default;
         HerRoomLitShading _lit;
         RawImage _herShadow;
+        RawImage _herContactShadow;
+        Texture2D _contactShadowTexture;
         Material _shadowMaterial;
         HappiButton _lightSwitch;
         float _hourOverride = -1f;
         bool _holdFigures;
         RoomPointLight _mainLight;
         bool _hasMainLight;
+        // JUH-266: the lamp, the sun and the fire as last worked out, for choosing the light her shadow falls from.
+        RoomPointLight _lampLight;
+        RoomPointLight _sunLight;
+        RoomPointLight _hearthLight;
 
         Texture2D _shellTexture;
         Texture2D _poolMask;
@@ -195,6 +216,7 @@ namespace AICompanion.NewUI
 
                 _wardrobe?.Collect(textures);
                 _rack?.Collect(textures);
+                _fireplace?.Collect(textures);
                 _herArt.Collect(textures);
                 _playerArt.Collect(textures);
                 _lit.Prepare(textures);
@@ -239,6 +261,7 @@ namespace AICompanion.NewUI
                 _notice = new RoomNotice(Environment.TickCount ^ 0x250);
                 _notice.Reset(Time.unscaledTime);
                 _playerUse.Cancel();
+                _hearthOverride = null;
                 _herPosed = RoomActivity.None;
                 if (_wardrobe != null)
                     _wardrobe.Set(false);
@@ -265,7 +288,7 @@ namespace AICompanion.NewUI
         {
             if (_built)
                 return true;
-            _shellTexture = Resources.Load<Texture2D>("HerRoom/room_shell");
+            _shellTexture = Resources.Load<Texture2D>(RoomArt + "room_shell");
             _herArt = CharacterArt.Load("happi");
             _playerArt = CharacterArt.Load("player");
             if (_shellTexture == null || _herArt == null || _playerArt == null)
@@ -275,8 +298,8 @@ namespace AICompanion.NewUI
             }
 
             _hobby = CurrentHobby();
-            _layout = RoomLayout.V1(_hobby);
-            _slots = RoomSlots.V1(_layout, _hobby);
+            _layout = RoomLayout.V2(_hobby);
+            _slots = RoomSlots.V2(_layout, _hobby);
             _herWalk = new RoomWalker(_layout, _layout.HerEntry, RoomFacing.Up);
             _playerWalk = new RoomWalker(_layout, _layout.PlayerEntry, RoomFacing.Up);
 
@@ -331,7 +354,8 @@ namespace AICompanion.NewUI
             _sky = Raw(_content, "Sky", Resources.Load<Texture2D>("HerRoom/lighting/room_window_sky"), false);
             if (_sky.texture == null)
                 _sky.texture = Texture2D.whiteTexture;
-            Anchor(_sky.rectTransform, _layout.WindowLeft, _layout.WindowTop, _layout.WindowRight, _layout.WindowBottom);
+            var skyBounds = RoomLayout.V2Rect(371, 77, 283, 157);
+            Anchor(_sky.rectTransform, skyBounds.xMin, skyBounds.yMin, skyBounds.xMax, skyBounds.yMax);
             _shell = Raw(_content, "Shell", _shellTexture, true);
             HappiUiKit.Stretch(_shell.rectTransform, 0f, 0f, 0f, 0f);
             _shell.gameObject.AddComponent<HerRoomInput>().Pressed = OnFloorPressed;
@@ -354,6 +378,9 @@ namespace AICompanion.NewUI
             }
 
             _herShadow.gameObject.SetActive(false);
+            _contactShadowTexture = MakeContactShadow();
+            _herContactShadow = Raw(_content, "Happi foot contact", _contactShadowTexture, false);
+            _herContactShadow.color = new Color(0.13f, 0.07f, 0.05f, 0.38f);
             _things = HappiUiKit.Rect(_content, "Furniture and people");
             HappiUiKit.Stretch(_things, 0f, 0f, 0f, 0f);
             BuildFurniture(back);
@@ -364,9 +391,14 @@ namespace AICompanion.NewUI
             _shadePool = Raw(_content, "Night shade with lamp light", _poolMask, false);
             HappiUiKit.Stretch(_shadePool.rectTransform, 0f, 0f, 0f, 0f);
             _glow = Raw(_content, "Lamp glow", Resources.Load<Texture2D>("HerRoom/lighting/room_lamp_glow"), false);
-            var shade = RoomLighting.LampShade;
-            Anchor(_glow.rectTransform, shade.x - GlowSize * 0.5f, shade.y - GlowSize * 0.5f, shade.x + GlowSize * 0.5f, shade.y + GlowSize * 0.5f);
+            var shade = RoomLayout.V2Lamp;
+            Anchor(_glow.rectTransform, shade.x - GlowSize.x * 0.5f, shade.y - GlowSize.y * 0.5f,
+                shade.x + GlowSize.x * 0.5f, shade.y + GlowSize.y * 0.5f);
             _glow.gameObject.SetActive(_glow.texture != null);
+            _fireGlow = Raw(_content, "Fireplace glow", Resources.Load<Texture2D>(RoomArt + "fireplace_glow"), false);
+            var fireGlow = RoomLayout.V2Rect(1200, 413, 256, 192);
+            Anchor(_fireGlow.rectTransform, fireGlow.xMin, fireGlow.yMin, fireGlow.xMax, fireGlow.yMax);
+            _fireGlow.enabled = false;
 
             // JUH-239: her speech bubble, over everything in the room (not shaded at night).
             var bubble = HappiUiKit.Panel(_content, "Her speech bubble", RibbonMenu.Ink, false);
@@ -402,7 +434,7 @@ namespace AICompanion.NewUI
         /// <summary>The furniture from the catalogue, then the two characters, all under one parent so they can be sorted together.</summary>
         void BuildFurniture(RectTransform back)
         {
-            var asset = Resources.Load<TextAsset>("HerRoom/room_catalog");
+            var asset = Resources.Load<TextAsset>(RoomArt + "room_catalog");
             var catalog = RoomCatalog.Parse(asset != null ? asset.text : null);
             var room = catalog.RoomFor(_hobby);
             _room = room;
@@ -429,6 +461,8 @@ namespace AICompanion.NewUI
                     _wardrobe = PieceSwap.Keep(catalog, piece, image, rect);
                 else if (piece.id == RoomCatalog.SquatRackId)
                     _rack = PieceSwap.Keep(catalog, piece, image, rect);
+                else if (piece.id == FireplacePiece)
+                    _fireplace = PieceSwap.Keep(catalog, piece, image, rect, "room_fireplace_lit");
                 if (depth < 0f)
                 {
                     // Rugs lie under the wall pieces.
@@ -437,7 +471,27 @@ namespace AICompanion.NewUI
                     continue;
                 }
 
-                // Keep the list sorted by depth (insertion; a dozen pieces, built once).
+                AddAtDepth(image, depth);
+            }
+
+            // These are overlays for the walls painted in the shell, never furniture. Their
+            // lower edges hide figures inside the entryway and leave figures in front unobscured.
+            AddEntryWall("room_entry_wall_left_L", RoomLayout.V2Rect(934, 232, 219, 158));
+            AddEntryWall("room_entry_wall_right_return", RoomLayout.V2Rect(1238, 332, 180, 60));
+
+            void AddEntryWall(string id, Rect rect)
+            {
+                var texture = Resources.Load<Texture2D>(RoomArt + "walls/" + id);
+                if (texture == null)
+                    return;
+                var image = Raw(_things, id, texture, false);
+                Anchor(image.rectTransform, rect.xMin, rect.yMin, rect.xMax, rect.yMax);
+                _tinted.Add(image);
+                AddAtDepth(image, RoomLayout.V2Point(0, 380).y);
+            }
+
+            void AddAtDepth(RawImage image, float depth)
+            {
                 var at = depths.Count;
                 while (at > 0 && depths[at - 1] > depth)
                     at--;
@@ -474,9 +528,9 @@ namespace AICompanion.NewUI
             Rect _inUseRect;
             bool _on;
 
-            public static PieceSwap Keep(RoomCatalog catalog, RoomPiece piece, RawImage image, Rect rect)
+            public static PieceSwap Keep(RoomCatalog catalog, RoomPiece piece, RawImage image, Rect rect, string variantId = null)
             {
-                var variant = catalog.VariantAt(RoomCatalog.InUseVariant(piece.id), piece);
+                var variant = catalog.VariantAt(variantId ?? RoomCatalog.InUseVariant(piece.id), piece);
                 var texture = variant != null ? Resources.Load<Texture2D>(variant.ResourcePath) : null;
                 if (texture == null)
                     return null;
@@ -523,9 +577,11 @@ namespace AICompanion.NewUI
             DisposeLit();
             _canvas = null;
             _poolMask = null;
+            DestroyContactShadow();
             _tinted.Clear();
             _wardrobe = null;
             _rack = null;
+            _fireplace = null;
             _built = false;
         }
 
@@ -537,6 +593,24 @@ namespace AICompanion.NewUI
                 Destroy(_shadowMaterial);
             _shadowMaterial = null;
             _herShadow = null;
+        }
+
+        static Texture2D MakeContactShadow()
+        {
+            const int size = 24;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+                { wrapMode = TextureWrapMode.Clamp, name = "HerRoomFootContact" };
+            var pixels = new Color32[size * size];
+            for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+            {
+                var radius = new Vector2((2f * x + 1f) / size - 1f, (2f * y + 1f) / size - 1f);
+                var alpha = Mathf.Clamp01(1f - radius.sqrMagnitude);
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255f * alpha * alpha));
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
         }
 
         /// <summary>The night shade's cover, baked once: clear around the lamp, full elsewhere.</summary>
@@ -551,7 +625,7 @@ namespace AICompanion.NewUI
                 {
                     // Texture rows go up; room fractions go down.
                     var point = new Vector2((x + 0.5f) / size, 1f - (y + 0.5f) / size);
-                    var cover = (byte)Mathf.RoundToInt(RoomLighting.PoolCover(point) * 255f);
+                    var cover = (byte)Mathf.RoundToInt(RoomLighting.PoolCover(point, RoomLayout.V2Point(356, 323)) * 255f);
                     pixels[y * size + x] = new Color32(255, 255, 255, cover);
                 }
             }
@@ -660,7 +734,7 @@ namespace AICompanion.NewUI
             if (doing != _herPosed)
             {
                 _herPosed = doing;
-                if (doing != RoomActivity.None && _slots.TryGet(doing, out slot))
+                if (doing != RoomActivity.None && _routine.TryGetSlot(doing, out slot))
                     _herWalk.Place(slot.Stand, slot.Facing);
             }
             if (doing == RoomActivity.None && !_herWalk.Walking && RoomWander.Close(_herWalk.Tile, _playerWalk.Tile))
@@ -671,6 +745,8 @@ namespace AICompanion.NewUI
             if (_rack != null)
                 _rack.Set(doing == RoomActivity.Hobby && !_herWalk.Walking && _slots.TryGet(doing, out slot) && _herArt.HasPose(slot.Pose));
 
+            if (_playerUse.Planned == RoomActivity.HearthSit && HappiHasHearth())
+                _playerUse.Cancel();
             if (_playerUse.Arrive(_slots, _playerWalk.Tile, _playerWalk.Walking, out slot))
                 _playerWalk.Place(slot.Stand, slot.Facing);
 
@@ -769,16 +845,25 @@ namespace AICompanion.NewUI
             for (var i = 0; i < _tinted.Count; i++)
                 _tinted[i].color = tint;
             _sky.color = RoomLighting.SkyTint(light.Sky);
-            _beam.Set(sun, hour);
+            _beam.Set(sun, hour, _layout);
+            _fireOn = _hearthOverride ?? (season == RoomSeason.Winter && (hour >= 17f || hour < 6f));
+            _fireplace?.Set(_fireOn);
+            UpdateHearth();
 
             if (lit)
             {
-                var lampLight = RoomLitLights.Lamp(light);
+                var lampLight = RoomLitLights.Lamp(light, RoomLayout.V2Lamp);
                 var sunLight = RoomLitLights.Sun(sun, hour, out var sunArtHour);
-                HerRoomLitShading.SetLights(lampLight, sunLight, sunArtHour);
+                var displacement = new Vector2((_layout.WindowLeft + _layout.WindowRight) * 0.5f
+                    - (RoomLighting.WindowLeft + RoomLighting.WindowRight) * 0.5f, _layout.FloorTop - RoomLighting.FloorTop);
+                sunLight.Position += new Vector3(displacement.x, displacement.y, 0f);
+                HerRoomLitShading.SetLights(lampLight, sunLight, sunArtHour, displacement,
+                    (_layout.WindowRight - _layout.WindowLeft) / (RoomLighting.WindowRight - RoomLighting.WindowLeft));
                 _shotSun = sun;
                 _shotSunIntensity = sunLight.Intensity;
                 _shotLamp = lampLight.Intensity;
+                _lampLight = lampLight;
+                _sunLight = sunLight;
                 _hasMainLight = RoomLitLights.Main(lampLight, sunLight, out _mainLight);
                 _shadePool.enabled = false;
                 _shadePlain.enabled = false;
@@ -797,6 +882,19 @@ namespace AICompanion.NewUI
             _glow.enabled = lamp > 0.001f;
         }
 
+        void UpdateHearth()
+        {
+            var t = Time.unscaledTime;
+            var intensity = _fireOn ? 0.92f + 0.10f * Mathf.Sin(t * 7f) + 0.05f * Mathf.Sin(t * 13f) : 0f;
+            _fireGlow.enabled = _fireGlow.texture != null && _fireOn && !LitOn;
+            if (_fireGlow.enabled)
+                _fireGlow.color = new Color(1f, 1f, 1f, 0.5f * intensity);
+            // JUH-266: kept as a light, so her shadow can fall away from the fire when it's the main light.
+            _hearthLight = RoomLitLights.Hearth(RoomLayout.V2Hearth, intensity);
+            if (LitOn)
+                HerRoomLitShading.SetHearth(_hearthLight);
+        }
+
         /// <summary>Where the window and the door go: centred in the visible part of Happi's window.</summary>
         void Layout()
         {
@@ -805,25 +903,29 @@ namespace AICompanion.NewUI
             _scale = HappiTheme.Current.UiScale(Screen.dpi);
             var pad = Padding * _scale;
             var title = TitleHeight * _scale;
-            var room = Mathf.Min(area.width - 2f * pad, area.height - title - 2f * pad);
-            var side = RoomWindowSize.Clamp(_wantedSide * _scale, room);
+            var maxWidth = Mathf.Max(1f, Mathf.Min(area.width - 2f * pad, (area.height - title - 2f * pad) * ArtAspect));
+            // JUH-266: the saved size, its default and the minimum are the room's height (as in v1);
+            // the width follows from the art's aspect.
+            var artWidth = RoomWindowSize.Width(_wantedSide * _scale, maxWidth, ArtAspect);
 
             // JUH-239: leave space beside the room for the chat box when it shows (shrinking the
             // room down to its minimum if needed); otherwise the chat box sits over its lower edge.
             var chat = HerRoomNow.ChatSeenFrame >= Time.frameCount - 2 ? HerRoomNow.ChatSize : Vector2.zero;
-            var gap = ChatGap * _scale;
-            float besideSide;
-            var beside = RoomChatDock.FitBeside(area.width, side, pad, chat.x, gap, RoomWindowSize.Min * _scale, out besideSide);
+            var gap = HappiTheme.Current.ChatSideGap * _scale;
+            var beside = RoomChatDock.FitBeside(area.width, artWidth, pad, chat.x, gap,
+                RoomWindowSize.Min * _scale * ArtAspect, out var besideWidth, pad + 1f);
             if (beside)
-                side = besideSide;
-            var width = side + 2f * pad;
-            var height = side + title + 2f * pad;
+                artWidth = besideWidth;
+            var artHeight = artWidth / ArtAspect;
+            var width = artWidth + 2f * pad;
+            var height = artHeight + title + 2f * pad;
             _frameRect = new Rect(RoomChatDock.FrameLeft(area, width, chat.x, gap, beside), area.center.y - height * 0.5f, width, height);
 
             // The door stands at the room's front wall, where the shell's doorway is.
-            var doorWidth = side * 0.16f;
-            var doorHeight = side * 0.32f;
-            _doorRect = new Rect(_frameRect.center.x - doorWidth * 0.5f, _frameRect.yMax - pad - doorHeight, doorWidth, doorHeight);
+            var doorWidth = artWidth * (130f / RoomLayout.V2Width);
+            var doorHeight = artHeight * 0.32f;
+            var doorCenter = _frameRect.x + pad + artWidth * (512f / RoomLayout.V2Width);
+            _doorRect = new Rect(doorCenter - doorWidth * 0.5f, _frameRect.yMax - pad - doorHeight, doorWidth, doorHeight);
             HerRoomNow.Window = _door.IsClosed ? default(Rect)
                 : new Rect(_frameRect.x, Screen.height - _frameRect.yMax, _frameRect.width, _frameRect.height);
         }
@@ -891,8 +993,8 @@ namespace AICompanion.NewUI
         void PlaceFigures()
         {
             var side = _content.rect.width;
-            var herDepth = Place(_her, _herWalk, _herArt, _routine != null ? _routine.Doing : RoomActivity.None, false, side, 0f);
-            var playerDepth = Place(_player, _playerWalk, _playerArt, _playerUse.Doing, true, side, 1.7f);
+            var herDepth = Place(_her, _herWalk, _herArt, _routine != null ? _routine.Doing : RoomActivity.None, false, 0f);
+            var playerDepth = Place(_player, _playerWalk, _playerArt, _playerUse.Doing, true, 1.7f);
 
             // Back to front with the furniture, by where their feet are on the floor (or on the piece they use).
             RoomDepth.Order(_depths, herDepth, playerDepth, _order);
@@ -905,6 +1007,8 @@ namespace AICompanion.NewUI
 
             PlaceShadow();
             PlaceBubble(side);
+            if (_fireOn)
+                UpdateHearth();
         }
 
         /// <summary>
@@ -913,15 +1017,29 @@ namespace AICompanion.NewUI
         /// </summary>
         void PlaceShadow()
         {
+            var her = _her.rectTransform;
+            var hasFurniturePose = !_herWalk.Walking && _routine != null
+                && _routine.Doing != RoomActivity.None && _routine.TryGetSlot(_routine.Doing, out var slot)
+                && _herArt.HasPose(slot.Pose);
+            _herContactShadow.enabled = !hasFurniturePose;
+            if (_herContactShadow.enabled)
+            {
+                var contact = _herContactShadow.rectTransform;
+                contact.anchorMin = contact.anchorMax = her.anchorMin;
+                contact.anchoredPosition = new Vector2(0f, her.sizeDelta.y * 0.003f);
+                contact.sizeDelta = new Vector2(her.sizeDelta.x * 0.19f, her.sizeDelta.y * 0.055f);
+            }
+
             if (!LitOn)
                 return;
-            HerRoomLitShading.SetRoom(_content);
+            HerRoomLitShading.SetRoom(_content, LightAspect);
             _lit.Sync();
             if (_herShadow == null)
                 return;
 
-            var her = _her.rectTransform;
             var feet = new Vector2(her.anchorMin.x, 1f - her.anchorMin.y);
+            // JUH-266: by the hearth on a winter evening the fire, not the lamp, throws her shadow.
+            _hasMainLight = RoomLitLights.Main(_lampLight, _sunLight, _hearthLight, feet, LightAspect, out _mainLight);
             var asleep = _routine != null && _routine.Doing == RoomActivity.Sleep && !_herWalk.Walking;
             var alpha = _hasMainLight && !asleep ? RoomLitLights.ShadowAlpha(_mainLight, feet) : 0f;
             if (alpha <= 0.001f)
@@ -977,14 +1095,15 @@ namespace AICompanion.NewUI
             // Over her head, kept inside the room.
             var her = _her.rectTransform;
             var x = Mathf.Clamp(her.anchorMin.x * side, _bubbleSize.x * 0.5f, side - _bubbleSize.x * 0.5f);
-            var y = Mathf.Min(her.anchorMin.y * side + side * FigureFrame * HeadAbove, side - _bubbleSize.y);
+            var height = _content.rect.height;
+            var y = Mathf.Min(her.anchorMin.y * height + height * FigureFrame * HeadAbove, height - _bubbleSize.y);
             _bubble.anchorMin = _bubble.anchorMax = Vector2.zero;
             _bubble.anchoredPosition = new Vector2(x, y);
             _bubble.sizeDelta = _bubbleSize;
         }
 
         /// <summary>Places a character and returns its drawing depth.</summary>
-        float Place(RawImage image, RoomWalker walker, CharacterArt art, RoomActivity doing, bool player, float side, float offset)
+        float Place(RawImage image, RoomWalker walker, CharacterArt art, RoomActivity doing, bool player, float offset)
         {
             var rect = image.rectTransform;
             var feet = _layout.FeetOf(walker.X, walker.Y);
@@ -994,7 +1113,8 @@ namespace AICompanion.NewUI
 
             // In a pose she (or he, sitting) is drawn on the piece, not on the stand tile.
             RoomSlot slot;
-            if (doing != RoomActivity.None && !walker.Walking && _slots.TryGet(doing, out slot))
+            if (doing != RoomActivity.None && !walker.Walking
+                && (player ? _slots.TryGet(doing, out slot) : _routine.TryGetSlot(doing, out slot)))
             {
                 var pose = player ? (slot.PlayerSits ? "sit" : string.Empty) : slot.Pose;
                 texture = art.PoseFrame(pose, time);
@@ -1008,7 +1128,7 @@ namespace AICompanion.NewUI
 
             rect.anchorMin = rect.anchorMax = new Vector2(feet.x, 1f - feet.y);
             rect.anchoredPosition = Vector2.zero;
-            var frame = side * FigureFrame;
+            var frame = _content.rect.height * FigureFrame;
             rect.sizeDelta = new Vector2(frame, frame);
             image.texture = texture != null ? texture : art.Frame(walker.Walking, walker.Facing, time);
             return depth;
@@ -1133,7 +1253,34 @@ namespace AICompanion.NewUI
             var r = _content.rect;
             var point = new Vector2((local.x - r.xMin) / r.width, 1f - (local.y - r.yMin) / r.height);
 
-            var activity = _slots.ForPiece(RoomCatalog.PieceAt(_room, point));
+            UseFloorPoint(point, right);
+        }
+
+        bool HappiHasHearth()
+        {
+            return (_routine.Heading == RoomActivity.Read || _routine.Doing == RoomActivity.Read)
+                && _routine.TryGetSlot(RoomActivity.Read, out var slot) && slot.Piece == HearthCushion;
+        }
+
+        void UseFloorPoint(Vector2 point, bool right)
+        {
+            if (_layout.OnWall(point))
+                return;
+
+            var piece = RoomCatalog.PieceAt(_room, point);
+            if (!right && piece == FireplacePiece && _fireplace != null)
+            {
+                _hearthOverride = !_fireOn;
+                Light(Now());
+                return;
+            }
+
+            var hearthSeat = !right && (piece == HearthCushion || piece == SecondHearthCushion);
+            if (hearthSeat && piece == HearthCushion && HappiHasHearth())
+                return;
+
+            var activity = hearthSeat ? (piece == SecondHearthCushion ? RoomActivity.HearthSitRed : RoomActivity.HearthSit)
+                : right && piece == "room_bed" ? RoomActivity.Read : _slots.ForPiece(piece);
             if (activity == RoomActivity.None && point.x >= _layout.WindowLeft && point.x <= _layout.WindowRight
                 && point.y >= _layout.WindowTop && point.y <= _layout.WindowBottom)
                 activity = RoomActivity.LookWindow;
@@ -1142,15 +1289,20 @@ namespace AICompanion.NewUI
             RoomTile target;
             if (right)
             {
+                if ((piece == HearthCushion || piece == SecondHearthCushion)
+                    && (_playerUse.Planned == RoomActivity.HearthSit || _playerUse.Doing == RoomActivity.HearthSit))
+                    return;
                 if (activity != RoomActivity.None
-                    && _routine.Request(activity, _playerWalk.Tile, RoomClock.At(Now()).Night, out target))
+                    && _routine.Request(activity, _playerWalk.Tile, RoomClock.At(Now()).Night, out target,
+                        (float)Now().TimeOfDay.TotalHours, piece))
                     _herWalk.WalkTo(target);
                 return;
             }
 
             // Sleeping together is phase 3; she has the spot while she uses it.
             var herSpot = _routine.Doing == activity || _routine.Heading == activity;
-            if (activity != RoomActivity.None && activity != RoomActivity.Sleep && !herSpot && _slots.TryGet(activity, out slot))
+            if (activity != RoomActivity.None && activity != RoomActivity.Sleep && !herSpot && _slots.TryGet(activity, out slot)
+                && (activity != RoomActivity.Read || slot.PlayerSits))
             {
                 _playerUse.Plan(activity);
                 _playerWalk.WalkTo(slot.Stand);
@@ -1201,8 +1353,16 @@ namespace AICompanion.NewUI
             HerRoomNow.Reset();
         }
 
+        void DestroyContactShadow()
+        {
+            if (_contactShadowTexture != null)
+                Destroy(_contactShadowTexture);
+            _contactShadowTexture = null;
+        }
+
         void OnDestroy()
         {
+            DestroyContactShadow();
             HerRoomNow.Reset();
             ReleaseWallpaper();
             if (_poolMask != null)
@@ -1315,6 +1475,15 @@ namespace AICompanion.NewUI
             Debug.Log("Her room: screenshots saved to " + folder + ".");
             Debug.Log("Her room: normal maps made after the four shots: " + HerRoomLitShading.TotalMade);
 
+            if (Array.Exists(Environment.GetCommandLineArgs(), arg => arg == "--room-v2-walk"))
+            {
+                yield return TakeV2Walk(folder);
+                _hourOverride = -1f;
+                SetLighting(saved, false);
+                Application.Quit();
+                yield break;
+            }
+
             // The maps are made once: walk her about in the lit look for 300 frames (her frames
             // change every step), then close and reopen the room; the count must not move.
             _holdFigures = false;
@@ -1340,6 +1509,77 @@ namespace AICompanion.NewUI
             SetLighting(saved, false);
             yield return new WaitForSecondsRealtime(0.5f);
             Application.Quit();
+        }
+
+        // JUH-266: a repeatable, fixed-time capture of the hearth approach and the entryway.
+        IEnumerator TakeV2Walk(string folder)
+        {
+            _hourOverride = 21.5f;
+            SetLighting(RoomLightingMode.Lit, false);
+            _herWalk.Place(new RoomTile(9, 5), RoomFacing.Right);
+            var destinations = new[] { new RoomTile(12, 4), new RoomTile(12, 0) };
+            var step = 1f / 12f;
+            var frame = 0;
+            foreach (var goal in destinations)
+            {
+                var reached = _herWalk.WalkTo(goal);
+                Debug.Log("Her Room v2 walk requested " + goal + ", will reach " + reached + ".");
+                while (_herWalk.Walking)
+                {
+                    _herWalk.Tick(step);
+                    yield return new WaitForEndOfFrame();
+                    SaveShot(Path.Combine(folder, "walk-" + (frame++).ToString("D3") + ".png"));
+                }
+            }
+
+            foreach (var piece in new[] { "room_bed", HearthCushion })
+            {
+                if (!_routine.Request(RoomActivity.Read, _playerWalk.Tile, false, out var goal, _hourOverride, piece))
+                    continue;
+                _herWalk.WalkTo(goal);
+                _herWalk.Tick(60f);
+                _routine.TryNext(Time.unscaledTime, _herWalk.Tile, false, _playerWalk.Tile, RoomActivity.None,
+                    _hourOverride, false, CompanionMoodNow.Effective, out _);
+                yield return new WaitForEndOfFrame();
+                SaveShot(Path.Combine(folder, "reading-" + piece + ".png"));
+            }
+
+            _routine.Stop(Time.unscaledTime);
+            _hourOverride = 12.5f;
+            Light(Now());
+            var firebox = RoomLayout.V2Point(1335, 500);
+            UseFloorPoint(firebox, false);
+            if (!_fireOn)
+                Debug.LogError("Her Room v2 hearth check: the player could not light the fireplace.");
+            UseFloorPoint(firebox, false);
+            if (_fireOn)
+                Debug.LogError("Her Room v2 hearth check: the player could not extinguish the fireplace.");
+            UseFloorPoint(firebox, false);
+            UseFloorPoint(RoomLayout.V2Point(1182, 600), false);
+            _playerWalk.Tick(60f);
+            if (_playerUse.Arrive(_slots, _playerWalk.Tile, _playerWalk.Walking, out var seat)
+                && seat.Activity == RoomActivity.HearthSit)
+            {
+                _playerWalk.Place(seat.Stand, seat.Facing);
+                Debug.Log("Her Room v2 hearth check: fireplace toggled and player reached the cushion.");
+            }
+            else
+                Debug.LogError("Her Room v2 hearth check: the player could not sit on the cushion.");
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "player-hearth.png"));
+
+            UseFloorPoint(RoomLayout.V2Point(1270, 615), false);
+            _playerWalk.Tick(60f);
+            if (_playerUse.Arrive(_slots, _playerWalk.Tile, _playerWalk.Walking, out var redSeat)
+                && redSeat.Activity == RoomActivity.HearthSitRed)
+            {
+                _playerWalk.Place(redSeat.Stand, redSeat.Facing);
+                Debug.Log("Her Room v2 hearth check: player reached the red cushion.");
+            }
+            else
+                Debug.LogError("Her Room v2 hearth check: the player could not sit on the red cushion.");
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "player-red-cushion.png"));
         }
 
         /// <summary>JUH-250: <c>--room-scene=sit</c> with <c>--room-shots</c> runs the sit-down scene instead of the lighting shots.</summary>
