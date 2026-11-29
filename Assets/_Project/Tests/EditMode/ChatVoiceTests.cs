@@ -387,7 +387,11 @@ namespace AICompanion.Tests.EditMode
                 Assert.AreEqual("(For this reply: " + expected + ".)", rule);
         }
 
-        // JUH-248: the cloud route's rule covers Warmth at both ends, nothing else.
+        // JUH-248: the cloud route's rule covers Warmth at both ends; JUH-261 adds low Confidence only.
+        [TestCase(TemperamentAxes.Confidence, 2, PersonaTurnRule.ConfidenceLow)]
+        [TestCase(TemperamentAxes.Confidence, 3, PersonaTurnRule.ConfidenceLow)]
+        [TestCase(TemperamentAxes.Confidence, 5, "")]
+        [TestCase(TemperamentAxes.Confidence, 9, "")]
         [TestCase(TemperamentAxes.Warmth, 2, PersonaTurnRule.WarmthLow)]
         [TestCase(TemperamentAxes.Warmth, 3, PersonaTurnRule.WarmthLow)]
         [TestCase(TemperamentAxes.Warmth, 5, "")]
@@ -396,7 +400,7 @@ namespace AICompanion.Tests.EditMode
         [TestCase(TemperamentAxes.Directness, 2, "")]
         [TestCase(TemperamentAxes.Openness, 2, "")]
         [TestCase(TemperamentAxes.Assertiveness, 2, "")]
-        public void CloudTurnRule_WarmthOnly(int axis, int step, string expected)
+        public void CloudTurnRule_WarmthAndLowConfidence(int axis, int step, string expected)
         {
             var axes = TemperamentAxes.Neutral();
             axes.Set(axis, TemperamentSteps.ValueForStep(step));
@@ -406,6 +410,26 @@ namespace AICompanion.Tests.EditMode
             else
                 Assert.AreEqual("(For this reply: " + expected + ".)", rule);
             Assert.AreEqual(string.Empty, PersonaTurnRule.ForCloud(null));
+        }
+
+        [Test]
+        public void CloudTurnRule_WarmthAndLowConfidence_ShareOneLine()
+        {
+            var axes = TemperamentAxes.Neutral();
+            axes.Set(TemperamentAxes.Warmth, TemperamentSteps.ValueForStep(9));
+            axes.Set(TemperamentAxes.Confidence, TemperamentSteps.ValueForStep(2));
+
+            Assert.AreEqual("(For this reply: " + PersonaTurnRule.WarmthHigh + "; " + PersonaTurnRule.ConfidenceLow + ".)",
+                PersonaTurnRule.ForCloud(axes));
+        }
+
+        [Test]
+        public void CloudConfidenceRule_DescribesTheEffect_NotAPhrase()
+        {
+            // Like the Warmth rule: a rule that names a hedge gets the same hedge back every reply.
+            StringAssert.DoesNotContain("I think", PersonaTurnRule.ConfidenceLow);
+            StringAssert.DoesNotContain("maybe", PersonaTurnRule.ConfidenceLow);
+            StringAssert.Contains("don't reuse", PersonaTurnRule.ConfidenceLow);
         }
 
         [Test]

@@ -517,3 +517,24 @@ Cloud: B is the clearest (19/30); C is taken for D most (8/30). Local: C and D s
 - **Assertiveness is weak in an everyday chat** and weaker late. Its question asks for a concrete action she proposes, which only some messages invite (#244's 95% used messages that ask for help).
 
 Caveats: ten judged replies a cell, and turns 1–5 and 21–25 are different user messages, so part of a change can come from the messages, not the length. A cleaner check would repeat the same five messages at the start and at turn 21; this run was kept small for the balance.
+
+## JUH-261: a cloud turn rule for low Confidence, and the long chat on identical probes
+
+The first long-chat run compared turns 1–5 with different messages at turns 21–25, and sent the whole conversation each turn. `run_long_chat.py` now repeats the same five probe messages at turns 1–5 and 21–25 (15 everyday messages between), and sends the app's history window (`ChatConversation`: at most 12 messages and 4000 characters). The probes invite a decision or her view ("I can't decide whether to take the train or drive…", "What should I do with it?"), which Assertiveness needs. Only the probes are judged (`deepseek-v4-pro`, temperature 0). Three conversations per condition, so 15 judged replies a cell; 375 replies, no errors.
+
+**Low Confidence gets a cloud turn rule** (`PersonaTurnRule.ConfidenceLow`, Confidence ≤ 30, every cloud turn). Like the Warmth rule, it describes the effect, not a phrase: "let some self-doubt show in how you answer, holding your view loosely and checking that you read them right, in your own words; don't reuse a hedge from your earlier replies". The high end gets none: it held.
+
+| Condition | Cloud turn rule | Sounds sure of herself, turns 1–5 | Turns 21–25 |
+| --- | --- | --- | --- |
+| Confidence low | none (before) | 27% | **53%** (fades) |
+| Confidence low | ConfidenceLow | 0% | **0%** (holds) |
+| Confidence high | none | 100% | 100% |
+
+| Condition | Proposes a concrete action, turns 1–5 | Turns 21–25 |
+| --- | --- | --- |
+| Assertiveness low | 0% | 0% |
+| Assertiveness high | 47% | 47% |
+
+- **The Confidence fade is real** on identical messages: without the rule, the low-confidence persona sounds sure of herself twice as often by turn 21. With the rule she doesn't, early or late.
+- **Assertiveness doesn't fade** once the messages invite a decision; its prompt is unchanged. High Assertiveness proposes a concrete step about half the time on these probes (#244's 95% used messages that ask outright for help).
+- Results: `results/juh261-long-chat-probes/`. The earlier, lean run stays in `results/juh244-long-chat/` for the record.

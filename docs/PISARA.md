@@ -160,6 +160,7 @@ The middle and the high ends add nothing there.
 **The cloud turn rule (JUH-248).** The Cloud AI API gets its own rule in the same place, only for Warmth, which deepseek-flash still ignored with a cached voice reading:
 - Warmth, high: let your warmth and affection for them show in how you respond to what they said, in your own words; don't repeat an affectionate phrase from your earlier replies (the effect, not a phrase, so she doesn't open every reply the same way);
 - Warmth, low: keep it reserved and matter-of-fact, with no affectionate words or effusive encouragement.
+- Confidence, low (JUH-261): let some self-doubt show in how you answer, holding your view loosely and checking that you read them right, in your own words; don't reuse a hedge from your earlier replies. Low Confidence faded over a long cloud chat without it. When Warmth and low Confidence both apply, they share one line.
 
 Avatar interactions get no rule on either route. The measurements behind all of this are in [TEMPERAMENT_LIVE_RESULTS.md](TEMPERAMENT_LIVE_RESULTS.md).
 
