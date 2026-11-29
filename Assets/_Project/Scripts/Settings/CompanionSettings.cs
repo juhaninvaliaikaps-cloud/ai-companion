@@ -133,6 +133,9 @@ namespace AICompanion.Settings
         /// <summary>Manual latitude for the room daylight, -90 to 90.</summary>
         public float RoomLatitude = (float)AICompanion.Core.RoomLatitude.DefaultLatitude;
 
+        /// <summary>JUH-265: the placeholder desktop hand and hold/drag prototype.</summary>
+        public bool DesktopHandPrototype;
+
         /// <summary>True captures a whole display instead of the selected window.</summary>
         public bool ScreenCaptureWholeMonitor;
 
@@ -868,6 +871,8 @@ namespace AICompanion.Settings
                 settings.RoomLatitudeMode = text;
             if (TryNumber(json, "roomLatitude", out number))
                 settings.RoomLatitude = (float)number;
+            if (TryBool(json, "desktopHandPrototype", out flag))
+                settings.DesktopHandPrototype = flag;
             if (TryBool(json, "screenWholeMonitorConsent", out flag))
                 settings.ScreenWholeMonitorConsent = flag;
             if (TryBool(json, "screenCaptureWholeMonitor", out flag))
@@ -1085,6 +1090,7 @@ namespace AICompanion.Settings
             String(sb, "localVisionModel", source.LocalVisionModel);
             String(sb, "roomLatitudeMode", source.RoomLatitudeMode);
             Number(sb, "roomLatitude", source.RoomLatitude, false);
+            Bool(sb, "desktopHandPrototype", source.DesktopHandPrototype);
             Bool(sb, "screenWholeMonitorConsent", source.ScreenWholeMonitorConsent);
             Bool(sb, "screenCaptureWholeMonitor", source.ScreenCaptureWholeMonitor);
             String(sb, "screenMonitorDevice", source.ScreenMonitorDevice);

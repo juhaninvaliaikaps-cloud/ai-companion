@@ -36,6 +36,7 @@ namespace AICompanion.NewUI.Wheel
         WheelCard _card;
         ProfilePanel _profile;
         AvatarInteractions _interactions;
+        DesktopHandPrototype _desktopHand;
         readonly Stack<Func<WheelDefinition>> _back = new Stack<Func<WheelDefinition>>();
         Func<WheelDefinition> _currentBuilder;
         bool _attached;
@@ -75,6 +76,9 @@ namespace AICompanion.NewUI.Wheel
             _interactions = GetComponent<AvatarInteractions>();
             if (_interactions == null)
                 _interactions = gameObject.AddComponent<AvatarInteractions>();
+            _desktopHand = GetComponent<DesktopHandPrototype>();
+            if (_desktopHand == null)
+                _desktopHand = gameObject.AddComponent<DesktopHandPrototype>();
             AvatarContextMenu.Handler = OnRightClickOnHer;
             _attached = true;
             CompanionMoodNow.DisplayChanged += OnMoodDisplayChanged;
@@ -86,6 +90,8 @@ namespace AICompanion.NewUI.Wheel
             if (!_attached)
                 return;
             _attached = false;
+            if (_desktopHand != null)
+                _desktopHand.enabled = false;
             CompanionMoodNow.DisplayChanged -= OnMoodDisplayChanged;
             if (AvatarContextMenu.Handler == OnRightClickOnHer)
                 AvatarContextMenu.Handler = null;
