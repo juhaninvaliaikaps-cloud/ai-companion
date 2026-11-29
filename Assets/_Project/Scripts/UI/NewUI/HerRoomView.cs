@@ -704,6 +704,9 @@ namespace AICompanion.NewUI
                 var lampLight = RoomLitLights.Lamp(light);
                 var sunLight = RoomLitLights.Sun(sun, hour, out var sunArtHour);
                 HerRoomLitShading.SetLights(lampLight, sunLight, sunArtHour);
+                _shotSun = sun;
+                _shotSunIntensity = sunLight.Intensity;
+                _shotLamp = lampLight.Intensity;
                 _hasMainLight = RoomLitLights.Main(lampLight, sunLight, out _mainLight);
                 _shadePool.enabled = false;
                 _shadePlain.enabled = false;
@@ -874,7 +877,7 @@ namespace AICompanion.NewUI
         /// <summary>The room's clock: the computer's, unless the screenshot hook set an hour.</summary>
         DateTime Now()
         {
-            return _hourOverride >= 0f ? DateTime.Today.AddHours(_hourOverride) : DateTime.Now;
+            return _hourOverride >= 0f ? ShotDate().AddHours(_hourOverride) : DateTime.Now;
         }
 
         /// <summary>JUH-239: her current line over her head while the room is open; the text is set only when it changes.</summary>
@@ -1138,6 +1141,51 @@ namespace AICompanion.NewUI
         }
 
         /// <summary>JUH-259: <c>--room-shots=&lt;folder&gt;</c> takes the day and night, old and new screenshots and quits.</summary>
+        // JUH-264: what the screenshot hook logs per shot (the last lighting it worked out).
+        RoomSun _shotSun;
+        float _shotSunIntensity;
+        float _shotLamp;
+
+        /// <summary>JUH-264, the screenshot hook: <c>--room-date=YYYY-MM-DD</c> sets the shots' date (default today).</summary>
+        static DateTime ShotDate()
+        {
+            const string flag = "--room-date=";
+            foreach (var arg in Environment.GetCommandLineArgs())
+            {
+                DateTime date;
+                if (arg.StartsWith(flag, StringComparison.OrdinalIgnoreCase)
+                    && DateTime.TryParseExact(arg.Substring(flag.Length), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.None, out date))
+                    return date.Date;
+            }
+
+            return DateTime.Today;
+        }
+
+        /// <summary>JUH-264, the screenshot hook: <c>--room-shot-hours=8,9.5,15.25</c> picks the shots' hours (default 8:00, 12:30, 18:00, 21:30).</summary>
+        static float[] ShotHours(string[] args)
+        {
+            const string flag = "--room-shot-hours=";
+            foreach (var arg in args)
+            {
+                if (!arg.StartsWith(flag, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var parts = arg.Substring(flag.Length).Split(',');
+                var hours = new List<float>();
+                foreach (var part in parts)
+                {
+                    float hour;
+                    if (float.TryParse(part, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hour)
+                        && hour >= 0f && hour < 24f)
+                        hours.Add(hour);
+                }
+
+                return hours.Count > 0 ? hours.ToArray() : null;
+            }
+
+            return null;
+        }
+
         static string ShotsDirectory(string[] args)
         {
             for (var i = 0; i < args.Length; i++)
@@ -1173,8 +1221,10 @@ namespace AICompanion.NewUI
             _playerWalk.Place(FreeNear(new RoomTile(7, 5)), RoomFacing.Up);
             var saved = _lighting;
             Debug.Log("Her room: canvas vertexColorAlwaysGammaSpace = " + _canvas.vertexColorAlwaysGammaSpace);
-            var hours = new[] { 8f, 12.5f, 18f, 21.5f };
-            var names = new[] { "0800", "1230", "1800", "2130" };
+            var hours = ShotHours(Environment.GetCommandLineArgs()) ?? new[] { 8f, 12.5f, 18f, 21.5f };
+            var names = new string[hours.Length];
+            for (var i = 0; i < hours.Length; i++)
+                names[i] = ((int)hours[i]).ToString("D2") + Mathf.RoundToInt((hours[i] % 1f) * 60f).ToString("D2");
             for (var h = 0; h < hours.Length; h++)
             {
                 for (var m = 0; m < 2; m++)
@@ -1185,6 +1235,8 @@ namespace AICompanion.NewUI
                     yield return new WaitForSecondsRealtime(0.6f);
                     yield return new WaitForEndOfFrame();
                     SaveShot(Path.Combine(folder, "her-room-" + names[h] + "-" + (m == 0 ? "old" : "new") + ".png"));
+                    if (m == 1)
+                        Debug.Log($"Her room: shot clock {Now():yyyy-MM-dd HH:mm}, latitude {_shotSun.Latitude:F1}, sunrise {_shotSun.SunriseHour:F2}, sunset {_shotSun.SunsetHour:F2}, polar night {_shotSun.PolarNight}, direct sun intensity {_shotSunIntensity:F3}, lamp {_shotLamp:F2}.");
                 }
             }
 
