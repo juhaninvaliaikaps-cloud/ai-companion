@@ -174,26 +174,44 @@ namespace AICompanion.Core
         }
 
         /// <summary>
-        /// The lamp stays on through the dark morning: it fades out after sunrise, not before
-        /// dawn, and comes on half an hour before sunset.
+        /// The lamp stays on through the dark morning and fades across the dawn shoulder: it
+        /// reaches zero about half an hour after sunrise, never before the sky brightens.
         /// </summary>
         static float LampFor(float hour, RoomSun sun)
         {
+            var lamp = 0f;
+            var any = false;
+            var inDaylight = false;
             for (var offset = -1; offset <= 1; offset++)
             {
                 var span = SpanFor(sun, offset);
                 if (!span.HasSunrise)
                     continue;
-                if (hour < span.Rise || hour > span.Set)
-                    continue;
-                if (hour < span.Rise + 0.5d)
-                    return Mathf.Clamp01((float)((span.Rise + 0.5d - hour) / 0.5d));
-                if (hour >= span.Set - 0.5d)
-                    return Mathf.Clamp01((float)((hour - (span.Set - 0.5d)) / 0.5d));
-                return 0f;
+                var rise = (float)span.Rise;
+                var set = (float)span.Set;
+                if (hour >= rise && hour <= set)
+                {
+                    any = true;
+                    inDaylight = true;
+                    if (hour < rise + 0.5f)
+                    {
+                        var t = Mathf.Clamp01((hour - (rise - 1.5f)) / 2f);
+                        lamp = Mathf.Max(lamp, 1f - Smooth(0f, 1f, t));
+                    }
+                    else if (hour >= set - 0.5f)
+                    {
+                        lamp = Mathf.Max(lamp, Mathf.Clamp01((hour - (set - 0.5f)) / 0.5f));
+                    }
+                }
+                else if (!inDaylight && hour >= rise - 1.5f && hour < rise)
+                {
+                    any = true;
+                    var t = Mathf.Clamp01((hour - (rise - 1.5f)) / 2f);
+                    lamp = Mathf.Max(lamp, 1f - Smooth(0f, 1f, t));
+                }
             }
 
-            return 1f;
+            return any ? lamp : 1f;
         }
 
         static RoomLight Phase(float hour, float sunrise, float sunset)

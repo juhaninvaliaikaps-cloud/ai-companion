@@ -153,11 +153,18 @@ namespace AICompanion.Tests.EditMode
         public void DawnKeepsTheLampOnUntilTheSkyIsBright()
         {
             var winter = RoomDaylight.ForDate(Winter, 60.17, 24.94, HelsinkiWinter);
-            var beforeDawn = RoomClock.AtHour(8f, winter);
+            var beforeDawn = RoomClock.AtHour(7.88f, winter);
+            var atDawn = RoomClock.AtHour(7.92f, winter);
+            var morning = RoomClock.AtHour(8f, winter);
+            var later = RoomClock.AtHour(9f, winter);
+            var afterSunrise = RoomClock.AtHour(10f, winter);
             Assert.Greater(beforeDawn.Lamp, 0.9f, "the lamp is still on before dawn");
             Assert.Less(beforeDawn.Sky.r, 0.2f, "the sky is still dark before dawn");
-
-            var afterSunrise = RoomClock.AtHour(10f, winter);
+            Assert.Less(Math.Abs(beforeDawn.Lamp - atDawn.Lamp), 0.05f,
+                "no lamp step at the start of the dawn shoulder");
+            Assert.Greater(atDawn.Lamp, 0.9f, "the lamp stays full as dawn starts");
+            Assert.Less(morning.Lamp, atDawn.Lamp, "the lamp fades during dawn");
+            Assert.Less(later.Lamp, morning.Lamp, "the lamp keeps fading");
             Assert.AreEqual(0f, afterSunrise.Lamp, 0.001f, "the lamp is off once the sky is bright");
         }
 
