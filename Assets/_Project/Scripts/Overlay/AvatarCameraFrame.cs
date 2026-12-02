@@ -68,6 +68,7 @@ namespace AICompanion.Overlay
         AvatarMount _portraitMount;
         GameObject _portraitInstance;
         bool _portraitFramed;
+        float _portraitHomeSize;
 
         [SerializeField]
         [Tooltip("Logs camera framing when the zoom target, scale, or renderer set changes. Off by default.")]
@@ -102,6 +103,36 @@ namespace AICompanion.Overlay
         {
             _targetZoom = 0f;
             _hasPivot = false;
+        }
+
+        public void ZoomPortrait(float wheel, Vector2 cursor)
+        {
+            if (!_portraitFramed || _camera == null)
+                return;
+
+            float current = _camera.orthographicSize;
+            ApplyPortraitZoom(AvatarFrameMath.PortraitZoomSize(current, _portraitHomeSize, wheel), cursor);
+        }
+
+        public void ZoomPortraitByPixels(float pixels, Vector2 cursor)
+        {
+            if (!_portraitFramed || _camera == null)
+                return;
+
+            float current = _camera.orthographicSize;
+            ApplyPortraitZoom(AvatarFrameMath.PortraitZoomPixels(current, _portraitHomeSize, pixels), cursor);
+        }
+
+        void ApplyPortraitZoom(float next, Vector2 cursor)
+        {
+            float current = _camera.orthographicSize;
+            if (next == current)
+                return;
+
+            var pointer = _camera.ScreenToWorldPoint(new Vector3(cursor.x, cursor.y, 1f));
+            _camera.transform.position = AvatarFrameMath.PortraitZoomCenter(
+                _camera.transform.position, pointer, next / current);
+            _camera.orthographicSize = next;
         }
 
         public void SetModelScale(float scale, float windowFactor)
@@ -240,7 +271,8 @@ namespace AICompanion.Overlay
                 return false;
 
             _camera.orthographic = true;
-            _camera.orthographicSize = torsoHeight * 0.70f;
+            _portraitHomeSize = torsoHeight * 0.70f;
+            _camera.orthographicSize = _portraitHomeSize;
             _camera.transform.SetPositionAndRotation(
                 new Vector3(head.position.x, head.position.y + torsoHeight * 0.015f,
                     head.position.z - Mathf.Max(torsoHeight * 3f, 1f)),

@@ -136,6 +136,79 @@ namespace AICompanion.Overlay
         }
     }
 
+    public struct PortraitTurnDrag
+    {
+        const int MoveThresholdSquared = 25;
+        Vector2Int _start;
+        int _lastX;
+        bool _moved;
+
+        public bool Active { get; private set; }
+
+        public void Begin(Vector2Int cursor)
+        {
+            Active = true;
+            _moved = false;
+            _start = cursor;
+            _lastX = cursor.x;
+        }
+
+        public int Move(Vector2Int cursor)
+        {
+            if (!Active || (!_moved && (cursor - _start).sqrMagnitude < MoveThresholdSquared))
+                return 0;
+
+            _moved = true;
+            int delta = cursor.x - _lastX;
+            _lastX = cursor.x;
+            return delta;
+        }
+
+        public bool End()
+        {
+            bool click = Active && !_moved;
+            this = default;
+            return click;
+        }
+    }
+
+    public struct PortraitZoomDrag
+    {
+        const int MoveThresholdSquared = 25;
+        Vector2Int _start;
+        int _lastY;
+        bool _moved;
+
+        public bool Active { get; private set; }
+
+        public void Begin(Vector2Int cursor)
+        {
+            Active = true;
+            _moved = false;
+            _start = cursor;
+            _lastY = cursor.y;
+        }
+
+        public int Move(Vector2Int cursor)
+        {
+            if (!Active || (!_moved && (cursor - _start).sqrMagnitude < MoveThresholdSquared))
+                return 0;
+
+            _moved = true;
+            // Windows screen Y grows down. Moving up is a positive zoom-in step.
+            int delta = _lastY - cursor.y;
+            _lastY = cursor.y;
+            return delta;
+        }
+
+        public bool End()
+        {
+            bool click = Active && !_moved;
+            this = default;
+            return click;
+        }
+    }
+
     /// <summary>
     /// Left-drag moves the window from the avatar or the top debug handle.
     /// Another UI panel, even when its pixels are opaque, is not a drag handle.

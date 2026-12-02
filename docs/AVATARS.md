@@ -17,8 +17,10 @@ The console logs one line when a model is ready, for example `Avatar ready: Comp
 
 ## Desktop 2.5D preview (JUH-270)
 
-Launch the Windows player with `-happi-portrait-preview` to see the in-repo CC0 avatar from a fixed orthographic head-and-shoulders camera. The idle and facial drivers still animate the model. The same transparent framebuffer and silhouette test handle pointer input. Drag a visible part of the portrait to move the window. Empty pixels pass clicks through to the desktop.
+Launch the Windows player with `-happi-portrait-preview` to see the in-repo CC0 avatar in an orthographic head-and-shoulders view. The idle and facial drivers still animate the model. The same transparent framebuffer and silhouette test handle pointer input. Left-drag a visible part of the portrait to move the window. Empty pixels pass clicks through to the desktop.
 
+- Hold the right mouse button on the avatar and drag horizontally to turn her. A right click without a drag opens the avatar menu.
+- Hold the middle mouse button on the avatar and drag vertically to zoom around the point under the pointer. A middle click without a drag steps in. The wheel still zooms.
 - **H** switches hair. **J** switches clothes. Each sample has two deliberately simple options.
 - **K** opens and closes the jaw for two seconds without playing audio. Live TTS still uses the normal lip-sync path.
 - Every ten seconds the player log reports frame rate, longest frame, frame-rate cap and window resolution. When comparing with local inference, keep the same pointer position, window size and Ollama context, and compare warm runs of the same prompt.

@@ -320,12 +320,14 @@ namespace AICompanion.Avatar
                 _root.Rotate(0f, delta, 0f, Space.World);
 
             _extraYaw = AvatarFacing.ApplyDrag(_extraYaw, deltaPixels);
-            AvatarYawKeys.Write(_source, _extraYaw, false);
+            if (!AvatarPortraitPreview.Active)
+                AvatarYawKeys.Write(_source, _extraYaw, false);
         }
 
         public void CommitYaw()
         {
-            AvatarYawKeys.Write(_source, _extraYaw, true);
+            if (!AvatarPortraitPreview.Active)
+                AvatarYawKeys.Write(_source, _extraYaw, true);
         }
 
         public bool TryGetAnchor(out Vector3 worldPoint)
@@ -353,7 +355,8 @@ namespace AICompanion.Avatar
             _walkYaw = 0f;
             _walkYawApplied = 0f;
             _walkDirection = 0f;
-            AvatarYawKeys.Write(_source, 0f, true);
+            if (!AvatarPortraitPreview.Active)
+                AvatarYawKeys.Write(_source, 0f, true);
         }
 
         void OnEnable()
