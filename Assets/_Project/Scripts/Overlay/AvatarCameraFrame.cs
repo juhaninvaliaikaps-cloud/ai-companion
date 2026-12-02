@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text;
+using AICompanion.Avatar;
 using UnityEngine;
 
 namespace AICompanion.Overlay
@@ -64,6 +65,9 @@ namespace AICompanion.Overlay
         bool _pendingHasFoot;
         int _rendererCooldown;
         int _logSignature = int.MinValue;
+        AvatarMount _portraitMount;
+        GameObject _portraitInstance;
+        bool _portraitFramed;
 
         [SerializeField]
         [Tooltip("Logs camera framing when the zoom target, scale, or renderer set changes. Off by default.")]
@@ -140,6 +144,9 @@ namespace AICompanion.Overlay
             if (_camera == null)
                 return;
 
+            if (AvatarPortraitPreview.Active && FramePreview())
+                return;
+
             if (_camera.nearClipPlane > CloseNearClip)
                 _camera.nearClipPlane = CloseNearClip;
             _camera.useOcclusionCulling = false;
@@ -205,6 +212,42 @@ namespace AICompanion.Overlay
             _sourceId = sourceId;
             _camera.transform.SetPositionAndRotation(_shown.Position, Quaternion.identity);
             LogCamera(count);
+        }
+
+        bool FramePreview()
+        {
+            if (_portraitMount == null)
+                _portraitMount = GetComponent<AvatarMount>();
+            var instance = _portraitMount != null ? _portraitMount.Instance : null;
+            if (instance == null)
+                return false;
+            if (instance == _portraitInstance)
+                return _portraitFramed;
+
+            _portraitInstance = instance;
+            _portraitFramed = false;
+            var animator = instance.GetComponentInChildren<Animator>();
+            if (animator == null || !animator.isHuman)
+                return false;
+
+            var head = animator.GetBoneTransform(HumanBodyBones.Head);
+            var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            if (head == null || hips == null)
+                return false;
+
+            float torsoHeight = head.position.y - hips.position.y;
+            if (torsoHeight <= 0.01f)
+                return false;
+
+            _camera.orthographic = true;
+            _camera.orthographicSize = torsoHeight * 0.70f;
+            _camera.transform.SetPositionAndRotation(
+                new Vector3(head.position.x, head.position.y + torsoHeight * 0.015f,
+                    head.position.z - Mathf.Max(torsoHeight * 3f, 1f)),
+                Quaternion.identity);
+            _portraitFramed = true;
+            Debug.Log("Portrait preview: head-and-shoulders camera locked.");
+            return true;
         }
 
         void ApplyRootScale()

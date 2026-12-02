@@ -286,7 +286,7 @@ namespace AICompanion.Avatar
             _animator = null;
             _root = null;
             _source = source;
-            _extraYaw = AvatarYawKeys.Read(source);
+            _extraYaw = AvatarPortraitPreview.Active ? 0f : AvatarYawKeys.Read(source);
             _hasTalking = false;
             _hasEmotion = false;
             _hasIntensity = false;

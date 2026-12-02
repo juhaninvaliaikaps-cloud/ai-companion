@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using AICompanion.Avatar;
 using AICompanion.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -287,11 +288,14 @@ namespace AICompanion.Overlay
             // is always false.
             if (toggle && !_rotating && AvatarContextMenu.TryOpen(unityScreen))
                 toggle = false;
+            if (AvatarPortraitPreview.Active)
+                toggle = false;
             _rotating = AvatarRotateMode.Next(_rotating, toggle, Input.GetKeyDown(KeyCode.Escape));
             bool resetKey = Input.GetKeyDown(KeyCode.R) && !DebugInputGuard.IsBlocked(KeyCode.R);
-            if (_turntable != null && AvatarRotateMode.ShouldReset(_rotating, resetKey, middleDown, onSilhouette, overUi))
+            if (!AvatarPortraitPreview.Active && _turntable != null
+                && AvatarRotateMode.ShouldReset(_rotating, resetKey, middleDown, onSilhouette, overUi))
                 _turntable.ResetYaw();
-            if (middleDown && onSilhouette && !overUi)
+            if (!AvatarPortraitPreview.Active && middleDown && onSilhouette && !overUi)
                 ResetCameraZoom();
 
             if (leftDown && overOtherUi)
@@ -358,7 +362,8 @@ namespace AICompanion.Overlay
             }
 
             float scroll = Input.mouseScrollDelta.y;
-            bool adjustView = OverlayWindowSize.CursorCanAdjust(onSilhouette, overUi) && Mathf.Abs(scroll) > 0.01f;
+            bool adjustView = !AvatarPortraitPreview.Active
+                && OverlayWindowSize.CursorCanAdjust(onSilhouette, overUi) && Mathf.Abs(scroll) > 0.01f;
             if (adjustView)
             {
                 bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
@@ -523,7 +528,7 @@ namespace AICompanion.Overlay
 
         public void SetClickThroughMode(OverlayClickThrough mode)
         {
-            _clickThroughMode = mode;
+            _clickThroughMode = AvatarPortraitPreview.Active ? OverlayClickThrough.Silhouette : mode;
         }
 
         public void SetIdleFrameRate(int fps)

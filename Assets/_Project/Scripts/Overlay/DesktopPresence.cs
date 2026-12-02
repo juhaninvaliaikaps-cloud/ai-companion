@@ -1,4 +1,5 @@
 using System.Globalization;
+using AICompanion.Avatar;
 using AICompanion.Core;
 using UnityEngine;
 
@@ -42,6 +43,9 @@ namespace AICompanion.Overlay
         /// <summary>Walks for a bounded time, asked by the animation director.</summary>
         public void RequestWalk(float direction, float seconds)
         {
+            if (AvatarPortraitPreview.Active)
+                return;
+
             var dir = direction < 0f ? -1 : 1;
             Debug.Log(
                 "Walk: request received dir=" + dir.ToString(CultureInfo.InvariantCulture)
@@ -149,6 +153,9 @@ namespace AICompanion.Overlay
 
         void LateUpdate()
         {
+            if (AvatarPortraitPreview.Active)
+                return;
+
             if (_window == null)
                 _window = GetComponent<OverlayWindow>();
 
