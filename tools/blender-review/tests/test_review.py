@@ -40,8 +40,11 @@ def blender() -> str:
 
 
 def run_blender(script: Path, *args: str) -> subprocess.CompletedProcess:
-    command = [blender(), "--background", "--factory-startup", "--python", str(script), "--", *args]
-    return subprocess.run(command, text=True, capture_output=True)
+    command = [
+        blender(), "--background", "--factory-startup", "--python-exit-code", "3",
+        "--python", str(script), "--", *args,
+    ]
+    return subprocess.run(command, text=True, capture_output=True, timeout=180)
 
 
 class FaceReviewTests(unittest.TestCase):
@@ -92,6 +95,38 @@ class FaceReviewTests(unittest.TestCase):
         self.assertEqual(1.0, states["gaze_turned_left"]["applied"]["gaze_left"])
         self.assertEqual(1.0, states["flustered_blink"]["applied"]["flustered"])
         self.assertEqual(0.5, states["flustered_blink"]["applied"]["blink_left"])
+        self.assertEqual(1.0, states["flustered_blink_full"]["applied"]["blink_right"])
+        targets = states["flustered_blink"]["target_values"]["flustered"]
+        self.assertEqual(1.0, targets["Happi Body:flusteredFbxTransfer"])
+
+    def test_signed_gaze_uses_the_bones_and_moves_both_eye_meshes(self):
+        bound = self.tmp / "bone-driven-eyes.blend"
+        output = self.tmp / "bone-review"
+        made = run_blender(FIXTURE, "--output", str(bound), "--eye-bones")
+        self.assertEqual(0, made.returncode, made.stdout + made.stderr)
+        review = run_blender(REVIEW, "--input", str(bound), "--output", str(output), "--no-render")
+        self.assertEqual(0, review.returncode, review.stdout + review.stderr)
+        manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+        self.assertTrue(manifest["validation"]["both_eyeballs_moved"])
+        for state in ("gaze_turned_left", "gaze_turned_right"):
+            self.assertEqual(2, len(manifest["validation"]["gaze_vertex_displacements"][state]))
+
+    def test_bone_controls_with_stationary_eyes_fail_review(self):
+        mapping = self.tmp / "bone-review.json"
+        mapping.write_text(json.dumps({"channels": {
+            "gaze_left": {"bones": ["EyeLeft", "EyeRight"], "bone_axis": 1, "max_degrees": -15},
+            "gaze_right": {"bones": ["EyeLeft", "EyeRight"], "bone_axis": 1, "max_degrees": 15},
+        }}), encoding="utf-8")
+        output = self.tmp / "stationary-eyes-review"
+        review = run_blender(
+            REVIEW, "--input", str(self.fixture), "--output", str(output),
+            "--mapping", str(mapping), "--no-render",
+        )
+        self.assertEqual(2, review.returncode, review.stdout + review.stderr)
+        manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+        self.assertFalse(manifest["ok"])
+        self.assertTrue(manifest["validation"]["front_and_turned_gaze"])
+        self.assertFalse(manifest["validation"]["both_eyeballs_moved"])
 
     def test_missing_control_is_reported(self):
         omitted = self.tmp / "missing-blink-right.blend"

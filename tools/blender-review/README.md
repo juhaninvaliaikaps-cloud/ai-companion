@@ -27,11 +27,11 @@ file's basename in the manifest.
 
 ## Commands
 
-From the repository root, with Blender 5.3 or newer:
+From the repository root, with Blender 4.5 LTS or newer:
 
 ```powershell
 $env:BLENDER = "C:\path\to\blender.exe"
-& $env:BLENDER --background --python tools/blender-review/review_face.py -- `
+& $env:BLENDER --background --python-exit-code 3 --python tools/blender-review/review_face.py -- `
     --input "C:\local\face.blend" `
     --output "C:\local\face-review"
 ```
@@ -42,6 +42,10 @@ No-render validation:
 & $env:BLENDER --background --python tools/blender-review/review_face.py -- `
     --input "C:\local\face.blend" --output "C:\local\face-review" --no-render
 ```
+
+Add `--scene-render` to use the model's render engine, materials and
+lighting for a visual check. The default Workbench render is a fast geometry
+check.
 
 A private mapping file can override names without editing the tool:
 
@@ -77,9 +81,8 @@ the manifest is written.
 | --- | --- |
 | `blink_left` | `Happi Body:eyeBlinkLeft` |
 | `blink_right` | `Happi Body:eyeBlinkRight` |
-| `gaze_left` | `eyeLookInLeft`, `eyeLookOutRight` |
-| `gaze_right` | `eyeLookOutLeft`, `eyeLookInRight` |
-| `gaze_up` / `gaze_down` | `eyeLookUp*`, `eyeLookDown*` |
+| `gaze_left` / `gaze_right` | `EyeLeft` and `EyeRight` bone yaw when skinned eyes are present. Otherwise, the matching `eyeLookIn*` and `eyeLookOut*` shape keys. |
+| `gaze_up` / `gaze_down` | Eye bone pitch for skinned eyes, or the `eyeLookUp*` and `eyeLookDown*` shape keys. |
 | `flustered` | `flusteredFbxTransfer` + `Happi Face Rig["Flustered"]` |
 | `jaw_open` | `jawOpenLips` + `Facial Shape Controls["Jaw Open"]` |
 | `smile_left/right` | `lipCornerSmileLeft/Right` |
@@ -89,6 +92,11 @@ the manifest is written.
 The shape-key targets are shared by the body and lip meshes where the same key
 exists. The mapping is deliberately data, not code, so the final contract names
 can change without rewriting the review command.
+
+An explicit gaze channel mapping can set the bone names, local axis (0, 1 or
+2), and signed `max_degrees`. The current Happi armature uses local Y for
+horizontal gaze. The validator reads driven shape keys after their controls
+have been applied and Blender has evaluated the pose.
 
 ## Synthetic fixture and tests
 
@@ -112,7 +120,9 @@ python tools/blender-review/tests/test_review.py
 
 The tests cover the complete synthetic rig, the open/half/full blink matrix,
 independent left/right blink, front/turned gaze, flustered + blink mixing,
-rendered front and three-quarter files, and the missing-control path.
+rendered front and three-quarter files, and the missing-control path. Bone
+fixtures verify both successful eye movement and failure when controls turn
+but the eye meshes stay still.
 
 ## Manifest
 
@@ -121,7 +131,8 @@ The `ok` flag is true only when:
 - the face and armature objects resolve;
 - left and right blink, left/right gaze and flustered controls resolve;
 - left-only and right-only blinks read back independently;
-- front and turned gaze read back distinctly;
+- front, left and right gaze read back distinctly, and both eye meshes move
+  for left and right gaze on rigs using separate eye bones;
 - flustered and a half blink can be applied together;
 - no required state is unavailable.
 
@@ -130,8 +141,8 @@ channels are not supplied and do not fail the current stage.
 
 ## Limits / next pass
 
-- Gaze validation is an authoring-value check, not a pixel-level eye-tracking
-  assertion. The render is the visual check.
+- Gaze validation checks the authoring values and samples evaluated vertices
+  for separate skinned eyes. Use the render to judge the visible iris angle.
 - The fixture is intentionally crude; it proves the command and the control
   contract, not the final eyelid mesh quality.
 - The three-quarter camera uses the existing `Face Study Camera` when present,

@@ -21,7 +21,6 @@ import argparse
 import datetime as _dt
 import json
 import math
-import os
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -90,10 +89,12 @@ STATES = [
     ("blink_full", {"blink_left": 1.0, "blink_right": 1.0}, True),
     ("blink_left_only", {"blink_left": 1.0, "blink_right": 0.0}, True),
     ("blink_right_only", {"blink_left": 0.0, "blink_right": 1.0}, True),
-    ("gaze_front", {"gaze_left": 0.0, "gaze_right": 0.0, "gaze_up": 0.0, "gaze_down": 0.0}, True),
+    ("gaze_front", {"gaze_left": 0.0, "gaze_right": 0.0}, True),
     ("gaze_turned_left", {"gaze_left": 1.0, "gaze_right": 0.0}, True),
     ("gaze_turned_right", {"gaze_left": 0.0, "gaze_right": 1.0}, True),
     ("flustered_blink", {"flustered": 1.0, "blink_left": 0.5, "blink_right": 0.5}, True),
+    ("flustered_blink_full", {"flustered": 1.0, "blink_left": 1.0, "blink_right": 1.0}, True),
+    ("blink_with_turned_gaze", {"blink_left": 1.0, "blink_right": 0.0, "gaze_left": 1.0, "gaze_right": 0.0}, True),
     ("smile", {"smile_left": 1.0, "smile_right": 1.0}, False),
     ("laugh", {"laugh": 1.0}, False),
     ("speech", {"speech": 0.8, "jaw_open": 0.8}, False),
@@ -108,13 +109,17 @@ class Target:
     key: str
     axis: int = 0
     max_degrees: float = 20.0
+    driven: bool = False
 
     def set(self, value: float) -> None:
+        if self.driven:
+            return
         value = max(0.0, min(1.0, float(value)))
         if self.kind == "shape_key":
             self.owner.value = value
         elif self.kind == "property":
             self.owner[self.key] = value
+            self.owner.update_tag()
         elif self.kind == "bone":
             self.owner.rotation_mode = "XYZ"
             self.owner.rotation_euler[self.axis] = math.radians(value * self.max_degrees)
@@ -125,7 +130,7 @@ class Target:
         if self.kind == "property":
             return float(self.owner.get(self.key, 0.0))
         if self.kind == "bone":
-            return math.degrees(self.owner.rotation_euler[self.axis]) / self.max_degrees
+            return max(0.0, math.degrees(self.owner.rotation_euler[self.axis]) / self.max_degrees)
         return 0.0
 
     def reset(self) -> None:
@@ -150,22 +155,21 @@ class Channel:
         for target in self.targets:
             target.set(value)
 
-    def applied(self, requested: float) -> float:
-        if not self.targets:
-            return 0.0
-        return min((target.read() for target in self.targets), default=0.0)
+    def read(self) -> dict[str, float]:
+        return {target.label: target.read() for target in self.targets}
 
 
 def _load_mapping(path: str | None) -> dict:
     mapping = _default_mapping()
-    if not path:
-        return mapping
-    with open(path, "r", encoding="utf-8") as handle:
-        custom = json.load(handle)
+    custom = {}
+    if path:
+        with open(path, "r", encoding="utf-8") as handle:
+            custom = json.load(handle)
     # A shallow merge is enough for the explicit object and channel maps.
     for section in ("objects", "channels", "render"):
         if section in custom:
             mapping[section].update(custom[section])
+    _prefer_skinned_eye_bones(mapping, custom.get("channels", {}))
     return mapping
 
 
@@ -174,6 +178,35 @@ def _first_existing(names: Iterable[str], objects: dict[str, Any]) -> str | None
         if name in objects:
             return name
     return None
+
+
+def _prefer_skinned_eye_bones(mapping: dict, overrides: dict) -> None:
+    objects = bpy.data.objects
+    spec = mapping["objects"]
+    rig_name = _first_existing(spec["armature"], objects)
+    rig = objects.get(rig_name) if rig_name else None
+    bones = ("EyeLeft", "EyeRight")
+    if rig is None or rig.type != "ARMATURE" or any(name not in rig.pose.bones for name in bones):
+        return
+    eyes = [objects.get(name) for name in spec["eyes"]]
+    bound = [
+        eye for eye in eyes if eye is not None and eye.type == "MESH" and (
+            (eye.parent == rig and eye.parent_type == "BONE" and eye.parent_bone in bones)
+            or any(mod.type == "ARMATURE" and mod.object == rig for mod in eye.modifiers)
+        )
+    ]
+    if not bound:
+        return
+    # Happi's eye bones point up in rest pose. Rotation about their local Y
+    # turns the iris horizontally. Body gaze keys do not drive these eyes.
+    for channel, axis, degrees in (
+        ("gaze_left", 1, -15.0), ("gaze_right", 1, 15.0),
+        ("gaze_up", 0, -10.0), ("gaze_down", 0, 10.0),
+    ):
+        if channel not in overrides:
+            mapping["channels"][channel] = {
+                "bones": bones, "bone_axis": axis, "max_degrees": degrees
+            }
 
 
 def _find_shape_key_targets(mapping: dict) -> dict[str, list[Target]]:
@@ -186,12 +219,16 @@ def _find_shape_key_targets(mapping: dict) -> dict[str, list[Target]]:
             for mesh in meshes:
                 if not mesh or mesh.type != "MESH" or not mesh.data.shape_keys:
                     continue
-                key = mesh.data.shape_keys.key_blocks.get(key_name)
+                shape_keys = mesh.data.shape_keys
+                key = shape_keys.key_blocks.get(key_name)
                 if key is None:
                     continue
-                result.setdefault(channel, []).append(
-                    Target("shape_key", f"{mesh.name}:{key_name}", key, key_name)
-                )
+                animation = shape_keys.animation_data
+                driver = animation.drivers.find(key.path_from_id("value")) if animation else None
+                result.setdefault(channel, []).append(Target(
+                    "shape_key", f"{mesh.name}:{key_name}", key, key_name,
+                    driven=driver is not None and not driver.mute,
+                ))
     return result
 
 
@@ -225,11 +262,14 @@ def _find_bone_targets(mapping: dict, armature_name: str | None) -> dict[str, li
             bone = armature.pose.bones.get(bone_name)
             if bone is None:
                 continue
-            result.setdefault(channel, []).append(
-                Target("bone", f"{armature.name}:{bone_name}", bone, bone_name,
-                       axis=int(spec.get("bone_axis", 0)),
-                       max_degrees=float(spec.get("max_degrees", 20.0)))
-            )
+            axis = int(spec.get("bone_axis", 0))
+            degrees = float(spec.get("max_degrees", 20.0))
+            if axis not in range(3) or not math.isfinite(degrees) or degrees == 0:
+                raise ValueError(f"{channel}: bone_axis must be 0–2 and max_degrees must be finite and nonzero")
+            result.setdefault(channel, []).append(Target(
+                "bone", f"{armature.name}:{bone_name}", bone, bone_name,
+                axis=axis, max_degrees=degrees
+            ))
     return result
 
 
@@ -307,7 +347,7 @@ def _camera(name: str, position: Vector, target: Vector, ortho_scale: float) -> 
     return obj
 
 
-def _setup_render(resolved: dict[str, Any], mapping: dict) -> tuple[Any, Any]:
+def _setup_render(resolved: dict[str, Any], mapping: dict, scene_render: bool) -> tuple[Any, Any]:
     scene = bpy.context.scene
     face_name = resolved.get("face")
     armature_name = resolved.get("armature")
@@ -324,7 +364,11 @@ def _setup_render(resolved: dict[str, Any], mapping: dict) -> tuple[Any, Any]:
         front_rotation = reference.matrix_world.to_quaternion()
         # The reference camera has no explicit look-at empty. Keep the orbit
         # centred on the point it looks at, not on the full-body mesh bounds.
-        center = front_position + (front_rotation @ Vector((0.0, 0.0, -1.0))) * 2.5
+        forward = front_rotation @ Vector((0.0, 0.0, -1.0))
+        distance = (center - front_position).dot(forward)
+        if distance <= 0.0:
+            distance = max(0.8, scale * 4.5)
+        center = front_position + forward * distance
     else:
         distance = max(0.8, scale * 4.5)
         front_position = center + Vector((0.0, -distance, 0.0))
@@ -339,23 +383,24 @@ def _setup_render(resolved: dict[str, Any], mapping: dict) -> tuple[Any, Any]:
     rotated = Quaternion((0.0, 0.0, 1.0), angle) @ offset
     three = _camera("Review Three Quarter", center + rotated, center, scale)
 
-    scene.render.engine = "BLENDER_WORKBENCH"
-    display = scene.display.shading
-    display.light = "STUDIO"
-    display.color_type = "MATERIAL"
-    display.background_type = "VIEWPORT"
-    display.background_color = (0.055, 0.06, 0.075)
-    display.show_shadows = True
-    display.show_cavity = True
-    display.cavity_type = "WORLD"
+    if not scene_render:
+        scene.render.engine = "BLENDER_WORKBENCH"
+        display = scene.display.shading
+        display.light = "STUDIO"
+        display.color_type = "MATERIAL"
+        display.background_type = "VIEWPORT"
+        display.background_color = (0.055, 0.06, 0.075)
+        display.show_shadows = True
+        display.show_cavity = True
+        display.cavity_type = "WORLD"
+        if scene.world is None:
+            scene.world = bpy.data.worlds.new("Review World")
+        scene.world.color = (0.055, 0.06, 0.075)
     scene.render.resolution_x = int(mapping.get("render", {}).get("resolution", 512))
     scene.render.resolution_y = int(mapping.get("render", {}).get("resolution", 512))
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
     scene.render.film_transparent = False
-    if scene.world is None:
-        scene.world = bpy.data.worlds.new("Review World")
-    scene.world.color = (0.055, 0.06, 0.075)
     scene.camera = front
     return front, three
 
@@ -368,16 +413,32 @@ def _reset(channels: dict[str, Channel]) -> None:
 def _apply(state_values: dict[str, float], channels: dict[str, Channel]) -> dict[str, Any]:
     _reset(channels)
     applied: dict[str, float] = {}
+    target_values: dict[str, dict[str, float]] = {}
+    mismatched: list[str] = []
     unavailable: list[str] = []
     for name, value in state_values.items():
         channel = channels.get(name)
         if channel is None or not channel.available:
             unavailable.append(name)
-            continue
-        channel.apply(value)
-        applied[name] = channel.applied(value)
+        elif value:
+            # Opposing gaze channels can share a bone axis. A zero value
+            # means neutral for this direction and must not overwrite a turn.
+            channel.apply(value)
     bpy.context.view_layer.update()
-    return {"requested": state_values, "applied": applied, "unavailable": unavailable}
+    for name, requested in state_values.items():
+        channel = channels.get(name)
+        if channel is None or not channel.available:
+            continue
+        values = channel.read()
+        target_values[name] = values
+        actual = max(values.values(), key=lambda value: abs(value - requested))
+        applied[name] = actual
+        if not math.isclose(actual, requested, abs_tol=0.0001):
+            mismatched.append(name)
+    return {
+        "requested": state_values, "applied": applied, "target_values": target_values,
+        "unavailable": unavailable, "mismatched": mismatched,
+    }
 
 
 def _render_state(state_name: str, out_dir: Path, front: Any, three: Any) -> dict[str, str]:
@@ -392,6 +453,18 @@ def _render_state(state_name: str, out_dir: Path, front: Any, three: Any) -> dic
     return paths
 
 
+def _eye_vertices(resolved: dict[str, Any]) -> dict[str, list[Vector]]:
+    graph = bpy.context.evaluated_depsgraph_get()
+    result = {}
+    for name in resolved["eyes"]:
+        eye = bpy.data.objects[name].evaluated_get(graph)
+        if eye.type == "MESH":
+            vertices = eye.data.vertices
+            stride = max(1, len(vertices) // 64)
+            result[name] = [eye.matrix_world @ vertices[i].co for i in range(0, len(vertices), stride)]
+    return result
+
+
 def _manifest(args: argparse.Namespace, channels: dict[str, Channel], resolved: dict[str, Any],
               states: list[dict], validation: dict) -> dict:
     missing_objects = []
@@ -403,7 +476,7 @@ def _manifest(args: argparse.Namespace, channels: dict[str, Channel], resolved: 
         "generated_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
         "blender": bpy.app.version_string,
         "input_name": Path(args.input).name,
-        "render_engine": "BLENDER_WORKBENCH",
+        "render_engine": None if args.no_render else bpy.context.scene.render.engine,
         "rig": {
             "face": resolved.get("face"),
             "armature": resolved.get("armature"),
@@ -430,7 +503,7 @@ def _manifest(args: argparse.Namespace, channels: dict[str, Channel], resolved: 
 
 
 def _validate(channels: dict[str, Channel], manifest_states: list[dict],
-              missing_objects: list[str]) -> dict:
+              missing_objects: list[str], gaze_motion: dict[str, dict[str, float]]) -> dict:
     def state(name: str) -> dict:
         for item in manifest_states:
             if item["name"] == name:
@@ -440,7 +513,8 @@ def _validate(channels: dict[str, Channel], manifest_states: list[dict],
     left = state("blink_left_only").get("applied", {})
     right = state("blink_right_only").get("applied", {})
     front = state("gaze_front").get("applied", {})
-    turned = state("gaze_turned_left").get("applied", {})
+    turned_left = state("gaze_turned_left").get("applied", {})
+    turned_right = state("gaze_turned_right").get("applied", {})
     mix = state("flustered_blink").get("applied", {})
 
     independent = (
@@ -450,25 +524,33 @@ def _validate(channels: dict[str, Channel], manifest_states: list[dict],
     gaze = (
         abs(front.get("gaze_left", -1.0)) <= 0.1
         and abs(front.get("gaze_right", -1.0)) <= 0.1
-        and turned.get("gaze_left", 0.0) >= 0.9
-        and turned.get("gaze_right", 1.0) <= 0.1
+        and turned_left.get("gaze_left", 0.0) >= 0.9
+        and turned_left.get("gaze_right", 1.0) <= 0.1
+        and turned_right.get("gaze_right", 0.0) >= 0.9
+        and turned_right.get("gaze_left", 1.0) <= 0.1
     )
-    mixed = mix.get("flustered", 0.0) >= 0.9 and mix.get("blink_left", 0.0) >= 0.4
+    motion_ok = all(
+        len(motion) >= 2 and min(motion.values()) > 1e-5 for motion in gaze_motion.values()
+    ) if gaze_motion else None
+    mixed = (mix.get("flustered", 0.0) >= 0.9
+             and min(mix.get("blink_left", 0.0), mix.get("blink_right", 0.0)) >= 0.4)
     missing_required = [
         name for name in REQUIRED_CHANNELS if name not in channels or not channels[name].available
     ]
     failed_states = [
         item["name"] for item in manifest_states
-        if item.get("required") and item.get("unavailable")
+        if item["required"] and (item["unavailable"] or item["mismatched"])
     ]
     ok = (not missing_required and not missing_objects
-          and independent and gaze and mixed and not failed_states)
+          and independent and gaze and mixed and not failed_states and motion_ok is not False)
     return {
         "ok": ok,
         "missing_objects": missing_objects,
         "missing_required_channels": missing_required,
         "independent_left_right_blink": independent,
         "front_and_turned_gaze": gaze,
+        "both_eyeballs_moved": motion_ok,
+        "gaze_vertex_displacements": gaze_motion,
         "flustered_with_blink": mixed,
         "failed_required_states": failed_states,
     }
@@ -481,6 +563,8 @@ def main() -> int:
     parser.add_argument("--output", required=True, help="directory for PNGs and manifest.json")
     parser.add_argument("--mapping", help="optional JSON name mapping")
     parser.add_argument("--no-render", action="store_true", help="validate and write manifest only")
+    parser.add_argument("--scene-render", action="store_true",
+                        help="use the input scene's render engine, materials and lighting")
     parser.add_argument("--allow-incomplete", action="store_true",
                         help="return 0 even when required controls are missing")
     args = parser.parse_args(argv)
@@ -498,17 +582,30 @@ def main() -> int:
         print(f"ERROR: could not open {input_path}: {exc}", file=sys.stderr)
         return 2
 
-    mapping = _load_mapping(args.mapping)
-    channels, resolved = _resolve(mapping)
+    try:
+        mapping = _load_mapping(args.mapping)
+        channels, resolved = _resolve(mapping)
+    except (OSError, ValueError, TypeError, AttributeError) as exc:
+        print(f"ERROR: invalid review mapping: {exc}", file=sys.stderr)
+        return 2
     for channel in channels.values():
         channel.missing = [] if channel.available else ["no matching target"]
     _reset(channels)
 
     front = three = None
     if not args.no_render:
-        front, three = _setup_render(resolved, mapping)
+        front, three = _setup_render(resolved, mapping, args.scene_render)
 
     manifest_states: list[dict] = []
+    gaze_motion = {}
+    track_eyes = bool(mapping["objects"]["eyes"]) and any(
+        target.kind == "bone"
+        for name in ("gaze_left", "gaze_right") if name in channels
+        for target in channels[name].targets
+    )
+    if track_eyes:
+        _apply({}, channels)
+        neutral_eyes = _eye_vertices(resolved)
     for name, values, required in STATES:
         result = _apply(values, channels)
         item = {
@@ -517,15 +614,21 @@ def main() -> int:
             **result,
             "status": "unavailable" if result["unavailable"] else "applied",
         }
-        if required and result["unavailable"]:
+        if result["mismatched"] or (required and result["unavailable"]):
             item["status"] = "failed"
+        if track_eyes and name in ("gaze_turned_left", "gaze_turned_right"):
+            posed_eyes = _eye_vertices(resolved)
+            gaze_motion[name] = {
+                eye: max((after - before).length for before, after in zip(vertices, posed_eyes[eye]))
+                for eye, vertices in neutral_eyes.items() if vertices and posed_eyes.get(eye)
+            }
         if front is not None and three is not None and not result["unavailable"]:
             item["renders"] = _render_state(name, out_dir, front, three)
         manifest_states.append(item)
 
     _reset(channels)
     missing_objects = [key for key in ("face", "armature") if not resolved.get(key)]
-    validation = _validate(channels, manifest_states, missing_objects)
+    validation = _validate(channels, manifest_states, missing_objects, gaze_motion)
     manifest = _manifest(args, channels, resolved, manifest_states, validation)
     manifest_path = out_dir / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

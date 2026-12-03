@@ -128,6 +128,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True)
     parser.add_argument("--omit", choices=sorted(OMIT_KEYS), action="append", default=[])
+    parser.add_argument("--eye-bones", action="store_true", help="bind framing eye meshes to the eye bones")
     args = parser.parse_args(argv)
     omit = set()
     for item in args.omit:
@@ -168,7 +169,6 @@ def main() -> int:
     parts.extend([upper_lip, lower_lip])
 
     face = join(parts, "Happi Body")
-    face.data.materials  # keep the slots from the joined parts
     face.shape_key_add(name="Basis", from_mix=False)
     lid_mask = vertices_for_material(face, lid)
     iris_mask = vertices_for_material(face, iris)
@@ -225,10 +225,25 @@ def main() -> int:
     rig["Flustered"] = 0.0
     if "Flustered" in omit:
         rig.pop("Flustered", None)
+    else:
+        key = face.data.shape_keys.key_blocks["flusteredFbxTransfer"]
+        driver = key.driver_add("value").driver
+        variable = driver.variables.new()
+        variable.name = "amount"
+        variable.type = "SINGLE_PROP"
+        variable.targets[0].id = rig
+        variable.targets[0].data_path = '["Flustered"]'
+        driver.expression = "amount"
 
     face.parent = rig
     for eye in framing_eyes:
+        world_matrix = eye.matrix_world.copy()
         eye.parent = rig
+        if args.eye_bones:
+            eye.parent_type = "BONE"
+            eye.parent_bone = eye.name.replace("Happi Eye", "Eye")
+            bpy.context.view_layer.update()
+            eye.matrix_world = world_matrix
 
     controls = bpy.data.objects.new("Facial Shape Controls", None)
     bpy.context.scene.collection.objects.link(controls)
