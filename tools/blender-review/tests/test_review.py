@@ -99,6 +99,13 @@ class FaceReviewTests(unittest.TestCase):
         targets = states["flustered_blink"]["target_values"]["flustered"]
         self.assertEqual(1.0, targets["Happi Body:flusteredFbxTransfer"])
 
+    def test_speech_while_smiling_reports_both_corners_and_jaw(self):
+        state = next(s for s in self.manifest["states"] if s["name"] == "speech_while_smiling")
+        self.assertEqual("applied", state["status"])
+        for channel in ("smile_left", "smile_right", "jaw_open"):
+            self.assertAlmostEqual(0.7, state["applied"][channel])
+        self.assertAlmostEqual(0.6, state["applied"]["speech"])
+
     def test_signed_gaze_uses_the_bones_and_moves_both_eye_meshes(self):
         bound = self.tmp / "bone-driven-eyes.blend"
         output = self.tmp / "bone-review"

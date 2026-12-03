@@ -136,8 +136,9 @@ The `ok` flag is true only when:
 - flustered and a half blink can be applied together;
 - no required state is unavailable.
 
-Optional states (`smile`, `laugh`, `speech`) are marked `unavailable` when their
-channels are not supplied and do not fail the current stage.
+Optional states (`smile`, `laugh`, `speech`, and `speech_while_smiling`) are
+marked `unavailable` when their channels are not supplied and do not fail the
+current stage.
 
 ## Limits / next pass
 

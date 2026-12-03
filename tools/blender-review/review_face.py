@@ -98,6 +98,7 @@ STATES = [
     ("smile", {"smile_left": 1.0, "smile_right": 1.0}, False),
     ("laugh", {"laugh": 1.0}, False),
     ("speech", {"speech": 0.8, "jaw_open": 0.8}, False),
+    ("speech_while_smiling", {"smile_left": 0.7, "smile_right": 0.7, "speech": 0.6, "jaw_open": 0.7}, False),
 ]
 
 
