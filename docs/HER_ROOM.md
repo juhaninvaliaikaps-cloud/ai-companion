@@ -336,3 +336,64 @@ The chat model can choose one room action, `sit_near_you`: the user says "come s
 **Tests:** `RoomModelActionTests`. They cover reading the tag (and that the tag never shows), when it's offered, that the offer never reaches history, the check when the reply arrives, the hand-over to the room, `Invite` without a roll, the missed-invite snapshot lines, and a whole walk from her reply to the rug or the hearth cushion.
 
 **Not yet:** other actions (`pause_game` and the bed are later), and an offer while he sits on the pouf or her desk chair (there's no spot beside him there).
+
+## Sleeping together (JUH-250 / JUH-175)
+
+Cuddling and holding hands in her bed, the lights low. Nothing sexual: 18+ stays out of the room. The rules are in Core (`RoomBed.cs`, `RoomMorning.cs`); the room's buttons, the pillow-level view and its fades are in `HerRoomBed` (NewUI), which `HerRoomView` ticks with a few small hooks.
+
+**Asking**
+- A left click on her bed takes him to its side (tile (3, 2) in the v2 room), where **Sleep together** shows. Walking away hides it.
+- Code decides (`SleepTogether.Ask`), so it works on every model:
+  - She has to be in love with him: affection 80 or more (the in-love band, JUH-190).
+  - She can still say no when she's annoyed or anxious. Intimate counts as Content.
+  - A no shows in her bubble for a few seconds ("Not yet... we're not that close." / "Not tonight. I'm not in the mood."), and the next chat turn's snapshot says why, so she can say more.
+- It works by day (a nap together) and at night. At night she is usually asleep in bed already; she stirs and makes room.
+
+**Settling.** If she agrees, her routine and the sit-down rules wait. She lies down if she isn't in bed yet, and both figures are drawn side by side in her sleep pose and his. After 1.4 s the view fades (0.8 s) into the pillow-level still.
+
+**In bed** (`BedScene`)
+- She lies awake at first and drifts off on her own: after 40–80 s at night, or 2–3 minutes by day. While she's awake, each chat line keeps her up at least a minute longer.
+- **Ordinary chat leaves her asleep.** While she sleeps, the snapshot asks her to stay asleep and answer only with a sleepy murmur or a sleeping sound.
+- **Wake her gently** (shown only while she sleeps) wakes her.
+- **A clearly shouted line** wakes her with a start (`WakeCalls`). A shout is mostly capitals (80% of the letters), has two capitalised words of two or more letters, and either calls her (her name, WAKE, UP, HEY, OI) or is long (10 capital letters or more).
+  - "HAPPI, WAKE UP!" and "WAKE UP" are shouts.
+  - A lone "OK", "LOL", "BRB TTYL", or "I saw NASA today" are not.
+  - Spoken yelling waits for a reliable audio cue.
+- The two wakes are different events in the snapshot ("woke you gently" / "woke you with a shout; you wake with a start").
+- **Hold her hand / Let go** switch the still at once, and each change is told to her once.
+- **Get up** fades back to the room. He stands at the bedside, and her routine goes on (at night that's her bed).
+- The snapshot in bed says whether she is asleep or awake, and whether they hold hands.
+
+**The stills** (`BedStills`, `Resources/HerRoom/bed`, from Codex's approved set, `Happi-Approved-Bed-Stills.zip`, 2026-11-28)
+- The pillow-level bedside stills: night or morning (by the room clock) × asleep or awake × holding hands or not.
+- The morning greeting uses the waking-up POV.
+- The other approved cuddle stills (side cuddle, his arm around her waist or shoulder) aren't in the build yet: nothing uses them. They could become keepsakes in Memories.
+- The night hand-holding loops (`happi-bed-*-hold-night-loop.mp4`) weren't in the approved zip and aren't used.
+
+**The morning after** (`MorningGreeting`)
+- When she falls asleep beside him at night, one greeting is saved for that persona: `room-<persona>.json`, encrypted, and in wipe and export (`LocalDataInventory.IsRoomName`). Only times are saved, no chat text.
+- It's due at the first 06:30 after she fell asleep, and it lapses at noon that day. Sleeping together again before it's due replaces it.
+- The first time the room opens in that window, it's delivered once:
+  - the waking-up POV;
+  - a chat event line, "*User wakes up beside you in your bed, the morning after you slept together.*", so she greets him in her own words;
+  - and the bonus: +2 familiarity (`RelationshipKeeper.AwardFamiliarity`) and a happy mood cue.
+- Reopening the same night, or again that morning, gives nothing.
+
+**Player check:** `--ribbon-ui --room-shots=<folder> --room-scene=bed`.
+- At 22:40 she goes to bed.
+- He asks at the bedside. If the profile is below 80 affection, the hook asks again as if it were 85, in memory only.
+- They settle; he holds her hand; she drifts off; "goodnight" and "OK" leave her asleep; "HAPPI, WAKE UP!" wakes her; she drifts off again; "Wake her gently" wakes her; he lets go and gets up.
+- The room reopens the next morning (the waking-up POV) and again (nothing).
+- The hook keeps the greeting in memory and skips the bonus and the chat line. **The QA player reads the real profile.** `APPDATA` doesn't redirect it: Mono asks the Windows shell for the folder. While a QA player runs, the app's own keepers still save mood, relationship and chat history to that profile, as on any run.
+
+**Tests:** `RoomBedTests` covers:
+- who may (the in-love band and the moods);
+- shouts against OK, acronyms and stray capitals;
+- drifting off by night and by day;
+- ordinary chat against gentle and shouted wakes;
+- hands and getting up;
+- that the stills exist;
+- the snapshot in bed and its 60-word limit;
+- the morning greeting: due the next morning, once, lapses at noon, replaced by a newer night;
+- the encrypted per-persona file, and wipe and export;
+- that the chat's line reaches the room only while it is open.
