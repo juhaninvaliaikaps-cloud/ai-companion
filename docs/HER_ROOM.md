@@ -349,7 +349,7 @@ Cuddling and holding hands in her bed, the lights low. Nothing sexual: 18+ stays
   - A no shows in her bubble for a few seconds ("Not yet... we're not that close." / "Not tonight. I'm not in the mood."), and the next chat turn's snapshot says why, so she can say more.
 - It works by day (a nap together) and at night. At night she is usually asleep in bed already; she stirs and makes room.
 
-**Settling.** If she agrees, her routine and the sit-down rules wait. She lies down if she isn't in bed yet, and both figures are drawn side by side in her sleep pose and his. After 1.4 s the view fades (0.8 s) into the pillow-level still.
+**Settling.** If she agrees, her routine and the sit-down rules wait. She lies down if she isn't in bed yet, and her bed changes to ChatGPT's v2 `room_bed_together` (both of them under the covers; a variant of `room_bed` with the same size and anchor). Without that picture, both figures are drawn side by side in their sleep poses on top of the covers. After 1.4 s the view fades (0.8 s) into the pillow-level still.
 
 **In bed** (`BedScene`)
 - She lies awake at first and drifts off on her own: after 40–80 s at night, or 2–3 minutes by day. While she's awake, each chat line keeps her up at least a minute longer.
