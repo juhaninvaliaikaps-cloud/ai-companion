@@ -165,6 +165,8 @@ namespace AICompanion.NewUI
         // The open wardrobe and (JUH-252) the empty squat rack, swapped in while she uses them.
         PieceSwap _wardrobe;
         PieceSwap _rack;
+        // JUH-250: the bed with both of them in it (ChatGPT's v2 room_bed_together), while they lie together.
+        PieceSwap _bedTogether;
         readonly RoomDoor _door = new RoomDoor();
         OverlayWindow _overlay;
         HappiSettingsView _settingsView;
@@ -235,6 +237,7 @@ namespace AICompanion.NewUI
                 _wardrobe?.Collect(textures);
                 _rack?.Collect(textures);
                 _fireplace?.Collect(textures);
+                _bedTogether?.Collect(textures);
                 _herArt.Collect(textures);
                 _playerArt.Collect(textures);
                 _lit.Prepare(textures);
@@ -495,6 +498,8 @@ namespace AICompanion.NewUI
                     _rack = PieceSwap.Keep(catalog, piece, image, rect);
                 else if (piece.id == FireplacePiece)
                     _fireplace = PieceSwap.Keep(catalog, piece, image, rect, "room_fireplace_lit");
+                else if (piece.id == "room_bed")
+                    _bedTogether = PieceSwap.Keep(catalog, piece, image, rect, "room_bed_together");
                 if (depth < 0f)
                 {
                     // Rugs lie under the wall pieces.
@@ -616,6 +621,7 @@ namespace AICompanion.NewUI
             _wardrobe = null;
             _rack = null;
             _fireplace = null;
+            _bedTogether = null;
             _built = false;
         }
 
@@ -1084,6 +1090,13 @@ namespace AICompanion.NewUI
                 : Place(_her, _herWalk, _herArt, _routine != null ? _routine.Doing : RoomActivity.None, false, 0f);
             var playerDepth = inBed ? PlaceInBed(_player, _playerArt, BedPlayer, 1.7f)
                 : Place(_player, _playerWalk, _playerArt, _playerUse.Doing, true, 1.7f);
+            // With the bed-together art the bed shows them both, so the two figures aren't drawn on top.
+            var shownByBed = inBed && _bedTogether != null;
+            _bedTogether?.Set(inBed);
+            if (_her.enabled == shownByBed)
+                _her.enabled = !shownByBed;
+            if (_player.enabled == shownByBed)
+                _player.enabled = !shownByBed;
 
             // Back to front with the furniture, by where their feet are on the floor (or on the piece they use).
             RoomDepth.Order(_depths, herDepth, playerDepth, _order);
@@ -1110,7 +1123,8 @@ namespace AICompanion.NewUI
             var hasFurniturePose = !_herWalk.Walking && _routine != null
                 && _routine.Doing != RoomActivity.None && _routine.TryGetSlot(_routine.Doing, out var slot)
                 && _herArt.HasPose(slot.Pose);
-            _herContactShadow.enabled = !hasFurniturePose;
+            var lyingInBed = _bed != null && _bed.FiguresInBed;
+            _herContactShadow.enabled = !hasFurniturePose && !lyingInBed;
             if (_herContactShadow.enabled)
             {
                 var contact = _herContactShadow.rectTransform;
@@ -1129,7 +1143,7 @@ namespace AICompanion.NewUI
             var feet = new Vector2(her.anchorMin.x, 1f - her.anchorMin.y);
             // JUH-266: by the hearth on a winter evening the fire, not the lamp, throws her shadow.
             _hasMainLight = RoomLitLights.Main(_lampLight, _sunLight, _hearthLight, feet, LightAspect, out _mainLight);
-            var asleep = _routine != null && _routine.Doing == RoomActivity.Sleep && !_herWalk.Walking;
+            var asleep = lyingInBed || (_routine != null && _routine.Doing == RoomActivity.Sleep && !_herWalk.Walking);
             var alpha = _hasMainLight && !asleep ? RoomLitLights.ShadowAlpha(_mainLight, feet) : 0f;
             if (alpha <= 0.001f)
             {

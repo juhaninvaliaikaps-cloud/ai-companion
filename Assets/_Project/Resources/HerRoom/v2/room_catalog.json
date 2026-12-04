@@ -59,6 +59,25 @@
       "walkable": false
     },
     {
+      "id": "room_bed_together",
+      "file": "v2/furniture/room_bed_together.png",
+      "sizePx": [
+        197,
+        316
+      ],
+      "anchorPx": [
+        98,
+        303
+      ],
+      "defaultAnchorRoomPx": [
+        216,
+        475
+      ],
+      "placement": "floor",
+      "walkable": false,
+      "variantOf": "room_bed"
+    },
+    {
       "id": "room_lamp",
       "file": "v2/furniture/room_lamp.png",
       "sizePx": [

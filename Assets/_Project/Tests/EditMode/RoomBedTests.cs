@@ -147,6 +147,28 @@ namespace AICompanion.Tests.EditMode
             }
         }
 
+
+        [Test]
+        public void BedTogether_IsAVariantOfTheV2Bed_SameSpot_NeverPlacedOnItsOwn()
+        {
+            var path = Path.Combine(UnityEngine.Application.dataPath, "_Project/Resources/HerRoom/v2/room_catalog.json");
+            var catalog = RoomCatalog.Parse(File.ReadAllText(path));
+            RoomPiece bed = null;
+            foreach (var piece in catalog.RoomFor(RoomHobby.Piano))
+            {
+                Assert.AreNotEqual("room_bed_together", piece.id, "only shown while they lie together");
+                if (piece.id == "room_bed")
+                    bed = piece;
+            }
+
+            Assert.IsNotNull(bed);
+            var together = catalog.VariantAt("room_bed_together", bed);
+            Assert.IsNotNull(together);
+            Assert.AreEqual("room_bed", together.variantOf);
+            Assert.AreEqual(RoomCatalog.RectOf(bed), RoomCatalog.RectOf(together), "drawn on the same spot");
+            Assert.IsTrue(File.Exists(Path.Combine(UnityEngine.Application.dataPath, "_Project/Resources/HerRoom/" + together.file)));
+        }
+
         // ---- the snapshot in bed --------------------------------------------------------------
 
         [Test]
