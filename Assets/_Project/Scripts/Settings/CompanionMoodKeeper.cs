@@ -355,8 +355,8 @@ namespace AICompanion.Settings
         static string SettingsPanelFolder()
         {
             return SettingsLocations.Folder(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                Application.persistentDataPath);
+                UserDataFolder.ApplicationData,
+                UserDataFolder.PersistentDataPath);
         }
     }
 

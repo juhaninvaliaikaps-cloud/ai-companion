@@ -246,9 +246,12 @@ namespace AICompanion.Overlay
         static void ApplyOnce()
         {
 #if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+            // A --data-folder (QA) run has its own save folder; there is nothing to carry over.
+            if (UserDataFolder.IsOverridden)
+                return;
             try
             {
-                var current = Application.persistentDataPath;
+                var current = UserDataFolder.PersistentDataPath;
                 var result = SaveFolderRenamePlan.Run(current, AppName.PreviousDisplays, Directory.Exists);
                 var line = result.Describe(current);
                 if (line.Length > 0)

@@ -431,8 +431,8 @@ namespace AICompanion.Settings
         static string Folder()
         {
             var root = SettingsLocations.Folder(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                Application.persistentDataPath);
+                UserDataFolder.ApplicationData,
+                UserDataFolder.PersistentDataPath);
             return string.IsNullOrEmpty(root) ? string.Empty : Path.Combine(root, FolderName);
         }
 
@@ -464,7 +464,7 @@ namespace AICompanion.Settings
             _panelRect.anchorMin = new Vector2(0f, 0f);
             _panelRect.anchorMax = new Vector2(0f, 0f);
             _panelRect.pivot = new Vector2(0f, 0f);
-            _panelSize = PlayerPrefs.GetFloat(SizeKey + "." + _cue, PlayerPrefs.GetFloat(SizeKey, 0f));
+            _panelSize = UserPrefs.GetFloat(SizeKey + "." + _cue, UserPrefs.GetFloat(SizeKey, 0f));
             if (_panelSize < MinPanelSize)
                 _panelSize = PanelEdge(Screen.width, Screen.height);
             var area = _canvas.pixelRect;
@@ -472,9 +472,9 @@ namespace AICompanion.Settings
                 area = new Rect(0f, 0f, Screen.width, Screen.height);
             var cascade = Mathf.Min(4, Windows.Count) * 26f;
             _panelPos = new Vector2(
-                PlayerPrefs.GetFloat(XKey + "." + _cue,
+                UserPrefs.GetFloat(XKey + "." + _cue,
                     Mathf.Max(0f, area.width - _panelSize - Margin - cascade)),
-                PlayerPrefs.GetFloat(YKey + "." + _cue, Margin + cascade));
+                UserPrefs.GetFloat(YKey + "." + _cue, Margin + cascade));
             PlacePanel();
 
             var back = _panel.AddComponent<Image>();
@@ -747,10 +747,10 @@ namespace AICompanion.Settings
 
         void SavePlacement()
         {
-            PlayerPrefs.SetFloat(SizeKey + "." + _cue, _panelSize);
-            PlayerPrefs.SetFloat(XKey + "." + _cue, _panelPos.x);
-            PlayerPrefs.SetFloat(YKey + "." + _cue, _panelPos.y);
-            PlayerPrefs.Save();
+            UserPrefs.SetFloat(SizeKey + "." + _cue, _panelSize);
+            UserPrefs.SetFloat(XKey + "." + _cue, _panelPos.x);
+            UserPrefs.SetFloat(YKey + "." + _cue, _panelPos.y);
+            UserPrefs.Save();
         }
 
         public void OnPointerDown(PointerEventData eventData)

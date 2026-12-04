@@ -1890,7 +1890,7 @@ namespace AICompanion.NewUI
                 Toggle("Step through replies", step, v =>
                 {
                     chat.Player.Mode = v ? VisualNovel.VnMode.Step : VisualNovel.VnMode.Auto;
-                    PlayerPrefs.SetInt(HappiChatView.ModePref, v ? 1 : 0);
+                    UserPrefs.SetInt(HappiChatView.ModePref, v ? 1 : 0);
                     _rebuild = true;
                 });
                 Note("Step: Next, a click on the dialogue or Space shows one line at a time. Auto plays the whole reply.");

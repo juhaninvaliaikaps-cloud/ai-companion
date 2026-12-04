@@ -274,7 +274,7 @@ namespace AICompanion.NewUI
             _voice = new VnVoice(RealVoice, SpeechEnabled);
             _cues = new VnCueSink(PlayCue, RibbonMenu.Enabled ? PlayPortraitBeat : null);
             _player = new VnPlayer(_voice, _cues, VnTiming.From(_theme));
-            _player.Mode = PlayerPrefs.GetInt(ModePref, 0) == 1 ? VnMode.Step : VnMode.Auto;
+            _player.Mode = UserPrefs.GetInt(ModePref, 0) == 1 ? VnMode.Step : VnMode.Auto;
             _transcript.SetFormatter(FormatHistoryText);
             _sink = new VnSpeechSink(_player, _voice, RealVoice, () => _chat != null ? _chat.LastAssistantText : string.Empty);
 
@@ -2432,7 +2432,7 @@ namespace AICompanion.NewUI
         void ToggleMode()
         {
             _player.Mode = _player.Mode == VnMode.Step ? VnMode.Auto : VnMode.Step;
-            PlayerPrefs.SetInt(ModePref, _player.Mode == VnMode.Step ? 1 : 0);
+            UserPrefs.SetInt(ModePref, _player.Mode == VnMode.Step ? 1 : 0);
         }
 
         void ToggleNarration()

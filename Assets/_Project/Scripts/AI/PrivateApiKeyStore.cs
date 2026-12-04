@@ -1,3 +1,4 @@
+using AICompanion.Core;
 using System;
 using System.IO;
 using UnityEngine;
@@ -29,10 +30,10 @@ namespace AICompanion.AI
 
         public static string PreferredPath()
         {
-            var appData = AppDataPath(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
+            var appData = AppDataPath(UserDataFolder.ApplicationData);
             if (!string.IsNullOrEmpty(appData))
                 return appData;
-            return PersistentPath(Application.persistentDataPath);
+            return PersistentPath(UserDataFolder.PersistentDataPath);
         }
 
         public static void Save(string key)

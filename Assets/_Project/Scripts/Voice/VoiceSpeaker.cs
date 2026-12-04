@@ -86,7 +86,7 @@ namespace AICompanion.Voice
             _started = true;
             chatSettings = chatSettings != null ? chatSettings.RuntimeCopy() : ScriptableObject.CreateInstance<ChatSettings>();
             voiceSettings = voiceSettings != null ? voiceSettings.RuntimeCopy() : ScriptableObject.CreateInstance<VoiceSettings>();
-            _muted = PlayerPrefs.GetInt(MutePref, 0) != 0;
+            _muted = UserPrefs.GetInt(MutePref, 0) != 0;
             EnsureSource();
             var timeout = voiceSettings.timeoutSeconds <= 0f ? 20f : voiceSettings.timeoutSeconds;
             _provider = BuildProvider(timeout);
@@ -322,7 +322,7 @@ namespace AICompanion.Voice
         {
             var changed = _muted != muted;
             _muted = muted;
-            PlayerPrefs.SetInt(MutePref, muted ? 1 : 0);
+            UserPrefs.SetInt(MutePref, muted ? 1 : 0);
             if (!muted || !changed)
                 return;
 

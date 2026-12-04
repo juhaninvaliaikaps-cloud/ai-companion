@@ -2,7 +2,7 @@
 
 Private files under the per-user folder are encrypted at rest. The key never leaves the machine. Nothing in this path calls a network API.
 
-The folder is `%APPDATA%\ProjectLeia` (typically `C:\Users\<you>\AppData\Roaming\ProjectLeia`). If the roaming profile path is empty, the same names are used under `Application.persistentDataPath\ProjectLeia`.
+The folder is `%APPDATA%\ProjectLeia` (typically `C:\Users\<you>\AppData\Roaming\ProjectLeia`). If the roaming profile path is empty, the same names are used under `Application.persistentDataPath\ProjectLeia`. A QA run started with `--data-folder=<path>` uses `<path>\ProjectLeia` instead; see [TESTING.md](TESTING.md#qa-players-keep-test-data-apart---data-folder).
 
 ## What is encrypted
 

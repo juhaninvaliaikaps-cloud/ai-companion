@@ -1,3 +1,4 @@
+using AICompanion.Core;
 using System;
 using System.IO;
 using UnityEngine;
@@ -27,7 +28,7 @@ namespace AICompanion.NewUI
         {
             try
             {
-                var transcoded = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                var transcoded = Path.Combine(UserDataFolder.ApplicationData,
                     "Microsoft", "Windows", "Themes", "TranscodedWallpaper");
                 if (File.Exists(transcoded))
                     return transcoded;

@@ -236,7 +236,7 @@ namespace AICompanion.Overlay
             _endOfFrame = new WaitForEndOfFrame();
             _camera = Camera.main;
             ApplyTransparentCamera(_camera);
-            _windowScale = PlayerPrefs.GetFloat(OverlayWindowSize.ScalePrefKey, 1f);
+            _windowScale = UserPrefs.GetFloat(OverlayWindowSize.ScalePrefKey, 1f);
             EnsureCameraFrame();
             TintAvatar();
             Application.runInBackground = true;
@@ -542,7 +542,7 @@ namespace AICompanion.Overlay
 
             _windowScale = scale;
             ApplySizedWindow(true);
-            PlayerPrefs.SetFloat(OverlayWindowSize.ScalePrefKey, _windowScale);
+            UserPrefs.SetFloat(OverlayWindowSize.ScalePrefKey, _windowScale);
             PushAvatarScale();
             LockUiPixels();
         }
@@ -628,7 +628,7 @@ namespace AICompanion.Overlay
                 _frame = gameObject.AddComponent<AvatarCameraFrame>();
 
             _frame.Attach(_camera);
-            _frame.SetZoom(Mathf.Clamp01(PlayerPrefs.GetFloat(OverlayWindowSize.ZoomPrefKey, 0f)));
+            _frame.SetZoom(Mathf.Clamp01(UserPrefs.GetFloat(OverlayWindowSize.ZoomPrefKey, 0f)));
             PushAvatarScale();
         }
 
@@ -638,7 +638,7 @@ namespace AICompanion.Overlay
                 return;
 
             _frame.ResetZoom();
-            PlayerPrefs.SetFloat(OverlayWindowSize.ZoomPrefKey, 0f);
+            UserPrefs.SetFloat(OverlayWindowSize.ZoomPrefKey, 0f);
         }
 
         void AdjustZoom(float scrollY, Vector2 unityScreen)
@@ -652,7 +652,7 @@ namespace AICompanion.Overlay
             else
                 _frame.SetZoom(next);
 
-            PlayerPrefs.SetFloat(OverlayWindowSize.ZoomPrefKey, next);
+            UserPrefs.SetFloat(OverlayWindowSize.ZoomPrefKey, next);
         }
 
         void AdjustSize(float scrollY)
@@ -666,7 +666,7 @@ namespace AICompanion.Overlay
             }
 
             _windowScale = OverlayWindowSize.NextScale(_windowScale, scrollY, workWidth, workHeight);
-            PlayerPrefs.SetFloat(OverlayWindowSize.ScalePrefKey, _windowScale);
+            UserPrefs.SetFloat(OverlayWindowSize.ScalePrefKey, _windowScale);
             ApplySizedWindow(true);
             PushAvatarScale();
             LockUiPixels();
