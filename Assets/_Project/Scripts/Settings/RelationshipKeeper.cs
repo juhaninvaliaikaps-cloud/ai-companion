@@ -327,6 +327,21 @@ namespace AICompanion.Settings
             return true;
         }
 
+        /// <summary>
+        /// JUH-250: the morning-after bonus from Her Room (sleeping together, <see cref="MorningGreeting"/>):
+        /// a few familiarity points, saved now. Only while the relationship is loaded.
+        /// </summary>
+        public void AwardFamiliarity(float points)
+        {
+            if (!_loaded || float.IsNaN(points) || points <= 0f)
+                return;
+            _state.Familiarity = RelationshipMath.ClampFamiliarity(_state.Familiarity + points);
+            _dirty = true;
+            Save();
+            Publish(false);
+            Debug.Log("Relationship: +" + points.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " familiarity, the morning after in Her Room (" + _state.Readout() + ")");
+        }
+
         /// <summary>The user set the numbers by hand (a correction in persona settings). Saved now.</summary>
         public void SetByUser(float affection, float familiarity)
         {
