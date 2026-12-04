@@ -174,16 +174,30 @@ namespace AICompanion.Core
         /// </summary>
         public bool Join(bool night, out RoomTile target)
         {
+            return Join(RoomActivity.SitWithYou, night, out target);
+        }
+
+        /// <summary>
+        /// JUH-267: she comes to sit beside the player on the oatmeal hearth cushion, the neighbour
+        /// of the red cushion he sits on. The same as <see cref="Join"/>, for the hearth.
+        /// </summary>
+        public bool JoinHearth(bool night, out RoomTile target)
+        {
+            return Join(RoomActivity.SitWithYouHearth, night, out target);
+        }
+
+        bool Join(RoomActivity activity, bool night, out RoomTile target)
+        {
             target = default(RoomTile);
             RoomSlot slot;
-            if (night || !_slots.TryGet(RoomActivity.SitWithYou, out slot))
+            if (night || !_slots.TryGet(activity, out slot))
                 return false;
-            if (_doing == RoomActivity.SitWithYou)
+            if (_doing == activity)
                 return false;
             if (_doing != RoomActivity.None)
                 _last = _doing;
             _doing = RoomActivity.None;
-            _heading = RoomActivity.SitWithYou;
+            _heading = activity;
             target = slot.Stand;
             return true;
         }

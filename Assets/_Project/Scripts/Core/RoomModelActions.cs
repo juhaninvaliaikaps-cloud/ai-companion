@@ -90,11 +90,19 @@ namespace AICompanion.Core
 
         static RoomActionCheck Possible(RoomScene s)
         {
-            if (s.HerDoing == RoomActivity.SitWithYou || s.HerHeading == RoomActivity.SitWithYou)
+            var onRug = s.PlayerDoing == RoomActivity.Sit;
+            var onHearth = s.PlayerDoing == RoomActivity.HearthSitRed;
+            if (!onRug && !onHearth)
+                return RoomActionCheck.UserNotSeated;
+            if (onRug && (s.HerDoing == RoomActivity.SitWithYou || s.HerHeading == RoomActivity.SitWithYou))
+                return RoomActionCheck.AlreadyBeside;
+            if (onHearth && (s.HerDoing == RoomActivity.SitWithYouHearth || s.HerHeading == RoomActivity.SitWithYouHearth
+                || (s.HerDoing == RoomActivity.Read && (s.HerPiece == "room_hearth_cushion_oatmeal"
+                    || s.Her == RoomSlots.HearthCushion))))
                 return RoomActionCheck.AlreadyBeside;
             if (RoomBedtime.KeepsHerAway(s.Night, s.HerDoing == RoomActivity.Sleep) || s.HerHeading == RoomActivity.Sleep)
                 return RoomActionCheck.Bedtime;
-            if (s.PlayerDoing != RoomActivity.Sit || s.PlayerWalking)
+            if (s.PlayerWalking)
                 return RoomActionCheck.UserNotSeated;
             return RoomActionCheck.Done;
         }

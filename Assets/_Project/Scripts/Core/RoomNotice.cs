@@ -122,9 +122,11 @@ namespace AICompanion.Core
         readonly Func<double> _roll;
 
         RoomActivity _playerDoing;
+        RoomActivity _seat;
         bool _seated;
         bool _sent;
         bool _beside;
+        bool _alreadyReadingBeside;
         float _comeAt;
         float _leaveAt = float.NaN;
 
@@ -161,9 +163,11 @@ namespace AICompanion.Core
         public void Reset(float now)
         {
             _playerDoing = RoomActivity.None;
+            _seat = RoomActivity.None;
             _seated = false;
             _sent = false;
             _beside = false;
+            _alreadyReadingBeside = false;
             _leaveAt = float.NaN;
             Choice = RoomNoticeChoice.None;
             Record(RoomEvent.Entered, now);
@@ -207,14 +211,26 @@ namespace AICompanion.Core
 
         /// <summary>
         /// Called every frame. <paramref name="playerDoing"/> is what he is using (the rug is
-        /// <see cref="RoomActivity.Sit"/>); <paramref name="herDoing"/> and <paramref name="herHeading"/>
-        /// come from <see cref="RoomRoutine"/>.
+        /// <see cref="RoomActivity.Sit"/>, the red hearth cushion <see cref="RoomActivity.HearthSitRed"/>);
+        /// <paramref name="herDoing"/> and <paramref name="herHeading"/> come from <see cref="RoomRoutine"/>.
+        /// <paramref name="her"/> is her tile, so reading on the oatmeal hearth cushion counts as
+        /// already beside him.
         /// </summary>
         public RoomNoticeStep Tick(float now, RoomActivity playerDoing, RoomActivity herDoing, RoomActivity herHeading,
-            bool night, float affection, CompanionMood mood)
+            bool night, float affection, CompanionMood mood, RoomTile her = default(RoomTile))
         {
-            var seated = playerDoing == RoomActivity.Sit;
-            var beside = herDoing == RoomActivity.SitWithYou;
+            var seat = SeatOf(playerDoing);
+            var seated = seat != RoomActivity.None;
+            var herAtRug = herDoing == RoomActivity.SitWithYou;
+            var herAtHearth = herDoing == RoomActivity.SitWithYouHearth
+                || (herDoing == RoomActivity.Read && her == RoomSlots.HearthCushion);
+            var sheWasBeside = (_seat == RoomActivity.Sit && herAtRug)
+                || (_seat == RoomActivity.HearthSitRed && herAtHearth);
+            var beside = seat == RoomActivity.Sit
+                ? herAtRug
+                : seat == RoomActivity.HearthSitRed && herAtHearth;
+            var alreadyReading = seat == RoomActivity.HearthSitRed && herDoing == RoomActivity.Read
+                && her == RoomSlots.HearthCushion;
             var asleep = herDoing == RoomActivity.Sleep;
 
             if (playerDoing != _playerDoing)
@@ -226,15 +242,17 @@ namespace AICompanion.Core
                 _playerDoing = playerDoing;
             }
 
-            if (beside && !_beside)
+            if (beside && !_beside && !alreadyReading)
                 Record(RoomEvent.SheSatBeside, now);
             _beside = beside;
 
             if (seated && !_seated)
             {
                 _seated = true;
+                _seat = seat;
                 _leaveAt = float.NaN;
-                Decide(now, herDoing, herHeading, night, asleep, affection, mood);
+                _alreadyReadingBeside = alreadyReading;
+                Decide(now, seat, her, herDoing, herHeading, night, asleep, affection, mood);
                 return RoomNoticeStep.None;
             }
 
@@ -243,29 +261,37 @@ namespace AICompanion.Core
                 _seated = false;
                 var choice = Choice;
                 var sent = _sent;
+                var reading = _alreadyReadingBeside;
+                _alreadyReadingBeside = false;
                 Choice = RoomNoticeChoice.None;
                 _sent = false;
                 if (choice != RoomNoticeChoice.Comes || !sent)
                     return RoomNoticeStep.None;
-                if (beside)
+                if (reading)
+                    return RoomNoticeStep.None; // she was reading on the cushion; she keeps reading
+                if (sheWasBeside)
                 {
                     // She was already sitting with him: let the moment breathe before she gets up.
                     _leaveAt = now + Between(MinLinger, MaxLinger);
                     return RoomNoticeStep.None;
                 }
 
-                return herHeading == RoomActivity.SitWithYou ? RoomNoticeStep.Cancel : RoomNoticeStep.None;
+                return herHeading == RoomActivity.SitWithYou || herHeading == RoomActivity.SitWithYouHearth
+                    ? RoomNoticeStep.Cancel
+                    : RoomNoticeStep.None;
             }
 
             if (!seated)
             {
+                var stillThere = (_seat == RoomActivity.Sit && herAtRug)
+                    || (_seat == RoomActivity.HearthSitRed && herAtHearth);
                 if (!float.IsNaN(_leaveAt) && now >= _leaveAt)
                 {
                     _leaveAt = float.NaN;
-                    return beside ? RoomNoticeStep.GetUp : RoomNoticeStep.None;
+                    return stillThere ? RoomNoticeStep.GetUp : RoomNoticeStep.None;
                 }
 
-                if (!beside)
+                if (!stillThere)
                     _leaveAt = float.NaN;
                 return RoomNoticeStep.None;
             }
@@ -277,7 +303,7 @@ namespace AICompanion.Core
                 {
                     // Bedtime started while she was finishing up: the night rule wins.
                     Choice = RoomNoticeChoice.Bedtime;
-                    Record(RoomEvent.BedtimeStayed, now);
+                    Record(RoomEvent.BedtimeStayed, now, _seat);
                     return RoomNoticeStep.None;
                 }
 
@@ -286,6 +312,23 @@ namespace AICompanion.Core
             }
 
             return RoomNoticeStep.None;
+        }
+
+        static RoomActivity SeatOf(RoomActivity playerDoing)
+        {
+            return playerDoing == RoomActivity.Sit || playerDoing == RoomActivity.HearthSitRed
+                ? playerDoing
+                : RoomActivity.None;
+        }
+
+        static bool IsBeside(RoomActivity seat, RoomTile her, RoomActivity herDoing)
+        {
+            if (seat == RoomActivity.Sit)
+                return herDoing == RoomActivity.SitWithYou;
+            if (seat == RoomActivity.HearthSitRed)
+                return herDoing == RoomActivity.SitWithYouHearth
+                    || (herDoing == RoomActivity.Read && her == RoomSlots.HearthCushion);
+            return false;
         }
 
         /// <summary>
@@ -301,7 +344,7 @@ namespace AICompanion.Core
             Choice = RoomNoticeChoice.Comes;
             _sent = false;
             _comeAt = now + Between(MinFinishIdle, MaxFinishIdle);
-            Record(RoomEvent.SheAccepted, now);
+            Record(RoomEvent.SheAccepted, now, _seat);
             return true;
         }
 
@@ -311,13 +354,14 @@ namespace AICompanion.Core
             Record(why, now);
         }
 
-        void Decide(float now, RoomActivity herDoing, RoomActivity herHeading, bool night, bool asleep, float affection,
-            CompanionMood mood)
+        void Decide(float now, RoomActivity seat, RoomTile her, RoomActivity herDoing, RoomActivity herHeading,
+            bool night, bool asleep, float affection, CompanionMood mood)
         {
             _sent = false;
-            if (herDoing == RoomActivity.SitWithYou)
+            if (IsBeside(seat, her, herDoing))
             {
-                // He sat back down beside her before she got up: she's already there.
+                // He sat back down beside her before she got up, or she was already reading there:
+                // she's already there.
                 Choice = RoomNoticeChoice.Comes;
                 _sent = true;
                 return;
@@ -326,7 +370,7 @@ namespace AICompanion.Core
             if (RoomBedtime.KeepsHerAway(night, asleep))
             {
                 Choice = RoomNoticeChoice.Bedtime;
-                Record(RoomEvent.BedtimeStayed, now);
+                Record(RoomEvent.BedtimeStayed, now, seat);
                 return;
             }
 
@@ -335,14 +379,14 @@ namespace AICompanion.Core
             if (_roll() >= LastChance)
             {
                 Choice = RoomNoticeChoice.Stays;
-                Record(RoomEvent.SheStayed, now);
+                Record(RoomEvent.SheStayed, now, seat);
                 return;
             }
 
             Choice = RoomNoticeChoice.Comes;
             var busy = herDoing != RoomActivity.None || herHeading != RoomActivity.None;
             _comeAt = now + (busy ? Between(MinFinishBusy, MaxFinishBusy) : Between(MinFinishIdle, MaxFinishIdle));
-            Record(RoomEvent.SheIsComing, now);
+            Record(RoomEvent.SheIsComing, now, seat);
         }
 
         float Between(float min, float max)
