@@ -4,6 +4,65 @@ using UnityEngine;
 
 namespace AICompanion.Core
 {
+    /// <summary>JUH-250 phase 4: a rectangle in room pixels (a wall) or tiles (a block of furniture).</summary>
+    [Serializable]
+    public sealed class RoomBlock
+    {
+        public int x;
+        public int y;
+        public int w;
+        public int h;
+        public string note;
+    }
+
+    /// <summary>
+    /// JUH-250 phase 4: one allowed spot for a piece (Jussi, 2026-11-29: a few allowed spots per
+    /// piece, no free placement). "default" uses the piece's <c>defaultAnchorRoomPx</c>; another spot
+    /// gives its own anchor. A surface spot names the piece it stands <c>on</c>.
+    /// </summary>
+    [Serializable]
+    public sealed class RoomSpot
+    {
+        public string id;
+        public int[] anchorRoomPx;
+        public RoomBlock[] blocks;
+        public string on;
+        public string label;
+    }
+
+    /// <summary>JUH-250 phase 4: an activity spot in the catalogue (what <see cref="RoomSlots"/> is built from).</summary>
+    [Serializable]
+    public sealed class RoomSlotData
+    {
+        public string activity;
+        public string piece;
+        public int[] stand;
+        public string facing;
+        public string pose;
+        public float min;
+        public float max;
+        public bool playerSits;
+        public int[] posePx;
+        public int[] poseTile;
+    }
+
+    /// <summary>JUH-250 phase 4: the room itself in the catalogue: its grid, floor, window, doors, low walls, fixed blocks and activity spots, in order.</summary>
+    [Serializable]
+    public sealed class RoomShape
+    {
+        public int[] grid;
+        public RoomBlock floorPx;
+        public RoomBlock windowPx;
+        public int[] herEntry;
+        public int[] playerEntry;
+        public RoomBlock[] walls;
+        public RoomBlock[] blocks;
+        public RoomSlotData[] slots;
+
+        public bool Valid => grid != null && grid.Length == 2 && floorPx != null && windowPx != null
+            && herEntry != null && herEntry.Length == 2 && playerEntry != null && playerEntry.Length == 2;
+    }
+
     /// <summary>One furniture picture from the art catalogue (JUH-225's room_catalog.art.json).</summary>
     [Serializable]
     public sealed class RoomPiece
@@ -16,6 +75,27 @@ namespace AICompanion.Core
         public bool walkable;
         public string variantOf;
         public int[] defaultAnchorRoomPx;
+
+        /// <summary>JUH-250 phase 4: the spots this piece may stand on (the first is "default").</summary>
+        public RoomSpot[] spots;
+
+        /// <summary>JUH-250 phase 4: the name on its catalogue card, and whether it's a gift he can give her.</summary>
+        public string label;
+        public bool gift;
+
+        /// <summary>
+        /// JUH-250 phase 4: how a gift is spoken of, so a new gift is data only. <c>giftName</c> with "the"
+        /// ("the plant"), <c>giftPhrase</c> with "a" ("a small potted plant"), <c>giftPlural</c> for "they"
+        /// (flowers), and <c>giftWords</c>, the words that name it in her character sheet (<see cref="GiftLikes"/>).
+        /// The picture is <c>file</c>, like any piece.
+        /// </summary>
+        public string giftName;
+        public string giftPhrase;
+        public bool giftPlural;
+        public string[] giftWords;
+
+        /// <summary>The spot it stands on now (the room view's placement); "default" unless placed elsewhere.</summary>
+        [NonSerialized] public string Spot = RoomCatalog.DefaultSpot;
         [NonSerialized] internal Vector2 CanvasPixels = new Vector2(RoomCatalog.RoomPixels, RoomCatalog.RoomPixels);
 
         public bool IsVariant => !string.IsNullOrEmpty(variantOf);
@@ -54,9 +134,18 @@ namespace AICompanion.Core
         {
             public RoomPiece[] furniture;
             public int[] artworkSizePx;
+            public RoomShape room;
         }
 
         public readonly RoomPiece[] Pieces;
+
+        /// <summary>JUH-250 phase 4: the room's grid, floor, walls and activity spots (v2), or null in an older catalogue.</summary>
+        public RoomShape Shape { get; private set; }
+
+        /// <summary>The picture's size in pixels (the v2 shell is 1494 × 1052).</summary>
+        public Vector2 Canvas { get; private set; } = new Vector2(RoomPixels, RoomPixels);
+
+        public const string DefaultSpot = "default";
 
         RoomCatalog(RoomPiece[] pieces)
         {
@@ -78,6 +167,8 @@ namespace AICompanion.Core
                 foreach (var piece in catalog.Pieces)
                     if (piece != null)
                         piece.CanvasPixels = canvas;
+                catalog.Canvas = canvas;
+                catalog.Shape = data != null && data.room != null && data.room.Valid ? data.room : null;
                 return catalog;
             }
             catch (ArgumentException)
@@ -165,13 +256,75 @@ namespace AICompanion.Core
             return At(variant, placed.defaultAnchorRoomPx);
         }
 
+        /// <summary>JUH-250 phase 4: the spot a piece stands on now (its <see cref="RoomPiece.Spot"/>), else its first, or null.</summary>
+        public static RoomSpot SpotOf(RoomPiece piece)
+        {
+            if (piece == null || piece.spots == null || piece.spots.Length == 0)
+                return null;
+            foreach (var spot in piece.spots)
+            {
+                if (spot != null && spot.id == piece.Spot)
+                    return spot;
+            }
+
+            return piece.spots[0];
+        }
+
+        /// <summary>JUH-250 phase 4: one of a piece's allowed spots by id, or null (there's no free placement).</summary>
+        public RoomSpot FindSpot(string pieceId, string spotId)
+        {
+            var piece = Find(pieceId);
+            if (piece == null || piece.spots == null)
+                return null;
+            foreach (var spot in piece.spots)
+            {
+                if (spot != null && spot.id == spotId)
+                    return spot;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// JUH-250 phase 4: a piece placed at one of its allowed spots, ready to draw; null when that
+        /// isn't one of its spots or the spot has no position.
+        /// </summary>
+        public RoomPiece PlaceAt(string pieceId, string spotId)
+        {
+            var piece = Find(pieceId);
+            var spot = FindSpot(pieceId, spotId);
+            if (piece == null || spot == null || !Valid(piece))
+                return null;
+            var anchor = spot.anchorRoomPx != null && spot.anchorRoomPx.Length == 2 ? spot.anchorRoomPx
+                : spot.id == DefaultSpot ? piece.defaultAnchorRoomPx : null;
+            if (anchor == null || anchor.Length != 2)
+                return null;
+            var placed = At(piece, anchor);
+            placed.Spot = spot.id;
+            return placed;
+        }
+
+        static RoomCatalog _v2;
+
+        /// <summary>JUH-250 phase 4: the bundled v2 catalogue (Resources/HerRoom/v2/room_catalog.json), read once.</summary>
+        public static RoomCatalog V2()
+        {
+            if (_v2 == null)
+            {
+                var asset = Resources.Load<TextAsset>("HerRoom/v2/room_catalog");
+                _v2 = Parse(asset != null ? asset.text : null);
+            }
+
+            return _v2;
+        }
+
         static RoomPiece At(RoomPiece piece, int[] spot)
         {
             return new RoomPiece
             {
                 id = piece.id, file = piece.file, sizePx = piece.sizePx, anchorPx = piece.anchorPx,
                 placement = piece.placement, walkable = piece.walkable, variantOf = piece.variantOf,
-                defaultAnchorRoomPx = new[] { spot[0], spot[1] }, CanvasPixels = piece.CanvasPixels,
+                defaultAnchorRoomPx = new[] { spot[0], spot[1] }, CanvasPixels = piece.CanvasPixels, spots = piece.spots, label = piece.label, gift = piece.gift, giftName = piece.giftName, giftPhrase = piece.giftPhrase, giftPlural = piece.giftPlural, giftWords = piece.giftWords,
             };
         }
 

@@ -23,8 +23,19 @@ namespace AICompanion.Core
         /// <summary>The piece she uses or heads for (the slot's catalogue id; the v2 room reads on the bed or by the fireplace), or null.</summary>
         public string HerPiece;
 
+        /// <summary>Phase 4: the gifts standing in her room, in one line written when they change (<see cref="GiftKinds.Line"/>), or null.</summary>
+        public string GiftLine;
+
+        /// <summary>Phase 4: the gift the latest gift event is about (its catalogue entry, for its words).</summary>
+        public RoomPiece EventGift;
+
         /// <summary>Her bedtime by the room clock (<see cref="RoomBedtime"/>), for the model's room actions.</summary>
         public bool Night;
+
+        /// <summary>Sleeping together (<see cref="BedScene"/>): they lie in bed together, whether she is asleep, and whether he holds her hand.</summary>
+        public bool InBed;
+        public bool BedAsleep;
+        public bool HoldingHands;
 
         /// <summary>The latest event (<see cref="RoomNotice"/>), when it happened, and where he sat for a sit-down.</summary>
         public RoomEvent Event;
@@ -73,11 +84,24 @@ namespace AICompanion.Core
         {
             var text = new StringBuilder(320);
             text.Append(Opening);
-            text.Append(' ').Append(Her(scene));
-            text.Append(' ').Append(Player(scene));
+            if (scene.InBed)
+            {
+                text.Append(' ').Append(InBed(scene));
+            }
+            else
+            {
+                text.Append(' ').Append(Her(scene));
+                text.Append(' ').Append(Player(scene));
+            }
+
             var recent = Recent(scene, now);
             if (recent.Length > 0)
                 text.Append(' ').Append(recent);
+            if (scene.InBed && scene.BedAsleep)
+                text.Append(' ').Append(StayAsleep);
+            // Phase 4: her gifts, when the line still fits in the word limit.
+            if (!string.IsNullOrEmpty(scene.GiftLine) && Words(text.ToString()) + Words(scene.GiftLine) + Words(Closing) <= MaxWords)
+                text.Append(' ').Append(scene.GiftLine);
             text.Append(' ').Append(Closing);
             return text.ToString();
         }
@@ -97,6 +121,15 @@ namespace AICompanion.Core
             }
 
             return words;
+        }
+
+        /// <summary>JUH-250: while she sleeps beside him, his lines don't wake her (only a shout or "Wake her gently" does).</summary>
+        public const string StayAsleep = "Stay asleep: reply only with a sleepy murmur or a sleeping sound in asterisks, no words.";
+
+        static string InBed(RoomScene s)
+        {
+            var hand = s.HoldingHands ? ", holding hands." : ".";
+            return (s.BedAsleep ? "You are asleep in bed beside the user" : "You are lying awake in bed beside the user") + hand;
         }
 
         static string Her(RoomScene s)
@@ -165,6 +198,33 @@ namespace AICompanion.Core
                     return "You meant to come and sit with the user, but they had already got up.";
                 case RoomEvent.InviteMissedBedtime:
                     return "You meant to come and sit with the user, but it's your bedtime, so you stay in bed.";
+                case RoomEvent.SleepAgreed:
+                    return "You agreed to sleep together, and you are both getting into your bed.";
+                case RoomEvent.SleepRefusedNotClose:
+                    return "The user asked to sleep together; you said no, you're not that close yet.";
+                case RoomEvent.SleepRefusedMood:
+                    return "The user asked to sleep together; you said no, you're not in the mood right now.";
+                case RoomEvent.BedSettled:
+                    return "You just settled into bed together.";
+                case RoomEvent.FellAsleep:
+                    return "You just drifted off to sleep.";
+                case RoomEvent.WokeGently:
+                    return "The user just woke you gently.";
+                case RoomEvent.WokeAbruptly:
+                    return "The user just woke you with a shout; you wake with a start.";
+                case RoomEvent.HandTaken:
+                    return "The user just took your hand.";
+                case RoomEvent.HandReleased:
+                    return "The user just let go of your hand.";
+                case RoomEvent.GotUpFromBed:
+                    return "The user just got out of bed.";
+                case RoomEvent.MorningTogether:
+                    return "It's morning, and you just woke up beside the user after sleeping together.";
+                case RoomEvent.GiftLoved:
+                case RoomEvent.GiftLiked:
+                case RoomEvent.GiftDisliked:
+                case RoomEvent.GiftMoved:
+                    return GiftKinds.Event(s.Event, s.EventGift);
                 default:
                     return string.Empty;
             }

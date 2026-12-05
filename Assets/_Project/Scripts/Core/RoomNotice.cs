@@ -67,6 +67,51 @@ namespace AICompanion.Core
 
         /// <summary>Phase 3: she chose to come, but her bedtime had started by the time her reply arrived.</summary>
         InviteMissedBedtime = 10,
+
+        /// <summary>Sleeping together: she said yes and they're going to bed.</summary>
+        SleepAgreed = 11,
+
+        /// <summary>Sleeping together: she said no, not close enough yet.</summary>
+        SleepRefusedNotClose = 12,
+
+        /// <summary>Sleeping together: she said no, not in the mood.</summary>
+        SleepRefusedMood = 13,
+
+        /// <summary>They lie in bed together (the pillow-level view).</summary>
+        BedSettled = 14,
+
+        /// <summary>She fell asleep beside him.</summary>
+        FellAsleep = 15,
+
+        /// <summary>He woke her gently.</summary>
+        WokeGently = 16,
+
+        /// <summary>He woke her with a shout.</summary>
+        WokeAbruptly = 17,
+
+        /// <summary>He took her hand.</summary>
+        HandTaken = 18,
+
+        /// <summary>He let go of her hand.</summary>
+        HandReleased = 19,
+
+        /// <summary>He got up out of bed.</summary>
+        GotUpFromBed = 20,
+
+        /// <summary>The morning after they slept together: they woke up side by side.</summary>
+        MorningTogether = 21,
+
+        /// <summary>Phase 4: he just gave her a gift; she loves it.</summary>
+        GiftLoved = 22,
+
+        /// <summary>Phase 4: he just gave her a gift; she likes it.</summary>
+        GiftLiked = 23,
+
+        /// <summary>Phase 4: he just gave her a gift she isn't fond of.</summary>
+        GiftDisliked = 24,
+
+        /// <summary>Phase 4: he moved one of her gifts to another spot.</summary>
+        GiftMoved = 25,
     }
 
     /// <summary>
@@ -346,6 +391,13 @@ namespace AICompanion.Core
             _comeAt = now + Between(MinFinishIdle, MaxFinishIdle);
             Record(RoomEvent.SheAccepted, now, _seat);
             return true;
+        }
+
+        /// <summary>An event from elsewhere in the room (the bed scene), for the snapshot.</summary>
+        public void Note(float now, RoomEvent roomEvent)
+        {
+            if (roomEvent != RoomEvent.None)
+                Record(roomEvent, now);
         }
 
         /// <summary>Phase 3: her choice to come arrived too late (<see cref="RoomEvent.InviteMissedMoved"/> or <see cref="RoomEvent.InviteMissedBedtime"/>).</summary>
