@@ -116,6 +116,9 @@ namespace AICompanion.Settings
             // JUH-122: scripted messages for checking the chat by hand (-pisara-chat <file>).
             if (PisaraChatTool.Requested(Environment.GetCommandLineArgs()) && GetComponent<PisaraChatTool>() == null)
                 gameObject.AddComponent<PisaraChatTool>();
+            // JUH-279: scripted move-in, move-out and chat steps for checking living together by hand (-home-check <file>).
+            if (HomeCheckTool.Requested(Environment.GetCommandLineArgs()) && GetComponent<HomeCheckTool>() == null)
+                gameObject.AddComponent<HomeCheckTool>();
 
             _applying = true;
             try
