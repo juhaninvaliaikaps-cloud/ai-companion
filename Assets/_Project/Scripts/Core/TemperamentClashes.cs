@@ -7,7 +7,7 @@ namespace AICompanion.Core
     /// <summary>
     /// One approved temperament clash. Both sliders must be at their ends: the low side at 30
     /// or less and the high side at 70 or more. The prompt sentence and hover text are the
-    /// approved copy from JUH-246, word for word (rows 3, 5, 6, 9 and 10 reworded 2026-12-05).
+    /// approved copy from JUH-246, word for word (rows 3, 5, 6, 9 and 10 reworded 2026-12-05; 2, 3, 5, 6 and 10 again the same day).
     /// </summary>
     public sealed class TemperamentClash
     {
@@ -70,12 +70,12 @@ namespace AICompanion.Core
                 TemperamentAxes.Directness, TemperamentAxes.Assertiveness),
             new Rule(
                 "honest-not-pushy",
-                "Says exactly what she thinks when it matters, then leaves the choice to you.",
+                "She tells you plainly what she'd do in your place, even if it's not what you want to hear, and then says outright that the decision is yours.",
                 "Honest, never pushy",
                 TemperamentAxes.Assertiveness, TemperamentAxes.Directness),
             new Rule(
                 "warm-heart-closed-book",
-                "She shows care through practical help and noticing what you need, without asking many questions, and changes the subject when it turns to her own feelings.",
+                "She shows care by doing or offering something concrete for you, like a plan, a fix or a small treat, instead of asking how you feel, and brushes off questions about her own feelings in a few words.",
                 "Warm heart, closed book",
                 TemperamentAxes.Openness, TemperamentAxes.Warmth, discovery: false),
             new Rule(
@@ -85,12 +85,12 @@ namespace AICompanion.Core
                 TemperamentAxes.Warmth, TemperamentAxes.Playfulness),
             new Rule(
                 "fire-steady-core",
-                "She reacts out loud and in the moment, strongly, and stands by it without apologising or second-guessing.",
+                "She reacts with strong, vivid feeling, delighted, indignant or thrilled, says it with force, and never softens or takes it back.",
                 "Fire with a steady core",
                 TemperamentAxes.Volatility, TemperamentAxes.Confidence, true, discovery: false),
             new Rule(
                 "bold-step-nervous-glance",
-                "She proposes the plan first, then immediately checks that you're really fine with it, a little unsure of herself.",
+                "She takes charge and says what you'll do, as a decision rather than a suggestion, then asks a moment later, a little unsure, whether that was all right.",
                 "Bold step, nervous glance",
                 TemperamentAxes.Confidence, TemperamentAxes.Assertiveness, discovery: false),
             new Rule(
@@ -110,7 +110,7 @@ namespace AICompanion.Core
                 TemperamentAxes.Openness, TemperamentAxes.Curiosity),
             new Rule(
                 "moods-not-words",
-                "She doesn't name her feelings, but her replies visibly change in tone and length when something bothers or delights her.",
+                "She never says how she feels; her mood shows in how she writes instead: short and clipped when something bothers her, quick and bubbly when something delights her.",
                 "Moods say what words don't",
                 TemperamentAxes.Directness, TemperamentAxes.Volatility, discovery: false),
         };

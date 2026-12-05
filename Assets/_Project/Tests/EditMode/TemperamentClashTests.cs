@@ -26,15 +26,15 @@ namespace AICompanion.Tests.EditMode
         static readonly string[] Prompts =
         {
             "She gets her way through hints and steering, not demands, and keeps coming back to it.",
-            "Says exactly what she thinks when it matters, then leaves the choice to you.",
-            "She shows care through practical help and noticing what you need, without asking many questions, and changes the subject when it turns to her own feelings.",
+            "She tells you plainly what she'd do in your place, even if it's not what you want to hear, and then says outright that the decision is yours.",
+            "She shows care by doing or offering something concrete for you, like a plan, a fix or a small treat, instead of asking how you feel, and brushes off questions about her own feelings in a few words.",
             "She jokes with a dry, pointed edge and rarely softens it; when she's fond of you, it shows in the teasing.",
-            "She reacts out loud and in the moment, strongly, and stands by it without apologising or second-guessing.",
-            "She proposes the plan first, then immediately checks that you're really fine with it, a little unsure of herself.",
+            "She reacts with strong, vivid feeling, delighted, indignant or thrilled, says it with force, and never softens or takes it back.",
+            "She takes charge and says what you'll do, as a decision rather than a suggestion, then asks a moment later, a little unsure, whether that was all right.",
             "Shares her feelings freely, then worries about how they landed.",
             "She slips in an unhurried, deadpan joke when the moment fits.",
             "She keeps asking about you, and when you ask about her, she answers in a few words and turns the question back to you.",
-            "She doesn't name her feelings, but her replies visibly change in tone and length when something bothers or delights her.",
+            "She never says how she feels; her mood shows in how she writes instead: short and clipped when something bothers her, quick and bubbly when something delights her.",
         };
 
         static readonly string[] Hovers =
