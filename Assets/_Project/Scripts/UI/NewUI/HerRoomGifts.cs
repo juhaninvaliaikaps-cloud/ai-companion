@@ -37,7 +37,9 @@ namespace AICompanion.NewUI
         readonly Dictionary<string, Image> _cardFrames = new Dictionary<string, Image>(StringComparer.Ordinal);
         readonly Dictionary<string, TextMeshProUGUI> _cardTags = new Dictionary<string, TextMeshProUGUI>(StringComparer.Ordinal);
         HappiButton _place;
-        readonly List<HappiButton> _spotButtons = new List<HappiButton>();
+
+        /// <summary>Place in room / Move: the view closes the catalogue and starts placing this item in the room.</summary>
+        public Action<string> PlaceRequested;
 
         /// <summary>Draw this gift at this spot (null spot: hide it).</summary>
         public Action<string, string> Show;
@@ -186,7 +188,6 @@ namespace AICompanion.NewUI
             if (_panel == null)
                 return;
             _panel.gameObject.SetActive(open);
-            ShowSpots(false);
             if (open && _selected == null)
                 Select(FirstGift());
             Refresh();
@@ -196,7 +197,6 @@ namespace AICompanion.NewUI
         public void Select(string id)
         {
             _selected = id;
-            ShowSpots(false);
             Refresh();
         }
 
@@ -234,33 +234,8 @@ namespace AICompanion.NewUI
 
         void OnPlace()
         {
-            ShowSpots(true);
-        }
-
-        /// <summary>The spots the selected gift may stand on, as buttons beside "Place in room".</summary>
-        void ShowSpots(bool show)
-        {
-            foreach (var button in _spotButtons)
-                UnityEngine.Object.Destroy(button.Rect.gameObject);
-            _spotButtons.Clear();
-            if (!show || _selected == null)
-                return;
-            var piece = _catalog.Find(_selected);
-            if (piece == null || piece.spots == null)
-                return;
-            var x = -200f;
-            foreach (var spot in piece.spots)
-            {
-                var id = spot.id;
-                var label = string.IsNullOrEmpty(spot.label) ? id : char.ToUpperInvariant(spot.label[0]) + spot.label.Substring(1);
-                var button = HappiUiKit.Button(_panel, label, label, HappiTheme.Current.FontBody * 0.9f, () => Place(_selected, id));
-                button.Rect.anchorMin = button.Rect.anchorMax = new Vector2(1f, 0f);
-                button.Rect.pivot = new Vector2(1f, 0f);
-                button.Rect.anchoredPosition = new Vector2(x, 14f);
-                button.Rect.sizeDelta = new Vector2(124f, 32f);
-                _spotButtons.Add(button);
-                x -= 132f;
-            }
+            if (_selected != null)
+                PlaceRequested?.Invoke(_selected);
         }
 
         /// <summary>
@@ -321,7 +296,6 @@ namespace AICompanion.NewUI
 
             Show?.Invoke(item, spot);
             WriteLine(now);
-            ShowSpots(false);
             Refresh();
         }
 

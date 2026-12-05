@@ -169,6 +169,11 @@ namespace AICompanion.NewUI
         PieceSwap _bedTogether;
         // JUH-250 phase 4: gifts (the catalogue panel and the saved gifts are in HerRoomGifts).
         HerRoomGifts _gifts;
+        // JUH-250 phase 4: placing by hand (RoomPlacing is the logic, HerRoomPlacer draws it).
+        readonly RoomPlacing _placing = new RoomPlacing();
+        HerRoomPlacer _placer;
+        bool _hookPointing;
+        Vector2 _hookPointer;
         RoomCatalog _catalog;
         bool _quietGifts;
         readonly Dictionary<string, RawImage> _pieceImages = new Dictionary<string, RawImage>(StringComparer.Ordinal);
@@ -205,7 +210,7 @@ namespace AICompanion.NewUI
             if (!string.IsNullOrEmpty(shots))
             {
                 var scene = SceneName(args);
-                StartCoroutine(scene == "sit" ? TakeSitShots(shots) : scene == "invite" ? TakeInviteShots(shots) : scene == "bed" ? TakeBedShots(shots) : scene == "gift" ? TakeGiftShots(shots) : TakeShots(shots));
+                StartCoroutine(scene == "sit" ? TakeSitShots(shots) : scene == "invite" ? TakeInviteShots(shots) : scene == "bed" ? TakeBedShots(shots) : scene == "gift" || scene == "place" ? TakePlaceShots(shots) : TakeShots(shots));
             }
         }
 
@@ -315,6 +320,7 @@ namespace AICompanion.NewUI
 
         public void Close()
         {
+            EndPlacing();
             _door.Close();
         }
 
@@ -471,6 +477,9 @@ namespace AICompanion.NewUI
             _gifts.Given = OnGiftGiven;
             _gifts.Sheet = () => GetComponent<PisaraReadingKeeper>()?.Sheet;
             _gifts.Description = () => GetComponent<PisaraReadingKeeper>()?.Prompt;
+            _gifts.PlaceRequested = BeginPlacing;
+            _placer = new HerRoomPlacer();
+            _placer.Build(_content);
 
             _canvas.gameObject.SetActive(false);
             _built = true;
@@ -782,7 +791,10 @@ namespace AICompanion.NewUI
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.Escape) && CanTakeKeys())
+            // JUH-250 phase 4: while placing, Esc and right-click cancel (back to the catalogue) instead of closing the room.
+            if (_placing.Active)
+                TickPlacing();
+            else if (Input.GetKeyDown(KeyCode.Escape) && CanTakeKeys())
             {
                 Close();
                 return;
@@ -1251,6 +1263,105 @@ namespace AICompanion.NewUI
         }
 
         /// <summary>
+        /// JUH-250 phase 4: Place in room (or Move) in the catalogue: the catalogue closes, every allowed
+        /// spot glows, and the cursor becomes the item's sprite (<see cref="RoomPlacing"/>, <see cref="HerRoomPlacer"/>).
+        /// </summary>
+        void BeginPlacing(string item)
+        {
+            _gifts.SetPanel(false);
+            if (!_placing.Begin(_catalog, item))
+            {
+                Debug.LogWarning("Her room: " + item + " has no spot to place it on.");
+                _gifts.SetPanel(true);
+                return;
+            }
+
+            RawImage picture;
+            var sprite = _giftImages.TryGetValue(item, out picture) ? picture.texture : null;
+            if (sprite == null)
+            {
+                var piece = _catalog.Find(item);
+                sprite = piece != null ? Resources.Load<Texture2D>(piece.ResourcePath) : null;
+            }
+
+            _placer.Begin(_placing, sprite, SupportOf);
+            Debug.Log("Her room: placing " + item + " (" + _placing.Count + " spots).");
+        }
+
+        RectTransform SupportOf(string pieceId)
+        {
+            RawImage image;
+            return pieceId != null && _pieceImages.TryGetValue(pieceId, out image) ? image.rectTransform : null;
+        }
+
+        /// <summary>Every frame while placing: the pointer, hover, click to place, Esc or right-click to cancel.</summary>
+        void TickPlacing()
+        {
+            Vector2 point;
+            bool over;
+            if (_hookPointing)
+            {
+                point = _hookPointer;
+                over = true;
+            }
+            else
+            {
+                over = PointerToRoom(Input.mousePosition, out point);
+            }
+
+            _placing.Hover(over ? point : new Vector2(-1f, -1f));
+            _placer.Tick(point, over, Time.unscaledTime);
+            if (_hookPointing)
+                return;
+            if ((Input.GetKeyDown(KeyCode.Escape) && CanTakeKeys()) || Input.GetMouseButtonDown(1))
+                CancelPlacing();
+            else if (over && Input.GetMouseButtonDown(0) && _placing.Click(point) == PlacingResult.Placed)
+                FinishPlacing();
+        }
+
+        /// <summary>Esc or right-click: placing ends and the catalogue comes back.</summary>
+        void CancelPlacing()
+        {
+            if (_placing.Cancel() != PlacingResult.Cancelled)
+                return;
+            _placer.End();
+            _gifts.SetPanel(true);
+            Debug.Log("Her room: placing cancelled; back to the catalogue.");
+        }
+
+        /// <summary>A click on a glowing spot: the same path as before (memory, placement, the moment, her chat line).</summary>
+        void FinishPlacing()
+        {
+            var item = _placing.PieceId;
+            var spot = _placing.Chosen;
+            _placer.End();
+            Debug.Log("Her room: placed " + item + " at " + spot + ".");
+            _gifts.Place(item, spot);
+        }
+
+        /// <summary>Placing ends without a choice (the room closes or goes away); the system cursor comes back.</summary>
+        void EndPlacing()
+        {
+            _placing.End();
+            _placer?.End();
+        }
+
+        /// <summary>The pointer as a room fraction (y down); false when it isn't over the room.</summary>
+        bool PointerToRoom(Vector2 screen, out Vector2 room)
+        {
+            room = new Vector2(-1f, -1f);
+            if (_content == null || _canvas == null)
+                return false;
+            var camera = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
+            Vector2 local;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_content, screen, camera, out local))
+                return false;
+            var r = _content.rect;
+            room = new Vector2((local.x - r.xMin) / r.width, 1f - (local.y - r.yMin) / r.height);
+            return room.x >= 0f && room.x <= 1f && room.y >= 0f && room.y <= 1f;
+        }
+
+        /// <summary>
         /// JUH-250 phase 4: draws a gift at one of its allowed spots, or hides it (null spot). The picture
         /// hangs on the piece the spot stands on (the bench, the desk), so it's always drawn just in front
         /// of it and sorts with it against the figures.
@@ -1269,16 +1380,7 @@ namespace AICompanion.NewUI
                 return;
             }
 
-            image.transform.SetParent(support.transform, false);
-            var under = support.rectTransform;
-            var gift = RoomCatalog.RectOf(placed);
-            // The support's anchors are room fractions (y up), so place the gift in its local 0..1 space.
-            var min = under.anchorMin;
-            var size = under.anchorMax - under.anchorMin;
-            var rect = image.rectTransform;
-            rect.anchorMin = new Vector2((gift.xMin - min.x) / size.x, (1f - gift.yMax - min.y) / size.y);
-            rect.anchorMax = new Vector2((gift.xMax - min.x) / size.x, (1f - gift.yMin - min.y) / size.y);
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            HerRoomPlacer.HangOn(image.rectTransform, support.rectTransform, RoomCatalog.RectOf(placed));
             image.enabled = true;
         }
 
@@ -1628,6 +1730,9 @@ namespace AICompanion.NewUI
                 return;
             }
 
+            // JUH-250 phase 4: while placing, a click is the placing's (TickPlacing), never a walk.
+            if (_placing.Active)
+                return;
             // JUH-250: in bed together the room waits; a left click on her bed takes him to its side,
             // where "Sleep together" shows.
             if (_bed != null && _bed.Busy)
@@ -1718,7 +1823,15 @@ namespace AICompanion.NewUI
 
         void OnDisable()
         {
+            EndPlacing();
             HerRoomNow.Reset();
+        }
+
+        /// <summary>JUH-250 phase 4: the system cursor comes back when the window loses focus while placing.</summary>
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused)
+                _placer?.FocusLost();
         }
 
         void DestroyContactShadow()
@@ -1731,6 +1844,7 @@ namespace AICompanion.NewUI
         void OnDestroy()
         {
             HerRoomNow.Heard -= OnHeard;
+            _placer?.End();
             DestroyContactShadow();
             HerRoomNow.Reset();
             ReleaseWallpaper();
@@ -2240,13 +2354,14 @@ namespace AICompanion.NewUI
         }
 
         /// <summary>
-        /// JUH-250 phase 4, the player check for the first gift. Run it with <c>--data-folder</c>
-        /// (JUH-273) so the gift is saved in a QA folder. At 15:00 it opens the catalogue, chooses the
-        /// potted plant, places it on the bench, closes the panel, then moves it to the desk, then closes and
-        /// reopens the room (the gift is still there, and the snapshot still remembers it). Every step logs
-        /// the chat snapshot; the gift's chat line isn't sent (the hook has no model).
+        /// JUH-250 phase 4, the player check for placing by hand. Run it with <c>--data-folder</c>.
+        /// Synthetic clicks can't reach the room (JUH-253), so the hook moves a synthetic pointer through the
+        /// same placing path (<see cref="TickPlacing"/> hover, <see cref="RoomPlacing.Click"/>, cancel).
+        /// It opens the catalogue and presses Place in room: the spots glow and the cursor is the plant. The
+        /// pointer glides to the bench (the spot glows brighter, the preview snaps in) and clicks: placed.
+        /// Then Move, glide toward the desk, Esc: back to the catalogue. Then Move again, the desk, click.
         /// </summary>
-        IEnumerator TakeGiftShots(string folder)
+        IEnumerator TakePlaceShots(string folder)
         {
             Directory.CreateDirectory(folder);
             yield return new WaitForSecondsRealtime(5f);
@@ -2260,41 +2375,70 @@ namespace AICompanion.NewUI
 
             var frame = 0;
             Func<int> next = () => frame++;
-            yield return SitFrames(folder, "0-room", 2f, next, () => false);
+            yield return SitFrames(folder, "0-room", 1f, next, () => false);
             _gifts.SetPanel(true);
             _gifts.Select(GiftKinds.PottedPlant);
-            yield return SitFrames(folder, "1-catalogue", 1.5f, next, () => false);
-            ClickBed("+  Place in room");
-            yield return SitFrames(folder, "2-spots", 1.5f, next, () => false);
-            ClickBed("On the bench");
-            yield return SitFrames(folder, "3-given", 1.5f, next, () => false);
-            LogSnapshot("given, on the bench");
-            _gifts.SetPanel(false);
-            yield return SitFrames(folder, "4-bench", 2f, next, () => false);
+            yield return SitFrames(folder, "1-catalogue", 1f, next, () => false);
 
+            ClickBed("+  Place in room");
+            _hookPointing = true;
+            _hookPointer = new Vector2(0.42f, 0.62f);
+            yield return Glide(folder, next, "2-placing", _hookPointer, 6);
+            yield return Glide(folder, next, "3-to-bench", TargetCentre("bench"), 10);
+            yield return SitFrames(folder, "4-hover-bench", 1f, next, () => false);
+            if (_placing.Click(_hookPointer) == PlacingResult.Placed)
+                FinishPlacing();
+            yield return SitFrames(folder, "5-placed-bench", 1.5f, next, () => false);
+            LogSnapshot("placed on the bench by hand");
+
+            _hookPointing = false;
             _gifts.SetPanel(true);
             _gifts.Select(GiftKinds.PottedPlant);
             ClickBed("Move");
-            yield return SitFrames(folder, "5-move", 1f, next, () => false);
-            ClickBed("On your desk");
-            _gifts.SetPanel(false);
-            yield return SitFrames(folder, "6-desk", 2f, next, () => false);
-            LogSnapshot("moved to the desk");
+            _hookPointing = true;
+            yield return Glide(folder, next, "6-toward-desk", TargetCentre("desk"), 10);
+            CancelPlacing();
+            _hookPointing = false;
+            yield return SitFrames(folder, "7-esc-catalogue", 1.5f, next, () => false);
 
-            Close();
-            while (!_door.IsClosed)
-                yield return null;
-            yield return new WaitForSecondsRealtime(0.5f);
-            Open();
-            while (!_door.IsOpen)
-                yield return null;
-            yield return SitFrames(folder, "7-reopened", 2f, next, () => false);
-            LogSnapshot("after closing and reopening the room");
+            ClickBed("Move");
+            _hookPointing = true;
+            yield return Glide(folder, next, "8-to-desk", TargetCentre("desk"), 8);
+            yield return SitFrames(folder, "9-hover-desk", 1f, next, () => false);
+            if (_placing.Click(_hookPointer) == PlacingResult.Placed)
+                FinishPlacing();
+            _hookPointing = false;
+            yield return SitFrames(folder, "10-placed-desk", 1.5f, next, () => false);
+            LogSnapshot("moved to the desk by hand");
 
-            Debug.Log("Her room: gift scene saved to " + folder + ".");
+            Debug.Log("Her room: placing scene saved to " + folder + ".");
             _hourOverride = -1f;
             yield return new WaitForSecondsRealtime(0.5f);
             Application.Quit();
+        }
+
+        /// <summary>The test hook's pointer glides to a room point, a frame saved at each step.</summary>
+        IEnumerator Glide(string folder, Func<int> next, string step, Vector2 to, int steps)
+        {
+            var from = _hookPointer;
+            for (var i = 1; i <= steps; i++)
+            {
+                _hookPointer = Vector2.Lerp(from, to, i / (float)steps);
+                yield return new WaitForSecondsRealtime(0.12f);
+                yield return new WaitForEndOfFrame();
+                SaveShot(Path.Combine(folder, "sit-" + next().ToString("000") + "-" + step + ".png"));
+            }
+        }
+
+        Vector2 TargetCentre(string id)
+        {
+            for (var i = 0; i < _placing.Count; i++)
+            {
+                if (_placing[i].Id == id)
+                    return _placing[i].Draw.center;
+            }
+
+            return _hookPointer;
         }
 
         /// <summary>The test hook presses one of the bed buttons by its label, the way a click does.</summary>
