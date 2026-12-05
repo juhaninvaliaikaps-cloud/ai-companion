@@ -73,6 +73,12 @@ namespace AICompanion.Tests.EditMode
             new Regex(@"\.RawReply\b"),
             new Regex(@"\.AwayText\b"),
             new Regex(@"\bPromptLine\b"),
+            // Her character sheet's written text: reasons, secret phrases, backstory, kinks (JUH-250 gifts too).
+            new Regex(@"\.reason\b"),
+            new Regex(@"\.touchy\b"),
+            new Regex(@"\.winsHerOver\b"),
+            new Regex(@"\.backstory\b"),
+            new Regex(@"\.detail\b"),
         };
 
         [Test]
