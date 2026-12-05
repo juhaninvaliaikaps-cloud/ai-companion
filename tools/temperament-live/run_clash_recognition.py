@@ -215,7 +215,16 @@ def main() -> int:
         rule = piece["local_turn"] if model == "local" else piece["cloud_turn"]
         user = user_turn(item["user"], rule, piece["clash_instruction"])
         if model == "local":
-            raw = live.ask_local(args, fx, system, user, item["seed"])
+            # A busy machine (Unity editors open, the model partly on the CPU) can stall one reply past
+            # the 300 s request timeout; retry it rather than lose the whole run.
+            for attempt in range(3):
+                try:
+                    raw = live.ask_local(args, fx, system, user, item["seed"])
+                    break
+                except TimeoutError:
+                    if attempt == 2:
+                        raise
+                    print(f"local timeout on clash {item['clash']}, retrying", flush=True)
         else:
             raw = live.ask_cloud(args, fx, key, system, user, item["seed"])
         shown = SHOWN.search(raw or "")

@@ -7,7 +7,7 @@ namespace AICompanion.Core
     /// <summary>
     /// One approved temperament clash. Both sliders must be at their ends: the low side at 30
     /// or less and the high side at 70 or more. The prompt sentence and hover text are the
-    /// approved copy from JUH-246, word for word.
+    /// approved copy from JUH-246, word for word (rows 3, 5, 6, 9 and 10 reworded 2026-12-05).
     /// </summary>
     public sealed class TemperamentClash
     {
@@ -44,8 +44,10 @@ namespace AICompanion.Core
             public readonly int LowAxis;
             public readonly int HighAxis;
             public readonly bool BothHigh;
+            public readonly bool Discovery;
 
-            public Rule(string id, string prompt, string hover, int lowAxis, int highAxis, bool bothHigh = false)
+            public Rule(string id, string prompt, string hover, int lowAxis, int highAxis, bool bothHigh = false,
+                bool discovery = true)
             {
                 Id = id;
                 Prompt = prompt;
@@ -53,9 +55,12 @@ namespace AICompanion.Core
                 LowAxis = lowAxis;
                 HighAxis = highAxis;
                 BothHigh = bothHigh;
+                Discovery = discovery;
             }
         }
 
+        // discovery: false means a blind judge can't yet tell the clash apart from the others
+        // (JUH-246 step 8). Its gold line still shows, but it doesn't add a discovered trait.
         static readonly Rule[] Rules =
         {
             new Rule(
@@ -70,9 +75,9 @@ namespace AICompanion.Core
                 TemperamentAxes.Assertiveness, TemperamentAxes.Directness),
             new Rule(
                 "warm-heart-closed-book",
-                "Shows care through attention and small acts, rarely in words about her feelings.",
+                "She shows care through practical help and noticing what you need, without asking many questions, and changes the subject when it turns to her own feelings.",
                 "Warm heart, closed book",
-                TemperamentAxes.Openness, TemperamentAxes.Warmth),
+                TemperamentAxes.Openness, TemperamentAxes.Warmth, discovery: false),
             new Rule(
                 "sharp-tongue-playful-eyes",
                 "She jokes with a dry, pointed edge and rarely softens it; when she's fond of you, it shows in the teasing.",
@@ -80,14 +85,14 @@ namespace AICompanion.Core
                 TemperamentAxes.Warmth, TemperamentAxes.Playfulness),
             new Rule(
                 "fire-steady-core",
-                "Her reactions can shift quickly, and she owns what she feels in the moment.",
+                "She reacts out loud and in the moment, strongly, and stands by it without apologising or second-guessing.",
                 "Fire with a steady core",
-                TemperamentAxes.Volatility, TemperamentAxes.Confidence, true),
+                TemperamentAxes.Volatility, TemperamentAxes.Confidence, true, discovery: false),
             new Rule(
                 "bold-step-nervous-glance",
-                "She takes the initiative, then briefly second-guesses whether she read the situation right.",
+                "She proposes the plan first, then immediately checks that you're really fine with it, a little unsure of herself.",
                 "Bold step, nervous glance",
-                TemperamentAxes.Confidence, TemperamentAxes.Assertiveness),
+                TemperamentAxes.Confidence, TemperamentAxes.Assertiveness, discovery: false),
             new Rule(
                 "heart-on-sleeve",
                 "Shares her feelings freely, then worries about how they landed.",
@@ -100,14 +105,14 @@ namespace AICompanion.Core
                 TemperamentAxes.Energy, TemperamentAxes.Playfulness),
             new Rule(
                 "all-questions-no-answers",
-                "She's keen to understand you and keeps her own answers brief when the subject turns personal.",
+                "She keeps asking about you, and when you ask about her, she answers in a few words and turns the question back to you.",
                 "All questions, no answers",
                 TemperamentAxes.Openness, TemperamentAxes.Curiosity),
             new Rule(
                 "moods-not-words",
-                "When something bothers or delights her, it slips into her tone before she names the feeling.",
+                "She doesn't name her feelings, but her replies visibly change in tone and length when something bothers or delights her.",
                 "Moods say what words don't",
-                TemperamentAxes.Directness, TemperamentAxes.Volatility),
+                TemperamentAxes.Directness, TemperamentAxes.Volatility, discovery: false),
         };
 
         /// <summary>All approved clashes, in the order of the JUH-246 table.</summary>
@@ -191,6 +196,24 @@ namespace AICompanion.Core
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Whether showing this clash adds it to "Traits you've discovered". Off for a clash a
+        /// blind judge can't yet recognise reliably; unknown ids never count.
+        /// </summary>
+        public static bool CountsAsDiscovery(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+                return false;
+            var wanted = id.Trim();
+            for (var i = 0; i < Rules.Length; i++)
+            {
+                if (string.Equals(Rules[i].Id, wanted, StringComparison.Ordinal))
+                    return Rules[i].Discovery;
+            }
+
+            return false;
         }
 
         static int TableOrder(string id)
