@@ -495,6 +495,10 @@ Routine things (walking, reading, her hobby, getting up, hands, waking) stay in 
 - It places the plant on the bench (her chat line goes to the model), closes the room, clears the transcript (a later conversation), and asks "Do you remember the plant I gave you?".
 - With `--room-private`, the plant is given in private mode, then the question is asked in public mode, without clearing.
 - The transcript and the room memories are saved to the shots folder (synthetic QA data), never Player.log.
+- **Results, 2026-12-05:**
+  - **Public** (the local 12B): after the transcript was cleared and the room closed, she answered "*I smile warmly and glance over at the bench.* Of course I do! I still cherish the small potted plant you gave me." Only her room memory could have told her.
+  - **Private:** the plant was saved as a private memory (`room-gift-…-private`). The first public request (sent to a local stand-in for the cloud endpoint, which recorded it) carried neither the memory nor the private exchange.
+  - **Finding (pre-existing, JUH-177 with JUH-188):** that public request didn't carry the private-chapter sentence either. Switching modes ends the session (JUH-188), which moves the history window past the private lines, so `AnyLocalOnlyInWindow` is false and no sentence is added. Nothing private leaks, but the "something private happened" sentence is lost after a mode switch that follows a private exchange. It's left as its own follow-up.
 
 **Tests:** `RoomMemoryTests` covers:
 - which moments are notable, and the exact lines;
