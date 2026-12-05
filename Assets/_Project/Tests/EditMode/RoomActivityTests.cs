@@ -116,8 +116,10 @@ namespace AICompanion.Tests.EditMode
             RoomRoutine.Weights(13f, CompanionMood.Content, RoomActivity.None, RoomActivity.None, content);
             RoomRoutine.Weights(13f, CompanionMood.Sad, RoomActivity.None, RoomActivity.None, w);
             Assert.Greater(w[(int)RoomActivity.LookWindow], content[(int)RoomActivity.LookWindow], "sad: the window");
+            // JUH-280: Intimate (shown only while the 18+ gate is open) keeps her close and lounging.
             RoomRoutine.Weights(13f, CompanionMood.Intimate, RoomActivity.None, RoomActivity.None, w);
-            CollectionAssert.AreEqual(content, w, "Intimate counts as Content in the room");
+            Assert.Greater(w[(int)RoomActivity.Sit], content[(int)RoomActivity.Sit], "intimate: she lounges");
+            Assert.Less(w[(int)RoomActivity.UsePc], content[(int)RoomActivity.UsePc], "intimate: not at the desk");
 
             RoomRoutine.Weights(13f, CompanionMood.Content, RoomActivity.UsePc, RoomActivity.Read, w);
             Assert.AreEqual(content[(int)RoomActivity.UsePc] * RoomRoutine.RepeatFactor, w[(int)RoomActivity.UsePc], 1e-5f);

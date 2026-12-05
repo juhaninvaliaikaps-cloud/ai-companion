@@ -54,8 +54,9 @@ namespace AICompanion.Core
     /// <item>Only while the room is open. The next turn after it closes carries none.</item>
     /// <item>It follows the chat's route. A private send goes to the local (or private custom) model
     /// and the snapshot with it; a private send that would reach the cloud carries none.</item>
-    /// <item>Not on an 18+ turn (an adult interaction line, or while the 18+ gate is open): 18+
-    /// stays out of the room, and the room stays out of 18+ chat.</item>
+    /// <item>An 18+ turn (an adult interaction line, or while the 18+ gate is open) carries it like any
+    /// other turn: 18+ follows the gate, and the room is part of her world in 18+ chat too (JUH-280,
+    /// Jussi). An 18+ turn is always local; as a backstop it never carries the snapshot to the cloud.</item>
     /// </list>
     /// The model is never sent tiles, only places she knows by name.
     /// </summary>
@@ -75,7 +76,7 @@ namespace AICompanion.Core
         /// </summary>
         public static string ForTurn(bool roomOpen, RoomScene scene, float now, bool privateSend, bool cloudRoute, bool adultTurn)
         {
-            if (!roomOpen || adultTurn || (privateSend && cloudRoute))
+            if (!roomOpen || ((privateSend || adultTurn) && cloudRoute))
                 return string.Empty;
             return Text(scene, now);
         }
