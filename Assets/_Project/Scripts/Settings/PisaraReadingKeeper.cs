@@ -94,7 +94,7 @@ namespace AICompanion.Settings
             if (relationship != null)
                 relationship.SetByUser(_sheet.relationship.affection, _sheet.relationship.familiarity);
             Debug.Log("Pisara reading: " + (_personaId ?? string.Empty) + " relationship corrected by the user ("
-                + PisaraReading.RelationshipLine(_sheet) + ")");
+                + PisaraReading.RelationshipLogLine(_sheet) + ")");
             Revision++;
             return true;
         }
@@ -256,7 +256,7 @@ namespace AICompanion.Settings
             WorldPromptNow.SetAway(away.PromptLine, away.Text);
             _awayPushes = away.MoodPushes;
             _awayPushesFor = _personaId;
-            Debug.Log("Away: " + PersonaLogId(_personaId) + " = " + away.Text);
+            Debug.Log("Away: " + PersonaLogId(_personaId) + " = " + WorldMemory.AwayLogLine(away));
             Revision++;
         }
 
