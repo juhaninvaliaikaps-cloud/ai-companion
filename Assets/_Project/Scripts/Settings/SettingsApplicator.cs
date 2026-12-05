@@ -17,8 +17,8 @@ namespace AICompanion.Settings
                 return;
 
             settings.Normalize();
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) ?? string.Empty;
-            var adultFolder = PortraitFolders.Adult(appData, Application.persistentDataPath ?? string.Empty);
+            var appData = UserDataFolder.ApplicationData ?? string.Empty;
+            var adultFolder = PortraitFolders.Adult(appData, UserDataFolder.PersistentDataPath ?? string.Empty);
             IntimateExpressions.Configure(settings.IntimateExpressions, settings.PrivateMode,
                 !string.IsNullOrEmpty(adultFolder) && Directory.Exists(adultFolder));
             PisaraSwitches.Configure(settings.PisaraRelationship, settings.PisaraAwayEvents, settings.PisaraWorld);
@@ -113,7 +113,7 @@ namespace AICompanion.Settings
 
                 listener.ApplyRecognitionSettings();
                 // JUH-165: the Whisper model can also be in her data folder.
-                listener.SetDataFolder(SettingsLocations.Folder(appData, Application.persistentDataPath));
+                listener.SetDataFolder(SettingsLocations.Folder(appData, UserDataFolder.PersistentDataPath));
                 listener.SetChosenModel(settings.WhisperModelPath);
                 // JUH-162: the gaming talk buttons; nothing is read while push-to-talk is off.
                 var talk = settings.SttEnabled;

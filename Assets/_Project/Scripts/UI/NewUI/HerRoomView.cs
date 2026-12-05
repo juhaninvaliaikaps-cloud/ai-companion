@@ -176,9 +176,9 @@ namespace AICompanion.NewUI
             _settingsPanel = GetComponent<SettingsPanel>();
             _wheel = GetComponent<HappiWheelHost>();
             _relationship = GetComponent<RelationshipKeeper>();
-            _wantedSide = PlayerPrefs.GetFloat(SidePref, RoomWindowSize.Default);
+            _wantedSide = UserPrefs.GetFloat(SidePref, RoomWindowSize.Default);
             var args = Environment.GetCommandLineArgs();
-            _lighting = RoomLightingChoice.Choose(args, PlayerPrefs.GetString(RoomLightingChoice.PrefKey, string.Empty));
+            _lighting = RoomLightingChoice.Choose(args, UserPrefs.GetString(RoomLightingChoice.PrefKey, string.Empty));
             var shots = ShotsDirectory(args);
             if (!string.IsNullOrEmpty(shots))
             {
@@ -197,7 +197,7 @@ namespace AICompanion.NewUI
         {
             _lighting = mode;
             if (save)
-                PlayerPrefs.SetString(RoomLightingChoice.PrefKey, RoomLightingChoice.Save(mode));
+                UserPrefs.SetString(RoomLightingChoice.PrefKey, RoomLightingChoice.Save(mode));
             ApplyLighting();
         }
 
@@ -424,7 +424,7 @@ namespace AICompanion.NewUI
             corner.sizeDelta = new Vector2(12f, 12f);
             var resize = corner.gameObject.AddComponent<HerRoomResize>();
             resize.Dragged = OnResize;
-            resize.Released = () => PlayerPrefs.SetFloat(SidePref, _wantedSide);
+            resize.Released = () => UserPrefs.SetFloat(SidePref, _wantedSide);
 
             _canvas.gameObject.SetActive(false);
             _built = true;

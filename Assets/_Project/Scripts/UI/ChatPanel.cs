@@ -182,7 +182,7 @@ namespace AICompanion.UI
             _registry = ChatProviderFactory.Create(settings, new EnvironmentApiKeySource(), transport, MemoryRuntime.Decorator);
             // JUH-141: the smarter memory search asks the same local Ollama; it is used only while it is switched on.
             MemoryEmbeddings.UseEmbedder(new OllamaEmbedder(transport, () => settings != null ? settings.localBaseUrl : ChatDefaults.LocalBaseUrl));
-            _visible = PlayerPrefs.GetInt(OpenPref, 1) != 0;
+            _visible = UserPrefs.GetInt(OpenPref, 1) != 0;
             BuildUi();
             SetVisible(_visible, false);
             // SettingsApplicator may start after ChatPanel. Give it the first few seconds
@@ -1190,7 +1190,7 @@ namespace AICompanion.UI
             _visible = visible;
             if (_panel != null)
                 _panel.SetActive(visible);
-            PlayerPrefs.SetInt(OpenPref, visible ? 1 : 0);
+            UserPrefs.SetInt(OpenPref, visible ? 1 : 0);
             if (!visible)
             {
                 if (_input != null)

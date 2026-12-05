@@ -58,6 +58,29 @@ $x.'test-run' | Select-Object total, passed, failed
 
 `AICompanion.Tests.EditMode.SpeechToTextTests.NativeLoad_ListsEditorAndPlayerPluginFolders` fails on machines where the Whisper plugin folder layout differs from the test's Windows assumption. It is unrelated to feature work; ignore that one result.
 
+## QA players: keep test data apart (`--data-folder`)
+
+A QA or test-hook run (for example `--room-shots`, `--room-scene=...`, `-pisara-read`) must never read or write the real profile. Start the player with:
+
+```powershell
+& "E:\qa\x\build\Happi.exe" --data-folder=E:\qa\x\data -allowmulti --ribbon-ui --room-shots=E:\qa\x\shots
+```
+
+`--data-folder=<path>` (or `--data-folder <path>`) moves every per-user path into that folder (JUH-273):
+
+- Roaming data, normally `%APPDATA%\ProjectLeia` (settings, chat history, mood, relationship, desire, innocence, memory, personas, secrets, portraits, video clips, Whisper models), goes to `<path>\ProjectLeia`.
+- Unity's `persistentDataPath`, normally `%USERPROFILE%\AppData\LocalLow\AI Companion\Happi`, goes to `<path>\persistent`.
+- PlayerPrefs (window size and zoom, chat open, mute, tray pause, room size and lighting, avatar yaw, clash history) go to `<path>\prefs.txt` instead of the registry.
+- The startup migrations stand down: the save-folder copy, the registry prefs copy, and the Windows "start with Windows" Run entry are not touched.
+
+The folder starts empty, so the app runs first-time setup unless you copy what the test needs (a `settings.json`, a persona, the Whisper model) into `<path>\ProjectLeia` first. Use synthetic data, never a copy of Jussi's chat history or memories. The log says `Data folder: --data-folder is set` near the top when the flag took effect. A flag with no path still isolates, into `%TEMP%\Happi-data-folder-missing`.
+
+**`APPDATA=` does not isolate.** Mono's `Environment.GetFolderPath(SpecialFolder.ApplicationData)` asks the Windows shell and ignores the environment variable. QA runs started with `APPDATA=E:\qa\...` before JUH-273 read and wrote the real `C:\Users\<you>\AppData\Roaming\ProjectLeia` (JUH-250 found the keepers rewriting `settings.json`, `mood-<persona>.json`, `relationship-<persona>.json` and `chat-history-<persona>.json`).
+
+Two things still use the product name: `Player.log` (pass `-logFile <path>` to move it) and Unity's own engine keys in `HKCU\Software\AI Companion\Happi`. The engine writes those itself on quit: `Screenmanager Window Position X/Y`, `Screenmanager Resolution (Window) Width/Height`, and the `unity.player_session*` and `unity_connect.*session_id` counters. Scripts cannot redirect them. A QA player built with the real `productName` changes them, which moves where the real app's window first opens. Either build the QA player with a different `productName`, or save the key first (`reg export "HKCU\Software\AI Companion\Happi" before.reg`) and import it again after the run.
+
+Code rule: use `UserDataFolder.ApplicationData`, `UserDataFolder.PersistentDataPath` and `UserPrefs` (all in Core). `UserDataFolderTests.SourceScan_NoDirectProfileLookupsOutsideTheResolver` fails on a direct `Environment.GetFolderPath(SpecialFolder.ApplicationData)`, `Application.persistentDataPath` or `PlayerPrefs.` call anywhere else under `Assets/_Project/Scripts`.
+
 ## Unity batch tips
 
 - Never switch branches while a batch run is active; it corrupts `Temp` and can fail mid-build.

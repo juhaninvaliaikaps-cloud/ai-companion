@@ -561,8 +561,8 @@ namespace AICompanion.Settings
         public static string DefaultSettingsFolder()
         {
             return SettingsLocations.Folder(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                Application.persistentDataPath);
+                UserDataFolder.ApplicationData,
+                UserDataFolder.PersistentDataPath);
         }
 
         public static CompanionSettings ResolveSelected(CompanionSettings settings, string settingsFolder)

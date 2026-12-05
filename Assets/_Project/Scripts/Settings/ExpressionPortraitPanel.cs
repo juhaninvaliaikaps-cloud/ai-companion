@@ -463,8 +463,8 @@ namespace AICompanion.Settings
             if (_paths)
                 return;
             _paths = true;
-            _appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) ?? string.Empty;
-            _persistent = Application.persistentDataPath ?? string.Empty;
+            _appData = UserDataFolder.ApplicationData ?? string.Empty;
+            _persistent = UserDataFolder.PersistentDataPath ?? string.Empty;
         }
 
         void LogOnce(PortraitHideReason reason)

@@ -1,3 +1,4 @@
+using AICompanion.Core;
 using UnityEngine;
 
 namespace AICompanion.Avatar
@@ -30,7 +31,7 @@ namespace AICompanion.Avatar
             if (!TryKey(source, out var key))
                 return 0f;
 
-            return PlayerPrefs.GetFloat(key, 0f);
+            return UserPrefs.GetFloat(key, 0f);
         }
 
         public static void Write(AvatarPreference source, float yawDegrees, bool save)
@@ -38,9 +39,9 @@ namespace AICompanion.Avatar
             if (!TryKey(source, out var key))
                 return;
 
-            PlayerPrefs.SetFloat(key, yawDegrees);
+            UserPrefs.SetFloat(key, yawDegrees);
             if (save)
-                PlayerPrefs.Save();
+                UserPrefs.Save();
         }
     }
 }

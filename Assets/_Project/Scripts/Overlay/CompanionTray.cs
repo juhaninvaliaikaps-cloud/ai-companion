@@ -46,9 +46,9 @@ namespace AICompanion.Overlay
             _started = true;
             _hideTaskbar = TrayPreferences.ResolveHideTaskbar(
                 hideTaskbarButton,
-                PlayerPrefs.HasKey(TrayPreferences.HideTaskbarKey),
-                PlayerPrefs.GetInt(TrayPreferences.HideTaskbarKey, 0));
-            _menu.Paused = PlayerPrefs.GetInt(TrayPreferences.PauseKey, 0) != 0;
+                UserPrefs.HasKey(TrayPreferences.HideTaskbarKey),
+                UserPrefs.GetInt(TrayPreferences.HideTaskbarKey, 0));
+            _menu.Paused = UserPrefs.GetInt(TrayPreferences.PauseKey, 0) != 0;
             _startup = CreateStartup();
             _executable = CurrentExecutable();
             // Earlier names' Run values move to this name and point at this exe (Happi.exe).
@@ -100,8 +100,8 @@ namespace AICompanion.Overlay
             }
 
             _menu.Paused = paused;
-            PlayerPrefs.SetInt(TrayPreferences.PauseKey, paused ? 1 : 0);
-            PlayerPrefs.Save();
+            UserPrefs.SetInt(TrayPreferences.PauseKey, paused ? 1 : 0);
+            UserPrefs.Save();
             ApplyPause();
             RaiseTrayState();
         }
@@ -155,8 +155,8 @@ namespace AICompanion.Overlay
         {
             _hideTaskbar = hide;
             hideTaskbarButton = hide;
-            PlayerPrefs.SetInt(TrayPreferences.HideTaskbarKey, hide ? 1 : 0);
-            PlayerPrefs.Save();
+            UserPrefs.SetInt(TrayPreferences.HideTaskbarKey, hide ? 1 : 0);
+            UserPrefs.Save();
             RaiseTrayState();
         }
 
@@ -177,8 +177,8 @@ namespace AICompanion.Overlay
                 PushVisibility();
             if (result.PauseChanged)
             {
-                PlayerPrefs.SetInt(TrayPreferences.PauseKey, _menu.Paused ? 1 : 0);
-                PlayerPrefs.Save();
+                UserPrefs.SetInt(TrayPreferences.PauseKey, _menu.Paused ? 1 : 0);
+                UserPrefs.Save();
                 ApplyPause();
                 RaiseTrayState();
             }
@@ -312,6 +312,9 @@ namespace AICompanion.Overlay
         static IStartupRegistration CreateStartup()
         {
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            // A --data-folder (QA) run must not move or point the real Run entry at its exe.
+            if (UserDataFolder.IsOverridden)
+                return new UnavailableStartupRegistration();
             return new RegistryStartupRegistration();
 #else
             return new UnavailableStartupRegistration();

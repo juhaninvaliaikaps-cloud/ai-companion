@@ -435,35 +435,35 @@ namespace AICompanion.Settings
         static string Folder()
         {
             return SettingsLocations.Folder(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                Application.persistentDataPath);
+                UserDataFolder.ApplicationData,
+                UserDataFolder.PersistentDataPath);
         }
 
         static SettingsLegacyPrefs ReadLegacy()
         {
             var legacy = new SettingsLegacyPrefs();
-            if (PlayerPrefs.HasKey(TrayPreferences.HideTaskbarKey))
+            if (UserPrefs.HasKey(TrayPreferences.HideTaskbarKey))
             {
                 legacy.HasHideTaskbar = true;
-                legacy.HideTaskbar = PlayerPrefs.GetInt(TrayPreferences.HideTaskbarKey, 1) != 0;
+                legacy.HideTaskbar = UserPrefs.GetInt(TrayPreferences.HideTaskbarKey, 1) != 0;
             }
 
-            if (PlayerPrefs.HasKey(OverlayWindowSize.ScalePrefKey))
+            if (UserPrefs.HasKey(OverlayWindowSize.ScalePrefKey))
             {
                 legacy.HasScale = true;
-                legacy.Scale = PlayerPrefs.GetFloat(OverlayWindowSize.ScalePrefKey, 1f);
+                legacy.Scale = UserPrefs.GetFloat(OverlayWindowSize.ScalePrefKey, 1f);
             }
 
-            if (PlayerPrefs.HasKey(VoiceSpeaker.MutePref))
+            if (UserPrefs.HasKey(VoiceSpeaker.MutePref))
             {
                 legacy.HasMuted = true;
-                legacy.Muted = PlayerPrefs.GetInt(VoiceSpeaker.MutePref, 0) != 0;
+                legacy.Muted = UserPrefs.GetInt(VoiceSpeaker.MutePref, 0) != 0;
             }
 
-            if (PlayerPrefs.HasKey(TrayPreferences.PauseKey))
+            if (UserPrefs.HasKey(TrayPreferences.PauseKey))
             {
                 legacy.HasPaused = true;
-                legacy.Paused = PlayerPrefs.GetInt(TrayPreferences.PauseKey, 0) != 0;
+                legacy.Paused = UserPrefs.GetInt(TrayPreferences.PauseKey, 0) != 0;
             }
 
             return legacy;

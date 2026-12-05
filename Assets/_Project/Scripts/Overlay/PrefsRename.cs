@@ -106,6 +106,9 @@ namespace AICompanion.Overlay
         static void ApplyOnce()
         {
 #if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+            // A --data-folder (QA) run keeps its prefs in a file and leaves the registry alone.
+            if (UserDataFolder.IsOverridden)
+                return;
             var editor = false;
 #if UNITY_EDITOR
             editor = true;

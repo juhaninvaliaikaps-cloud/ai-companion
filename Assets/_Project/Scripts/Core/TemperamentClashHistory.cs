@@ -7,7 +7,7 @@ namespace AICompanion.Core
 {
     /// <summary>
     /// JUH-246: the per-persona memory of shown clash lines. The cooldown is 17 messages per
-    /// pair (within the approved 15–20) and the discovered ids survive a restart in PlayerPrefs.
+    /// pair (within the approved 15–20) and the discovered ids survive a restart in UserPrefs.
     /// </summary>
     public static class TemperamentClashHistory
     {
@@ -71,7 +71,7 @@ namespace AICompanion.Core
         public static void ClearForTests()
         {
             foreach (var key in Cache.Keys)
-                PlayerPrefs.DeleteKey(KeyPrefix + key);
+                UserPrefs.DeleteKey(KeyPrefix + key);
             Cache.Clear();
         }
 
@@ -82,7 +82,7 @@ namespace AICompanion.Core
             if (Cache.TryGetValue(key, out state))
                 return state;
             state = new State();
-            var json = PlayerPrefs.GetString(KeyPrefix + key, string.Empty);
+            var json = UserPrefs.GetString(KeyPrefix + key, string.Empty);
             if (!string.IsNullOrEmpty(json))
             {
                 try
@@ -133,8 +133,8 @@ namespace AICompanion.Core
                 ids = ids.ToArray(),
                 last = last,
             };
-            PlayerPrefs.SetString(KeyPrefix + Key(personaId), JsonUtility.ToJson(file));
-            PlayerPrefs.Save();
+            UserPrefs.SetString(KeyPrefix + Key(personaId), JsonUtility.ToJson(file));
+            UserPrefs.Save();
         }
 
         static string Key(string personaId)

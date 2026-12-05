@@ -1,3 +1,4 @@
+using AICompanion.Core;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -340,8 +341,8 @@ namespace AICompanion.AI
         public static string PreferredPath()
         {
             return ApiKeyLocations.PreferredWritePath(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                Application.persistentDataPath);
+                UserDataFolder.ApplicationData,
+                UserDataFolder.PersistentDataPath);
         }
 
         public static void SavePreferred(string key)
@@ -405,10 +406,10 @@ namespace AICompanion.AI
         public bool TryGet(out string key)
         {
             var paths = new List<string>(2);
-            var appData = ApiKeyLocations.AppDataPath(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
+            var appData = ApiKeyLocations.AppDataPath(UserDataFolder.ApplicationData);
             if (!string.IsNullOrEmpty(appData))
                 paths.Add(appData);
-            var persistent = ApiKeyLocations.PersistentPath(Application.persistentDataPath);
+            var persistent = ApiKeyLocations.PersistentPath(UserDataFolder.PersistentDataPath);
             if (!string.IsNullOrEmpty(persistent) && !paths.Contains(persistent))
                 paths.Add(persistent);
             return ApiKeyResolver.TryResolveFiles(Environment.GetEnvironmentVariable, paths, SecretProtector.Create(), out key);

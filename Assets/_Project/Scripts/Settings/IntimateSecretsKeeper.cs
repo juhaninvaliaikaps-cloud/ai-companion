@@ -400,8 +400,8 @@ namespace AICompanion.Settings
         static string Folder()
         {
             return SettingsLocations.Folder(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                Application.persistentDataPath);
+                UserDataFolder.ApplicationData,
+                UserDataFolder.PersistentDataPath);
         }
     }
 }

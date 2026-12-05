@@ -19,11 +19,11 @@ namespace AICompanion.Memory
 
         public static string Folder()
         {
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            var appData = UserDataFolder.ApplicationData;
             if (!string.IsNullOrEmpty(appData))
                 return Path.Combine(appData, FolderName);
 
-            var persistent = Application.persistentDataPath;
+            var persistent = UserDataFolder.PersistentDataPath;
             if (!string.IsNullOrEmpty(persistent))
                 return Path.Combine(persistent, FolderName);
 

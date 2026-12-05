@@ -42,8 +42,8 @@ namespace AICompanion.Settings
 
         void Awake()
         {
-            _appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            _persistent = Application.persistentDataPath;
+            _appData = UserDataFolder.ApplicationData;
+            _persistent = UserDataFolder.PersistentDataPath;
             _host = new GameObject("ReactionVoice");
             _host.transform.SetParent(transform, false);
             _source = _host.AddComponent<AudioSource>();
@@ -159,7 +159,7 @@ namespace AICompanion.Settings
 
             if (_pause != null && _pause.IsPaused)
                 return false;
-            return PlayerPrefs.GetInt(VoiceSpeaker.MutePref, 0) == 0;
+            return UserPrefs.GetInt(VoiceSpeaker.MutePref, 0) == 0;
         }
 
         void Refresh()
