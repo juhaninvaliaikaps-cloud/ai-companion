@@ -86,6 +86,8 @@ The provider is the public Google News RSS feed: no API key, no background polli
 are cached for 10 minutes and requests are rate-limited to one every 8 seconds. Only 5
 results are kept. The action log records “search the web”, never the query.
 
+**Private mode (JUH-277, Jussi 2026-12-05):** `/search` works in private mode too, so a private model can use current results. The search words still go to Google News, so the chat line says so in private mode or with the 18+ gate open: "Your search words go to Google News; the chat itself stays on this PC." The reply comes from the local model as usual.
+
 For the game companion, use:
 
 ```csharp

@@ -34,6 +34,18 @@ namespace AICompanion.Memory
     /// </summary>
     public static class WorldMemory
     {
+        /// <summary>
+        /// JUH-275: the Player.log line for a time-away event. Never the memory text, which can be a
+        /// private memory: only whether it went well and how long the text is.
+        /// </summary>
+        public static string AwayLogLine(AwayEvent away)
+        {
+            if (!away.Happened)
+                return "nothing happened";
+            var length = away.Text == null ? 0 : away.Text.Length;
+            return (away.WentWell ? "went well" : "went badly") + ", " + length.ToString(CultureInfo.InvariantCulture) + " characters";
+        }
+
         /// <summary>A short-term memory that was not promoted is forgotten after this many days.</summary>
         public const int ShortLifeDays = 14;
 

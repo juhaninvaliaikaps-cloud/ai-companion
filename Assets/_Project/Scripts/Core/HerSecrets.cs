@@ -128,6 +128,19 @@ namespace AICompanion.Core
         }
 
         /// <summary>The cue's secret value as an id ("t2"): lower case, letters and digits only, at most 4 characters. Empty otherwise.</summary>
+        /// <summary>
+        /// JUH-275: a secret id a reply named, safe for Player.log. A real id shape ("k1", "t2") is
+        /// kept; anything else is model text and is logged only by its length.
+        /// </summary>
+        public static string LogId(string value)
+        {
+            var id = SanitizeId(value);
+            if (id.Length > 0)
+                return id;
+            var length = value == null ? 0 : value.Length;
+            return "(not an id, " + length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " characters)";
+        }
+
         public static string SanitizeId(string value)
         {
             if (string.IsNullOrWhiteSpace(value))
