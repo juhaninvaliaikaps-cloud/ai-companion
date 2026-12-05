@@ -2092,17 +2092,24 @@ namespace AICompanion.NewUI
             }
 
             Label(host.Address + ":" + host.Port);
-            if (host.QrTexture != null)
+            if (host.PairingExpired)
             {
-                var qr = HappiUiKit.Rect(_body, "Phone QR");
-                var image = qr.gameObject.AddComponent<UnityEngine.UI.RawImage>();
-                image.texture = host.QrTexture;
-                image.color = Color.white;
-                Place(qr, 230f * _s);
+                Note("Expired, tap to refresh.", true);
             }
-            Note("Scan this with the phone app, or enter the address and the one-time secret shown below. The code expires after two minutes.", true);
-            if (!string.IsNullOrEmpty(host.PairingPayload))
-                Note(host.PairingPayload, true);
+            else
+            {
+                if (host.QrTexture != null)
+                {
+                    var qr = HappiUiKit.Rect(_body, "Phone QR");
+                    var image = qr.gameObject.AddComponent<UnityEngine.UI.RawImage>();
+                    image.texture = host.QrTexture;
+                    image.color = Color.white;
+                    Place(qr, 230f * _s);
+                }
+                Note("Scan this with the phone app, or enter the address and the one-time secret shown below. The code expires after two minutes.", true);
+                if (!string.IsNullOrEmpty(host.PairingPayload))
+                    Note(host.PairingPayload, true);
+            }
 
             if (host.PendingPairing != null)
             {

@@ -70,6 +70,10 @@ namespace AICompanion.Core
             // JUH-165: the downloaded Whisper model is not the user's data: export skips it.
             if (rel.StartsWith("whisper/", StringComparison.Ordinal))
                 return true;
+            // JUH-274: paired phone keys are private transport secrets. Wipe removes them;
+            // export leaves them out, like secrets.json.
+            if (rel == "phone-link/devices.leia")
+                return true;
             return name == InstallKeyFile.FileName
                 || name.IndexOf(".unreadable-", StringComparison.Ordinal) >= 0
                 || name.EndsWith(".writing", StringComparison.Ordinal)

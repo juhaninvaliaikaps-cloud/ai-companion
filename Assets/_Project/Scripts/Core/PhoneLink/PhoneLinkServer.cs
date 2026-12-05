@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -45,16 +45,23 @@ namespace AICompanion.PhoneLink
     {
         readonly object _gate = new object();
         readonly ConcurrentDictionary<string, Failure> _failures = new ConcurrentDictionary<string, Failure>();
+        readonly ConcurrentDictionary<string, Peer> _peers = new ConcurrentDictionary<string, Peer>();
         readonly List<PairedPhone> _devices;
         readonly PairedPhoneStore _store;
         TcpListener _listener;
         Thread _acceptThread;
         volatile bool _running;
         int _activeConnections;
+        int _pairingPending;
         PhoneLinkPairingOffer _offer;
 
         public PhoneLinkState State { get; set; } = new PhoneLinkState();
-        public bool AdultGateOpen { get; set; }
+
+        /// <summary>
+        /// Read live for every phone chat request and every reply piece. The host passes
+        /// () =&gt; IntimateExpressions.Active; a null callback is treated as closed.
+        /// </summary>
+        public Func<bool> AdultGateOpen { get; set; } = () => false;
         public Func<PhoneLinkPairingRequest, Task<bool>> ApprovePairing { get; set; }
         public Func<string, Action<string>, CancellationToken, Task<string>> ChatHandler { get; set; }
         public Func<string, bool> ContentFilter { get; set; }
@@ -89,12 +96,44 @@ namespace AICompanion.PhoneLink
                 _devices.RemoveAll(device => string.Equals(device.Id, id, StringComparison.Ordinal));
                 _store.Save(_devices);
             }
+
+            foreach (var peer in _peers.Values)
+            {
+                if (peer.Device != null && string.Equals(peer.Device.Id, id, StringComparison.Ordinal))
+                    peer.Close();
+            }
+        }
+
+        PhoneLinkPairingOffer OfferSnapshot()
+        {
+            lock (_gate)
+                return _offer;
+        }
+
+        bool IsAdultGateOpen()
+        {
+            var gate = AdultGateOpen;
+            if (gate == null)
+                return true;
+            try
+            {
+                return gate();
+            }
+            catch (Exception)
+            {
+                // A broken gate check must never let 18+ text through.
+                return true;
+            }
         }
 
         public void Start(IPAddress address, int port)
         {
-            if (address == null || !PhoneLinkPrivateAddress.IsPrivate(address))
+            var loopback = address != null &&
+                           (IPAddress.IsLoopback(address) || address.Equals(IPAddress.IPv6Loopback));
+            if (address == null || (!loopback && !PhoneLinkPrivateAddress.IsPrivate(address)))
                 throw new ArgumentException("Bind only to an RFC1918 private address.", "address");
+            if (loopback && !AllowLoopbackForTests)
+                throw new ArgumentException("Loopback is only allowed by the test flag.", "address");
             if (port < 0 || port > 65535)
                 throw new ArgumentOutOfRangeException("port");
             lock (_gate)
@@ -121,6 +160,9 @@ namespace AICompanion.PhoneLink
                 _listener = null;
             }
             try { listener?.Stop(); } catch (Exception) { }
+            foreach (var peer in _peers.Values)
+                peer.Close();
+            _peers.Clear();
             var thread = _acceptThread;
             _acceptThread = null;
             if (thread != null && thread.IsAlive && thread != Thread.CurrentThread)
@@ -191,7 +233,8 @@ namespace AICompanion.PhoneLink
                         return;
                     }
 
-                    var pairKeys = _offer != null ? PhoneLinkCipher.DerivePairingKeys(_offer.Secret) : null;
+                    var offer = OfferSnapshot();
+                    var pairKeys = offer != null ? PhoneLinkCipher.DerivePairingKeys(offer.Secret) : null;
                     if (pairKeys != null && PhoneLinkCipher.TryOpen(
                             pairKeys.PhoneToPcEncryption, pairKeys.PhoneToPcAuthentication,
                             PhoneLinkCipher.PhoneToPc, first, out var request) &&
@@ -211,8 +254,17 @@ namespace AICompanion.PhoneLink
 
                     client.ReceiveTimeout = PhoneLinkLimits.IdleTimeoutSeconds * 1000;
                     var peer = session;
-                    Send(peer, PhoneLinkProtocol.StateSnapshot, SnapshotJson());
-                    ReadSession(peer);
+                    _peers[peer.ConnectionId] = peer;
+                    try
+                    {
+                        Send(peer, PhoneLinkProtocol.StateSnapshot, SnapshotJson());
+                        ReadSession(peer);
+                    }
+                    finally
+                    {
+                        _peers.TryRemove(peer.ConnectionId, out _);
+                        peer.Close();
+                    }
                 }
             }
             catch (Exception)
@@ -228,45 +280,71 @@ namespace AICompanion.PhoneLink
 
         bool Pair(NetworkStream stream, IPAddress remote, PhoneLinkFrame request, PhoneLinkSessionKeys keys)
         {
-            var offer = _offer;
-            if (offer == null || !offer.IsLive(DateTime.UtcNow))
+            if (Interlocked.CompareExchange(ref _pairingPending, 1, 0) != 0)
                 return false;
-            var fields = Parse(request);
-            var name = fields != null ? JsonTree.String(fields, "name") : string.Empty;
-            if (string.IsNullOrWhiteSpace(name) || name.Length > 64)
-                name = "Phone";
-
-            var approval = ApprovePairing;
-            var allowed = approval != null && approval(new PhoneLinkPairingRequest(name)).GetAwaiter().GetResult();
-            if (!allowed)
-                return false;
-            if (!offer.TryConsume(DateTime.UtcNow, offer.Secret))
-                return false;
-
-            var key = new byte[32];
-            using (var rng = new System.Security.Cryptography.RNGCryptoServiceProvider())
-                rng.GetBytes(key);
-            var device = new PairedPhone
+            try
             {
-                Id = Guid.NewGuid().ToString("N"),
-                Name = name,
-                Key = key
-            };
-            lock (_gate)
-            {
-                _devices.Add(device);
-                _store.Save(_devices);
-                _offer = null;
+                var offer = OfferSnapshot();
+                if (offer == null || !offer.IsLive(DateTime.UtcNow))
+                    return false;
+                var fields = Parse(request);
+                var name = fields != null ? JsonTree.String(fields, "name") : string.Empty;
+                if (string.IsNullOrWhiteSpace(name) || name.Length > 64)
+                    name = "Phone";
+
+                var approval = ApprovePairing;
+                if (approval == null)
+                    return false;
+                var pairing = new PhoneLinkPairingRequest(name);
+                var decision = approval(pairing);
+                var allowed = false;
+                if (decision != null)
+                {
+                    var remaining = offer.ExpiresAtUtc - DateTime.UtcNow;
+                    if (remaining < TimeSpan.Zero)
+                        remaining = TimeSpan.Zero;
+                    var completed = Task.WhenAny(decision, Task.Delay(remaining)).GetAwaiter().GetResult();
+                    if (ReferenceEquals(completed, decision))
+                        allowed = decision.GetAwaiter().GetResult();
+                }
+                if (!allowed)
+                {
+                    // Also releases the PC prompt when the offer expires unanswered.
+                    pairing.Resolve(false);
+                    return false;
+                }
+                if (!offer.TryConsume(DateTime.UtcNow, offer.Secret))
+                    return false;
+
+                var key = new byte[32];
+                using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
+                    rng.GetBytes(key);
+                var device = new PairedPhone
+                {
+                    Id = Guid.NewGuid().ToString("N"),
+                    Name = name,
+                    Key = key
+                };
+                lock (_gate)
+                {
+                    _devices.Add(device);
+                    _store.Save(_devices);
+                    _offer = null;
+                }
+
+                var payload = Encoding.UTF8.GetBytes(PhoneLinkProtocol.Message(
+                    PhoneLinkProtocol.PairResult,
+                    PhoneLinkProtocol.StringField("device", device.Id) + "," +
+                    PhoneLinkProtocol.StringField("name", device.Name) + "," +
+                    PhoneLinkProtocol.StringField("key", PhoneLinkPairingOffer.Base64Url(device.Key))));
+                WriteFrame(stream, PhoneLinkCipher.Seal(keys.PcToPhoneEncryption, keys.PcToPhoneAuthentication,
+                    MessageType(PhoneLinkProtocol.PairResult), PhoneLinkCipher.PcToPhone, 0, payload));
+                return true;
             }
-
-            var payload = Encoding.UTF8.GetBytes(PhoneLinkProtocol.Message(
-                PhoneLinkProtocol.PairResult,
-                PhoneLinkProtocol.StringField("device", device.Id) + "," +
-                PhoneLinkProtocol.StringField("name", device.Name) + "," +
-                PhoneLinkProtocol.StringField("key", PhoneLinkPairingOffer.Base64Url(device.Key))));
-            WriteFrame(stream, PhoneLinkCipher.Seal(keys.PcToPhoneEncryption, keys.PcToPhoneAuthentication,
-                MessageType(PhoneLinkProtocol.PairResult), PhoneLinkCipher.PcToPhone, 0, payload));
-            return true;
+            finally
+            {
+                Volatile.Write(ref _pairingPending, 0);
+            }
         }
 
         Peer TrySession(TcpClient client, NetworkStream stream, IPAddress remote, byte[] first)
@@ -289,7 +367,7 @@ namespace AICompanion.PhoneLink
                     continue;
 
                 var serverNonce = new byte[32];
-                using (var rng = new System.Security.Cryptography.RNGCryptoServiceProvider())
+                using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
                     rng.GetBytes(serverNonce);
                 var challenge = Encoding.UTF8.GetBytes(PhoneLinkProtocol.Message(
                     PhoneLinkProtocol.SessionChallenge,
@@ -324,6 +402,11 @@ namespace AICompanion.PhoneLink
         {
             if (frame.Type == MessageType(PhoneLinkProtocol.ChatSend))
             {
+                if (IsAdultGateOpen())
+                {
+                    SendError(peer, "unavailable");
+                    return true;
+                }
                 var fields = Parse(frame);
                 var text = fields != null ? JsonTree.String(fields, "text") : string.Empty;
                 if (string.IsNullOrWhiteSpace(text) || text.Length > 4000)
@@ -344,13 +427,27 @@ namespace AICompanion.PhoneLink
                 {
                     try
                     {
+                        var blocked = false;
                         var reply = await handler(text, delta =>
                         {
-                            if (PhoneLinkContentPolicy.IsAllowed(delta, AdultGateOpen))
+                            if (blocked)
+                                return;
+                            if (IsAdultGateOpen())
+                            {
+                                blocked = true;
+                                return;
+                            }
+                            if (PhoneLinkContentPolicy.IsAllowed(delta, false))
                                 Send(peer, PhoneLinkProtocol.ChatDelta,
                                     PhoneLinkProtocol.StringField("text", delta));
                         }, CancellationToken.None);
-                        if (PhoneLinkContentPolicy.IsAllowed(reply, AdultGateOpen))
+                        if (blocked || IsAdultGateOpen())
+                        {
+                            // The gate opened while she was replying: no more of it reaches the phone.
+                            Send(peer, PhoneLinkProtocol.ChatDone, string.Empty);
+                            return;
+                        }
+                        if (PhoneLinkContentPolicy.IsAllowed(reply, false))
                             Send(peer, PhoneLinkProtocol.ChatDone,
                                 PhoneLinkProtocol.StringField("text", reply));
                         else
@@ -524,6 +621,7 @@ namespace AICompanion.PhoneLink
             public readonly PairedPhone Device;
             public readonly PhoneLinkSessionKeys Keys;
             public readonly object SendGate = new object();
+            public readonly string ConnectionId = Guid.NewGuid().ToString("N");
             ulong _outgoing;
             readonly PhoneLinkSequence _incoming = new PhoneLinkSequence();
 
@@ -534,6 +632,11 @@ namespace AICompanion.PhoneLink
                 Remote = remote;
                 Device = device;
                 Keys = keys;
+            }
+
+            public void Close()
+            {
+                try { Client.Close(); } catch (Exception) { }
             }
 
             public bool AcceptSequence(ulong sequence)

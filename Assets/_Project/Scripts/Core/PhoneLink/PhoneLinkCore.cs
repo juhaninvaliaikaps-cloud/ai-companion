@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -469,6 +469,36 @@ namespace AICompanion.PhoneLink
         }
     }
 
+    /// <summary>
+    /// QA-only launch flags. A release player must ignore these even when the arguments
+    /// are present, so the pairing secret cannot be written to disk in a Steam build.
+    /// </summary>
+    public static class PhoneLinkDevFlags
+    {
+        public const string AutoAllow = "--phone-link-auto-allow";
+        public const string Enable = "--phone-link-enable";
+        public const string PairFilePrefix = "--phone-link-pair-file=";
+
+        public static bool Has(string[] args, string flag, bool development)
+        {
+            if (!development || args == null || string.IsNullOrEmpty(flag))
+                return false;
+            for (var i = 0; i < args.Length; i++)
+                if (string.Equals(args[i], flag, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            return false;
+        }
+
+        public static string Value(string[] args, string prefix, bool development)
+        {
+            if (!development || args == null || string.IsNullOrEmpty(prefix))
+                return null;
+            for (var i = 0; i < args.Length; i++)
+                if (args[i] != null && args[i].StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    return args[i].Substring(prefix.Length);
+            return null;
+        }
+    }
     public static class PhoneLinkContentPolicy
     {
         static readonly string[] AdultMarkers =
@@ -521,5 +551,3 @@ namespace AICompanion.PhoneLink
         public const int FailureBackoffSeconds = 30;
     }
 }
-
-

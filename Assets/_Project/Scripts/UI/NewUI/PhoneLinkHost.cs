@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -23,14 +23,10 @@ namespace AICompanion.NewUI
     /// </summary>
     public sealed class PhoneLinkHost : MonoBehaviour
     {
-        const string AutoAllowFlag = "--phone-link-auto-allow";
-        const string EnableFlag = "--phone-link-enable";
-        const string PairFilePrefix = "--phone-link-pair-file=";
-        static readonly bool AutoAllow = Array.Exists(Environment.GetCommandLineArgs(),
-            arg => string.Equals(arg, AutoAllowFlag, StringComparison.OrdinalIgnoreCase));
-        static readonly bool ForceEnabled = Array.Exists(Environment.GetCommandLineArgs(),
-            arg => string.Equals(arg, EnableFlag, StringComparison.OrdinalIgnoreCase));
-        static readonly string PairFile = FindPairFile();
+        bool _flagsReady;
+        bool _autoAllow;
+        bool _forceEnabled;
+        string _pairFile;
 
         readonly ConcurrentQueue<Action> _main = new ConcurrentQueue<Action>();
         readonly StringBuilder _reply = new StringBuilder();
@@ -51,18 +47,40 @@ namespace AICompanion.NewUI
         public PhoneLinkPairingRequest PendingPairing { get; private set; }
         public Texture2D QrTexture => _qr;
         public string PairingPayload { get; private set; }
+        public bool PairingExpired => _offer != null && !_offer.IsLive(DateTime.UtcNow);
         public IReadOnlyList<PairedPhone> Devices => _server != null ? _server.Devices : Array.Empty<PairedPhone>();
+
+        void Awake()
+        {
+            EnsureFlags();
+        }
+
+        void EnsureFlags()
+        {
+            if (_flagsReady)
+                return;
+            _flagsReady = true;
+            // Unity forbids Application/Debug queries in a MonoBehaviour constructor or
+            // static field initializer; Awake/Attach are the supported places.
+            var development = Application.isEditor || Debug.isDebugBuild;
+            var args = Environment.GetCommandLineArgs();
+            _autoAllow = PhoneLinkDevFlags.Has(args, PhoneLinkDevFlags.AutoAllow, development);
+            _forceEnabled = PhoneLinkDevFlags.Has(args, PhoneLinkDevFlags.Enable, development);
+            _pairFile = PhoneLinkDevFlags.Value(args, PhoneLinkDevFlags.PairFilePrefix, development);
+        }
 
         public void Attach(CompanionSettings settings, ChatPanel chat)
         {
+            EnsureFlags();
             _settings = settings;
             _chat = chat;
-            if (ForceEnabled || (_settings != null && _settings.PhoneLinkEnabled))
+            if (_forceEnabled || (_settings != null && _settings.PhoneLinkEnabled))
                 SetEnabled(true);
         }
 
         public void SetEnabled(bool enabled)
         {
+            EnsureFlags();
             if (enabled)
             {
                 StartServer();
@@ -88,9 +106,9 @@ namespace AICompanion.NewUI
             _offer = _server.CreatePairingOffer(DateTime.UtcNow);
             PairingPayload = _offer.Payload(Address, Port);
             BuildQr(PairingPayload);
-            if (!string.IsNullOrEmpty(PairFile))
+            if (!string.IsNullOrEmpty(_pairFile))
             {
-                try { File.WriteAllText(PairFile, PairingPayload); } catch (Exception) { }
+                try { File.WriteAllText(_pairFile, PairingPayload); } catch (Exception) { }
             }
         }
 
@@ -116,12 +134,17 @@ namespace AICompanion.NewUI
                 var path = Path.Combine(UserDataFolder.ApplicationData, "ProjectLeia", "phone-link", "devices.leia");
                 _server = new PhoneLinkServer(path)
                 {
-                    AdultGateOpen = IntimateExpressions.Active,
+                    AdultGateOpen = () => IntimateExpressions.Active,
                     ApprovePairing = request =>
                     {
-                        if (AutoAllow)
+                        if (_autoAllow)
                             return Task.FromResult(true);
                         PendingPairing = request;
+                        request.Decision.ContinueWith(_ =>
+                        {
+                            if (ReferenceEquals(PendingPairing, request))
+                                PendingPairing = null;
+                        });
                         return request.Decision;
                     },
                     ChatHandler = HandleChat,
@@ -263,16 +286,6 @@ namespace AICompanion.NewUI
             {
                 _qr = null;
             }
-        }
-
-        static string FindPairFile()
-        {
-            foreach (var arg in Environment.GetCommandLineArgs())
-            {
-                if (arg.StartsWith(PairFilePrefix, StringComparison.OrdinalIgnoreCase))
-                    return arg.Substring(PairFilePrefix.Length);
-            }
-            return null;
         }
 
         static IPAddress FindPrivateAddress()

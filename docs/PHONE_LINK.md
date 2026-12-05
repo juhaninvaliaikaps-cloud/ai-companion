@@ -42,7 +42,7 @@ The link therefore uses raw TCP and AES-256-CBC + HMAC-SHA256
 (encrypt-then-MAC) with:
 
 - separate encryption and MAC keys;
-- separate phone→PC and PC→phone key pairs;
+- separate phone-to-PC and PC-to-phone key pairs;
 - a fresh 32-byte nonce from each side on every connection, mixed into the
   session keys;
 - a sequence number that must advance by exactly one per direction;
@@ -62,13 +62,28 @@ The secret is one-time and short-lived. The phone's `pair.request` is encrypted
 with keys derived from that secret. The PC displays the device name and only
 stores the generated device key after **Allow**.
 
-If the PC's LAN address changes (DHCP), make a new QR code. LAN discovery is
-later work.
+The prompt waits only until the QR secret expires. If nobody presses Allow or
+Deny, the request is denied and the connection closes. While one request is
+waiting, a second request is refused instead of replacing the first prompt.
+
+When the QR expires, **App > Phone** shows `Expired, tap to refresh` and a
+**New pairing code** button. Make a new code after a DHCP address change too.
+
+## 18+ gate
+
+The gate is read live, not copied at startup:
+
+- Every `chat.send` is checked first. While the gate is open the phone gets
+  `{"type":"error","message":"unavailable"}` and no reply.
+- Every reply piece and the final reply re-check the gate. If the gate opens
+  while she is answering, no further reply text goes to the phone; the stream
+  ends with an empty `chat.done`.
+- The keyword list is only an extra barrier. The live gate is the rule.
 
 ## QA / test client
 
-Build or run the player with a data folder so no QA run touches the real
-profile:
+Build or run a **development** player with a data folder so no QA run touches
+the real profile:
 
 ```powershell
 BackseatCatgirl.exe --data-folder=E:\qa\phone-link\data `
@@ -77,8 +92,10 @@ BackseatCatgirl.exe --data-folder=E:\qa\phone-link\data `
   --ribbon-ui
 ```
 
-`--phone-link-auto-allow` and `--phone-link-pair-file` are QA-only. Production
-uses the Allow/Deny prompt and the QR shown in Settings.
+`--phone-link-auto-allow`, `--phone-link-enable` and
+`--phone-link-pair-file` are development-only. A release build ignores them
+even if the arguments are present; production uses the Allow/Deny prompt and
+the QR shown in Settings.
 
 The Python client requires `cryptography`:
 
@@ -97,9 +114,9 @@ or device key to disk.
 Frames are a 4-byte big-endian length followed by an encrypted envelope.
 Versioned types:
 
-- phone → PC: `pair.request`, `session.hello`, `chat.send`,
+- phone to PC: `pair.request`, `session.hello`, `chat.send`,
   `state.snapshot` request, `sleep.started`, `sleep.stopped`
-- PC → phone: `pair.result`, `session.challenge`, `chat.delta`, `chat.done`,
+- PC to phone: `pair.result`, `session.challenge`, `chat.delta`, `chat.done`,
   `state.snapshot`, `sleep.started`, `sleep.stopped`, `error`
 
 Limits: 64 KB maximum frame, at most two concurrent connections, a five-second
@@ -107,11 +124,16 @@ handshake timeout, a 60-second idle timeout, and a 30-second back-off after
 five failed MAC or pairing attempts from one address. A bad frame closes the
 connection without a detailed error.
 
+## Wipe and export
+
+`ProjectLeia/phone-link/devices.leia` holds the paired phones' keys. It is part
+of **Wipe my data** and is deleted. Export leaves it out, like `secrets.json`;
+the exported folder never carries a phone key. Removing a device in Settings
+also closes any live session for that device immediately.
+
 ## Privacy
 
-- The server filters every outgoing chat delta and final reply; if the 18+ gate
-  is open or the text carries an adult marker, the phone receives an error or
-  a completed empty reply, never the text.
+- The live 18+ gate is checked at the server for every message and reply piece.
 - Private mode remains on the PC and never goes through a cloud provider.
 - Logs contain counts and device ids only; message text, secrets and keys are
   never logged.
