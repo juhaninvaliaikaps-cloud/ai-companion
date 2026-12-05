@@ -120,6 +120,19 @@ What happens in Her Room becomes part of what she knows (Jussi, 2026-12-05: "It'
 - **Logs:** `Her room: memory: <kind> <Added|Updated|Unchanged> (times n, room memories m[, private])`, never the line.
 - See [HER_ROOM.md](HER_ROOM.md#she-remembers-her-room-juh-250-phase-5).
 
+### Home memories (JUH-279 phase 1)
+
+Living together writes one memory per home through the same path (`RoomMemories.RecordHome`).
+
+- **The id:** `room-home-<pack id>`, or `-private` when she moved in during a private session.
+- **The line:** code fills it in from the pack's words (docs/PACKS.md).
+- **What rewrites it:**
+  - Moving in writes the move-in line: "You moved in with the user at the cabin in Lapland on Dec 5."
+  - Moving back to her own world rewrites it as her past: "You lived with the user at the cabin in Lapland from Dec 5 to Jan 20: the winter you spent together up north."
+  - Moving in again rewrites it to continue the chapter.
+- **Privacy:** like a gift, it keeps the privacy it was first written in.
+- **Per persona:** each persona has her own store, so another persona never knows.
+
 ### Review fixes on the timeline (JUH-134)
 
 - **The fact-extraction request is not her talking.** Its "user" message is the whole exchange (`User: … Assistant: …`), so `MemoryChatProvider.Enrich` neither searches nor injects nor marks timeline entries for it. Her reply can no longer restart an entry's recall cooldown, and old history is not extracted again as new facts.

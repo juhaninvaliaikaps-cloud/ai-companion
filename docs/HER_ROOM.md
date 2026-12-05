@@ -508,3 +508,38 @@ Routine things (walking, reading, her hobby, getting up, hands, waking) stay in 
 - a private moment's own private entry;
 - that a private room memory never reaches a cloud request (through `MemoryChatProvider`), while the local model recalls it, and a public one is recalled on the cloud too;
 - that the memory log lines never print the line.
+
+## Living together (JUH-279 phase 1)
+
+A persona can move in with the user at a **home**, such as the Lapland cabin, while she stays herself. Phase 1 covers four things: the home choice, the framing, a "where you live" prompt block and the move-in memory. The cabin is today's Her Room, so there's no new art.
+
+- **Homes are packs** (docs/PACKS.md). The engine knows no home. The cabin is pack #1, `Assets/StreamingAssets/Packs/lapland-cabin/pack.json`. It points at the existing v2 room catalogue and art, which haven't moved. `HomePacks` (Core) loads and checks a pack, and refuses a broken one with a plain message such as `pack.json: framing 'visiting' has no text`.
+- **Ownership** goes through `IPackOwnership`. Phase 1 owns every pack (`AllPacksOwned`). Steam's DLC check and the demo's "look but locked" state (JUH-285) plug in at `PackOwnershipNow.Set`.
+- **The home choice, per persona:** "Her own world" (the default, today's behaviour) or "Living with you at <home>". It's stored encrypted in `home-<persona>.json` (`HomeStore`), and wipe and export cover it (`LocalDataInventory.IsHomeName`).
+  - **Shared:** the house: its layout, furniture and season.
+  - **Per persona:** her life: memories, gifts, mood and story. Personas never know about each other.
+- **Framing, chosen first:** moved in (preselected), always lived here or visiting. The words come from the pack.
+- **The prompt block:** while she lives at a home, `HomeNow` (published by `HomeKeeper`) adds a code-built block last in the chat prompt (`ChatPanel.PersonaPrompt`). It says where she lives, and frames her own world as her past with the framing's words. It goes on both routes and carries no private text. "Her own world"'s first-scene and away lines stay out while she lives at a home.
+- **The move-in memory, and chapters:**
+  - Moving in writes one memory through the room-memories path (`RoomMemories.RecordHome`, id `room-home-<pack>`).
+  - Moving back to her own world rewrites it as her past ("…from Dec 5 to Jan 20: the winter you spent together up north"). The chapter is kept (`HomeState.chapters`).
+  - Moving in again continues that chapter: the same memory, rewritten, and `stays` counts up.
+  - A move in a private session is a private memory, as in phase 5.
+- **The UI:** the **Home** card comes first on her Profile's "Her world" tab (`ProfilePanel.Home.cs`). It shows where she lives and each pack's name and description, then "Move her in...", the framing picker, and "Move in" or "Cancel". While she lives there, it shows "Move back to her own world". Earlier homes are listed as her past homes.
+- **18+:** living together and sharing a bed aren't adult content and need no gate.
+- **Logs:** ids and counts only, for example `Home: MovedIn (pack lapland-cabin, framing moved-in, stays 1); memory Added (room memories 1).`. A test scans `HomeKeeper`'s logs.
+- **Not in phase 1:**
+  - the move-in reading that rewrites her world (phase 2);
+  - events, the sauna and kitchen, and the village;
+  - the demo lock and Steam DLC.
+
+### Player check
+
+Run `Happi.exe --data-folder=<qa folder> -home-check <steps.txt>` (`HomeCheckTool`). Each line of the steps file is one step:
+- `move-in <pack> <framing>` or `move-out`;
+- `persona <id>`;
+- `private on|off`;
+- `clear`, for a new conversation;
+- `say <text>`.
+
+The tool saves each transcript, the home block and her room memories next to the steps file, never in Player.log.
