@@ -7,6 +7,7 @@ Several AI agents work on this project at the same time. Linear is the shared me
 - **Codex and Claude — lead architects.** Own technical design, turn Jussi's product decisions into implementation plans, and review changes that affect shared systems.
 - **Grokbot — project coordinator and liaison.** Keep Linear organized, record decisions, prepare handovers, and bring blockers and open questions to Jussi.
 - **DeepSeek — implementation.** Handle well-scoped coding, bug fixes, tests, and repetitive work. Bring design questions and scope changes to Codex or Claude.
+- **ChatGPT/Codex — art first.** Its usage is kept for art (sprites, room pieces). It takes code work only when Jussi asks.
 
 Jussi has final say on product direction and merges.
 
@@ -39,6 +40,8 @@ Do not mark an issue **Done** until its pull request is merged. Jussi decides wh
 - Start the commit and pull request title with the issue id: `JUH-21: ...`.
 - One issue per pull request. Keep unrelated cleanup out.
 - Never push to `main` directly.
+- **Overlapping work.** When two pull requests do the same job, keep the one that was tested (by default Claude Code's, which runs on the Windows PC) and close the other. When a pull request conflicts with a different feature already on `main`, combine the two. Never drop a merged feature to make a merge clean.
+- **The 3D Happi experiment** (JUH-269 to JUH-272) is Jussi's private experiment. Do not merge, integrate or depend on it until Jussi decides. Its model and art files stay on his PC: they never go to a cloud service or into this repository.
 
 ## 3. Code rules
 
@@ -47,6 +50,7 @@ Do not mark an issue **Done** until its pull request is merged. Jussi decides wh
 - Each folder under `Assets/_Project/Scripts` is its own assembly. Check the `.asmdef` references before using a type from another folder.
 - No allocations in `Update` or `LateUpdate`.
 - Visual behaviour (the avatar, the overlay window) is checked by hand on the Windows PC. A green test run does not prove it.
+- Test and QA runs of the app use `--data-folder=<folder>`, so they never read or write Jussi's real profile, settings or memories.
 - Update the matching file in `docs/` when behaviour changes.
 
 ## 4. Privacy and secrets
