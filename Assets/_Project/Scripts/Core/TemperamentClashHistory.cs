@@ -56,7 +56,7 @@ namespace AICompanion.Core
                 return;
             var state = Load(personaId);
             state.Last[clashId] = turn;
-            if (!state.Discovered.Contains(clashId))
+            if (TemperamentClashes.CountsAsDiscovery(clashId) && !state.Discovered.Contains(clashId))
                 state.Discovered.Add(clashId);
             Save(personaId, state);
         }
