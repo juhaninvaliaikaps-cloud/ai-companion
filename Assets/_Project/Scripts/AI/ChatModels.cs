@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace AICompanion.AI
 {
@@ -6,7 +6,7 @@ namespace AICompanion.AI
     {
         /// <summary>
         /// The cloud slot. The id stays "grok" so saved settings keep working (JUH-143); the slot
-        /// itself takes any cloud API: xAI Grok, Claude, DeepSeek, OpenAI, OpenRouter…
+        /// itself takes any cloud API: xAI Grok, Claude, DeepSeek, OpenAI, OpenRouterâ€¦
         /// </summary>
         public const string GrokId = "grok";
 
@@ -113,6 +113,9 @@ namespace AICompanion.AI
 
         /// <summary>Leave earlier local-only turns out of this request. Cloud chat sets this.</summary>
         public bool OmitLocalOnly;
+
+        /// <summary>JUH-288: trim older history to this many characters; -1 keeps the conversation default.</summary>
+        public int MaxHistoryCharacters = -1;
     }
 
     public enum ChatErrorKind
@@ -161,3 +164,4 @@ namespace AICompanion.AI
         }
     }
 }
+

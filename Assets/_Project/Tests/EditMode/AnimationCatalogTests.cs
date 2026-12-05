@@ -136,11 +136,11 @@ namespace AICompanion.Tests.EditMode
         {
             AnimationClipCatalog catalog = AssetDatabase.LoadAssetAtPath<AnimationClipCatalog>(CatalogPath);
             Assert.IsNotNull(catalog, "Missing catalog asset at " + CatalogPath);
-            Assert.AreEqual(45, catalog.Entries.Count);
+            Assert.AreEqual(49, catalog.Entries.Count);
 
             Assert.IsTrue(catalog.Validate(out List<string> problems), string.Join("\n", problems));
             IntimateExpressions.Reset();
-            Assert.AreEqual(40, catalog.BuildPromptList().Split('\n').Length);
+            Assert.AreEqual(44, catalog.BuildPromptList().Split('\n').Length);
 
             Assert.IsTrue(catalog.TryGetById("laughing", out AnimationEntry laughing));
             Assert.AreEqual("laughing", laughing.portrait);
@@ -198,7 +198,7 @@ namespace AICompanion.Tests.EditMode
             IntimateExpressions.Configure(true, true, true);
             try
             {
-                Assert.AreEqual(45, catalog.BuildPromptList().Split('\n').Length);
+                Assert.AreEqual(49, catalog.BuildPromptList().Split('\n').Length);
                 Assert.IsTrue(catalog.TryGetById("finger_suck", out AnimationEntry fingerSuck));
                 Assert.AreEqual("finger_suck", fingerSuck.portrait);
                 Assert.AreEqual(Emotion.Flustered, fingerSuck.emotion);
@@ -238,3 +238,4 @@ namespace AICompanion.Tests.EditMode
         }
     }
 }
+

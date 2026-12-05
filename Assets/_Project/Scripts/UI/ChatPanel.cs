@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.Threading;
 using AICompanion.AI;
@@ -591,12 +591,21 @@ namespace AICompanion.UI
                 _speech.BeginUtterance(SpeechOriginFor(privateMode, providerId));
             }
 
+            var localRoute = !PrivateChatRouting.IsCloud(providerId);
             var suffix = string.Empty;
             var director = GetComponent<Director>();
             if (director != null)
-                suffix = director.SystemPromptSuffix;
+                suffix = director.SystemPromptSuffixFor(localRoute);
             // JUH-118: her mood line, then her own life: the first scene on the first message, the away line once.
-            var prompt = DirectorPrompt.Append(PersonaPrompt(true, interactionLine), suffix);
+            var personaPrompt = PersonaPrompt(true, interactionLine);
+            var prompt = DirectorPrompt.Append(personaPrompt, suffix);
+            // JUH-288: if the full situation set alone is too large, drop its mood and location extras.
+            if (localRoute && director != null &&
+                prompt.Length > AnimationPromptBudget.MaxCharacters())
+            {
+                suffix = director.SystemPromptSuffixFor(true, false, false);
+                prompt = DirectorPrompt.Append(personaPrompt, suffix);
+            }
             SessionBeforeSend(privateMode);
             // JUH-122: local models follow this reminder more than the system prompt, so it also
             // asks for landed="..." while relationship changes are on (otherwise nothing ever lands).
@@ -625,7 +634,7 @@ namespace AICompanion.UI
             // JUH-250: what is happening in Her Room, while it is open. It rides on the turn reminder,
             // so it is never saved in history, and it follows the chat's route: a private send that
             // would reach the cloud carries none. An 18+ turn carries it on its local route (JUH-280: 18+ follows the gate).
-            var cloudRoute = PrivateChatRouting.IsCloud(providerId);
+            var cloudRoute = !localRoute;
             _roomActionOffered = false;
             // JUH-250: the room hears his line first (a shout wakes her in bed), so this turn's snapshot is current.
             if (!interactionLine && !adultLine)
@@ -694,6 +703,11 @@ namespace AICompanion.UI
                 LocalOnly = adultLine || privateMode,
                 OmitLocalOnly = !privateMode
             };
+            if (localRoute)
+            {
+                var historyRoom = AnimationPromptBudget.MaxCharacters() - prompt.Length;
+                options.MaxHistoryCharacters = Math.Max(0, historyRoom);
+            }
 
             Dispatch(provider, text, prompt, temperature, maxTokens, _cancel.Token, options, true, privateMode);
             return true;
@@ -1858,3 +1872,4 @@ namespace AICompanion.UI
         }
     }
 }
+
