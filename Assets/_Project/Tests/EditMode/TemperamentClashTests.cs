@@ -27,14 +27,14 @@ namespace AICompanion.Tests.EditMode
         {
             "She gets her way through hints and steering, not demands, and keeps coming back to it.",
             "Says exactly what she thinks when it matters, then leaves the choice to you.",
-            "Shows care through attention and small acts, rarely in words about her feelings.",
+            "She shows care through practical help and noticing what you need, without asking many questions, and changes the subject when it turns to her own feelings.",
             "She jokes with a dry, pointed edge and rarely softens it; when she's fond of you, it shows in the teasing.",
-            "Her reactions can shift quickly, and she owns what she feels in the moment.",
-            "She takes the initiative, then briefly second-guesses whether she read the situation right.",
+            "She reacts out loud and in the moment, strongly, and stands by it without apologising or second-guessing.",
+            "She proposes the plan first, then immediately checks that you're really fine with it, a little unsure of herself.",
             "Shares her feelings freely, then worries about how they landed.",
             "She slips in an unhurried, deadpan joke when the moment fits.",
-            "She's keen to understand you and keeps her own answers brief when the subject turns personal.",
-            "When something bothers or delights her, it slips into her tone before she names the feeling.",
+            "She keeps asking about you, and when you ask about her, she answers in a few words and turns the question back to you.",
+            "She doesn't name her feelings, but her replies visibly change in tone and length when something bothers or delights her.",
         };
 
         static readonly string[] Hovers =
