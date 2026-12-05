@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace AICompanion.Core
@@ -140,30 +141,68 @@ namespace AICompanion.Core
             return layout;
         }
 
-        /// <summary>The approved wider shell, registered to the logical 16 × 9 movement grid.</summary>
+        /// <summary>
+        /// The approved wider shell, registered to the logical 16 × 9 movement grid. JUH-250 phase 4:
+        /// its floor, window, doors, low walls and furniture blocks come from the v2 catalogue
+        /// (<c>Resources/HerRoom/v2/room_catalog.json</c>), each piece's blocks from the spot it stands on.
+        /// </summary>
         public static RoomLayout V2(RoomHobby hobby)
         {
-            var floor = V2Rect(94, 265, 1313, 679);
-            var window = V2Rect(399, 91, 225, 106);
-            var layout = new RoomLayout(16, 9, floor.xMin, floor.yMin, floor.xMax, floor.yMax,
-                window.xMin, window.yMin, window.xMax, window.yMax, new RoomTile(4, 8), new RoomTile(5, 8))
+            var catalog = RoomCatalog.V2();
+            return FromCatalog(catalog, catalog.RoomFor(hobby));
+        }
+
+        /// <summary>
+        /// JUH-250 phase 4: the room the catalogue describes, with these pieces in it: the grid, the
+        /// floor and window, the doors, the low walls, the room's fixed blocks, and each piece's
+        /// blocks at its current spot (<see cref="RoomCatalog.SpotOf"/>). Null when the catalogue has no room.
+        /// </summary>
+        public static RoomLayout FromCatalog(RoomCatalog catalog, IList<RoomPiece> room)
+        {
+            var shape = catalog != null ? catalog.Shape : null;
+            if (shape == null)
+                return null;
+            var canvas = catalog.Canvas;
+            Rect Px(RoomBlock b) => new Rect(new Vector2(b.x / canvas.x, b.y / canvas.y), new Vector2(b.w / canvas.x, b.h / canvas.y));
+            var floor = Px(shape.floorPx);
+            var window = Px(shape.windowPx);
+            var walls = new List<Rect>();
+            if (shape.walls != null)
             {
-                // Feet cross the low walls between rows 0 and 1. The gap is centred on column 13.
-                _walls = new[] { V2Rect(952, 265, 48, 80), V2Rect(952, 344, 190, 36), V2Rect(1247, 344, 160, 36) },
+                foreach (var wall in shape.walls)
+                    walls.Add(Px(wall));
+            }
+
+            var layout = new RoomLayout(shape.grid[0], shape.grid[1], floor.xMin, floor.yMin, floor.xMax, floor.yMax,
+                window.xMin, window.yMin, window.xMax, window.yMax,
+                new RoomTile(shape.herEntry[0], shape.herEntry[1]), new RoomTile(shape.playerEntry[0], shape.playerEntry[1]))
+            {
+                _walls = walls.ToArray(),
             };
-            layout.Block(0, 0, 3, 3);  // bed and lamp near the wall
-            layout.Block(7, 0, 2, 2);  // desk and its chair
-            layout.Block(7, 3, 1, 1);  // pouf
-            layout.Block(0, 3, 2, 4);  // wardrobe
-            layout.Block(10, 0, 1, 1); // solid vertical section of the entry divider
-            layout.Block(14, 1, 2, 3); // hearth and chimney
-            layout.Block(13, 4, 3, 1); // cushions and hearth edge
-            layout.Block(9, 8, 3, 1);  // book bench
-            layout.Block(15, 5, 1, 4); // hobby piece
-            if (hobby == RoomHobby.Piano)
-                layout.Block(14, 7, 1, 1);
+            if (shape.blocks != null)
+            {
+                foreach (var b in shape.blocks)
+                    layout.Block(b.x, b.y, b.w, b.h);
+            }
+
+            if (room != null)
+            {
+                foreach (var piece in room)
+                {
+                    var spot = RoomCatalog.SpotOf(piece);
+                    if (spot == null || spot.blocks == null)
+                        continue;
+                    foreach (var b in spot.blocks)
+                        layout.Block(b.x, b.y, b.w, b.h);
+                }
+            }
+
             return layout;
         }
+
+
+        /// <summary>The low walls feet can't cross (room fractions), for tests and tools.</summary>
+        public IReadOnlyList<Rect> Walls => _walls;
 
         public bool OnWall(Vector2 point)
         {
