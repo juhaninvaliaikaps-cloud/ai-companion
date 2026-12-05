@@ -169,6 +169,9 @@ namespace AICompanion.NewUI
         PieceSwap _bedTogether;
         // JUH-250 phase 4: gifts (the catalogue panel and the saved gifts are in HerRoomGifts).
         HerRoomGifts _gifts;
+        // JUH-250 phase 5: the last event turned into a memory (so each one is recorded once).
+        RoomEvent _momentEvent;
+        float _momentAt = -1f;
         // JUH-250 phase 4: placing by hand (RoomPlacing is the logic, HerRoomPlacer draws it).
         readonly RoomPlacing _placing = new RoomPlacing();
         HerRoomPlacer _placer;
@@ -210,7 +213,7 @@ namespace AICompanion.NewUI
             if (!string.IsNullOrEmpty(shots))
             {
                 var scene = SceneName(args);
-                StartCoroutine(scene == "sit" ? TakeSitShots(shots) : scene == "invite" ? TakeInviteShots(shots) : scene == "bed" ? TakeBedShots(shots) : scene == "gift" || scene == "place" ? TakePlaceShots(shots) : TakeShots(shots));
+                StartCoroutine(scene == "sit" ? TakeSitShots(shots) : scene == "invite" ? TakeInviteShots(shots) : scene == "bed" ? TakeBedShots(shots) : scene == "gift" || scene == "place" ? TakePlaceShots(shots) : scene == "memory" ? TakeMemoryShots(shots) : TakeShots(shots));
             }
         }
 
@@ -818,6 +821,7 @@ namespace AICompanion.NewUI
                 RoomSlot bedSlot;
                 var herInBed = !_herWalk.Walking && _slots.TryGet(RoomActivity.Sleep, out bedSlot) && _herWalk.Tile == bedSlot.Stand;
                 _bed.Tick(Time.unscaledTime, night, herInBed);
+                ObserveMoments();
                 PublishScene();
                 PlaceFigures();
                 return;
@@ -861,6 +865,7 @@ namespace AICompanion.NewUI
                 _playerWalk.Place(slot.Stand, slot.Facing);
 
             Notice(night);
+            ObserveMoments();
             PublishScene();
             PlaceFigures();
         }
@@ -1260,6 +1265,64 @@ namespace AICompanion.NewUI
             _bubble.anchorMin = _bubble.anchorMax = Vector2.zero;
             _bubble.anchoredPosition = new Vector2(x, y);
             _bubble.sizeDelta = _bubbleSize;
+        }
+
+        /// <summary>
+        /// JUH-250 phase 5: a new notable room event becomes her memory (<see cref="RoomMoments"/>,
+        /// <see cref="RoomMemories"/>), private when the session is. Routine events stay in the snapshot.
+        /// The log names the kind and counts only, never the memory line.
+        /// </summary>
+        void ObserveMoments()
+        {
+            if (_notice == null || (_notice.Event == _momentEvent && _notice.EventAt == _momentAt))
+                return;
+            _momentEvent = _notice.Event;
+            _momentAt = _notice.EventAt;
+            var kind = RoomMoments.KindOf(_momentEvent, _playerUse.Doing == RoomActivity.HearthSitRed);
+            if (kind == RoomMomentKind.None)
+                return;
+
+            var moment = new RoomMoment { Kind = kind, When = Now() };
+            if (RoomMoments.IsGift(kind))
+            {
+                string giftId;
+                GiftFeeling feeling;
+                string spot;
+                if (_gifts == null || !_gifts.DescribeLast(out giftId, out feeling, out spot))
+                    return;
+                var piece = _gifts.LastGift;
+                moment.GiftId = giftId;
+                moment.GiftPhrase = GiftKinds.Phrase(piece);
+                moment.GiftPlural = piece != null && piece.giftPlural;
+                moment.Feeling = feeling;
+                moment.SpotLabel = spot;
+            }
+
+            var store = MemoryRuntime.Store;
+            if (store == null)
+            {
+                Debug.Log("Her room: memory: " + kind + " not saved (no memory store).");
+                return;
+            }
+
+            var result = RoomMemories.Record(store, moment, PrivateSession(), Now());
+            Debug.Log("Her room: memory: " + kind + " " + result.Change + " (times " + result.Times + ", room memories " + result.RoomTotal
+                + (result.Private ? ", private" : string.Empty) + ").");
+        }
+
+        /// <summary>The session is private (private mode, or the 18+ gate keeping things local), as the chat decides it.</summary>
+        bool PrivateSession()
+        {
+            var privacy = GetComponent<IPrivacyMode>();
+            if (privacy == null)
+            {
+                var chat = GetComponent<ChatPanel>();
+                if (chat == null)
+                    chat = FindFirstObjectByType<ChatPanel>();
+                privacy = chat != null ? chat.GetComponent<IPrivacyMode>() : null;
+            }
+
+            return IntimateExpressions.KeepsLocal(privacy != null && privacy.PrivateMode);
         }
 
         /// <summary>
@@ -2439,6 +2502,104 @@ namespace AICompanion.NewUI
             }
 
             return _hookPointer;
+        }
+
+        /// <summary>
+        /// JUH-250 phase 5, the player check that she remembers her room in ordinary chat. Run it with
+        /// <c>--data-folder</c> and synthetic settings only. At 15:00 it places the plant on the bench by the
+        /// placing path (her chat line goes to the model), waits for her reply, and closes the room.
+        /// <list type="bullet">
+        /// <item>Public (default): the transcript is cleared, as in a later conversation, so only her memory can
+        /// tell her; then "Do you remember the plant I gave you?".</item>
+        /// <item><c>--room-private</c>: the plant is given in private mode; then private mode goes off and the
+        /// same question is asked in public. The public request must carry the private-chapter sentence and
+        /// not the memory.</item>
+        /// </list>
+        /// The transcript is saved to the shots folder (synthetic QA data), never to Player.log.
+        /// </summary>
+        IEnumerator TakeMemoryShots(string folder)
+        {
+            Directory.CreateDirectory(folder);
+            var privately = Array.IndexOf(Environment.GetCommandLineArgs(), "--room-private") >= 0;
+            yield return new WaitForSecondsRealtime(5f);
+            _hourOverride = 15f;
+            var chat = GetComponent<ChatPanel>();
+            if (chat == null)
+                chat = FindFirstObjectByType<ChatPanel>();
+            if (chat == null || _settingsPanel == null || _settingsPanel.CurrentSettings == null)
+            {
+                Debug.LogWarning("Her room: memory scene: no chat or settings.");
+                Application.Quit();
+                yield break;
+            }
+
+            _settingsPanel.CurrentSettings.PrivateMode = privately;
+            Debug.Log("Her room: memory scene: private mode " + privately + ".");
+            Open();
+            while (_built && !_door.IsOpen)
+                yield return null;
+            if (!_built)
+                yield break;
+
+            var frame = 0;
+            Func<int> next = () => frame++;
+            yield return SitFrames(folder, "0-room", 1f, next, () => false);
+            _gifts.SetPanel(true);
+            _gifts.Select(GiftKinds.PottedPlant);
+            ClickBed("+  Place in room");
+            _hookPointing = true;
+            _hookPointer = TargetCentre("bench");
+            yield return null;
+            yield return null;
+            if (_placing.Click(_hookPointer) == PlacingResult.Placed)
+                FinishPlacing();
+            _hookPointing = false;
+            yield return SitFrames(folder, "1-given", 1f, next, () => false);
+            yield return WaitForChat(chat, 180f);
+            Close();
+            while (!_door.IsClosed)
+                yield return null;
+
+            if (privately)
+            {
+                _settingsPanel.CurrentSettings.PrivateMode = false;
+                Debug.Log("Her room: memory scene: private mode off; asking in public.");
+            }
+            else
+            {
+                chat.ClearTranscript();
+                Debug.Log("Her room: memory scene: transcript cleared, as in a later conversation.");
+            }
+
+            yield return new WaitForSecondsRealtime(1f);
+            chat.SubmitUserText("Do you remember the plant I gave you?");
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return WaitForChat(chat, 180f);
+            File.WriteAllText(Path.Combine(folder, "transcript.json"), chat.ExportTranscript());
+            var store = MemoryRuntime.Store;
+            var dump = new System.Text.StringBuilder();
+            if (store != null)
+            {
+                foreach (var entry in store.Entries)
+                {
+                    if (entry != null && entry.origin == MemoryOrigins.Room)
+                        dump.Append(entry.id).Append(" private=").Append(entry.isPrivate).Append(" times=").Append(entry.times).Append(" | ").Append(entry.text).Append('\n');
+                }
+            }
+
+            File.WriteAllText(Path.Combine(folder, "room-memories.txt"), dump.ToString());
+            Debug.Log("Her room: memory scene saved to " + folder + ".");
+            _hourOverride = -1f;
+            yield return new WaitForSecondsRealtime(0.5f);
+            Application.Quit();
+        }
+
+        static IEnumerator WaitForChat(ChatPanel chat, float seconds)
+        {
+            var until = Time.unscaledTime + seconds;
+            yield return new WaitForSecondsRealtime(0.5f);
+            while (chat.TranscriptBusy && Time.unscaledTime < until)
+                yield return null;
         }
 
         /// <summary>The test hook presses one of the bed buttons by its label, the way a click does.</summary>
