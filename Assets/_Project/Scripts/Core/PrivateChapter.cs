@@ -56,10 +56,47 @@ namespace AICompanion.Core
             Known = true;
         }
 
+        /// <summary>
+        /// JUH-286: true after a switch to public mode while private lines were still in the
+        /// window. The switch is a session boundary (JUH-188) that cuts those lines out of the
+        /// window, so this flag is the only thing that crosses it: no text, just "it happened".
+        /// The next public send uses it once.
+        /// </summary>
+        public bool CarriedOver { get; private set; }
+
+        /// <summary>
+        /// JUH-286: called on a mode switch, before the switch ends the session. A switch to
+        /// public with local-only lines in the window remembers that a private chapter happened.
+        /// </summary>
+        public void NoteSwitch(bool nowPrivate, bool localOnlyInWindow)
+        {
+            if (!nowPrivate && localOnlyInWindow)
+                CarriedOver = true;
+        }
+
+        /// <summary>
+        /// JUH-177 and JUH-286: the sentence for one public send, or empty. It is written while
+        /// local-only lines are in the window, or once after a switch carried the chapter over.
+        /// Every public send uses up the carried flag. A send with neither forgets the chapter.
+        /// </summary>
+        public string ForPublicSend(PrivateChapterHint hint, bool localOnlyInWindow)
+        {
+            var carried = CarriedOver;
+            CarriedOver = false;
+            if (!localOnlyInWindow && !carried)
+            {
+                Reset();
+                return string.Empty;
+            }
+
+            return PrivateChapterPrompt.Line(hint, this);
+        }
+
         public void Reset()
         {
             Known = false;
             Kind = PrivateChapterKind.Personal;
+            CarriedOver = false;
         }
     }
 

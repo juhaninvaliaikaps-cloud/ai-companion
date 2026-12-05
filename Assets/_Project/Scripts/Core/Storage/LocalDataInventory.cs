@@ -21,11 +21,8 @@ namespace AICompanion.Core
         public static bool IsEncryptedFile(string relativePath)
         {
             var rel = Normalize(relativePath);
-            if (rel.StartsWith("personas/", StringComparison.Ordinal) && rel.EndsWith(".json", StringComparison.Ordinal))
-            {
-                var slash = rel.IndexOf('/', "personas/".Length);
-                return slash < 0;
-            }
+            if (rel.StartsWith("personas/", StringComparison.Ordinal))
+                return IsPersonaFile(rel);
 
             if (rel.IndexOf('/') >= 0)
                 return false;
@@ -46,6 +43,34 @@ namespace AICompanion.Core
                 || IsIntimateSecretsName(rel)
                 || IsSheetName(rel)
                 || IsRoomName(rel);
+        }
+
+        /// <summary>
+        /// Files in the personas folder (JUH-278): her file (<c>&lt;id&gt;.json</c>), her picture
+        /// (<c>&lt;id&gt;.picture</c>), her lorebook (<c>&lt;id&gt;.lorebook</c>) and her earlier versions
+        /// (<c>history/&lt;id&gt;.json.&lt;time&gt;.bak</c>, JUH-154). All are encrypted.
+        /// </summary>
+        public static bool IsPersonaFile(string relativePath)
+        {
+            var rel = Normalize(relativePath);
+            const string Personas = "personas/";
+            const string History = "personas/history/";
+            if (rel.StartsWith(History, StringComparison.Ordinal))
+            {
+                var name = rel.Substring(History.Length);
+                return name.Length > 0 && name.IndexOf('/') < 0
+                    && name.IndexOf(".json.", StringComparison.Ordinal) > 0
+                    && name.EndsWith(".bak", StringComparison.Ordinal);
+            }
+
+            if (!rel.StartsWith(Personas, StringComparison.Ordinal))
+                return false;
+            var file = rel.Substring(Personas.Length);
+            if (file.Length == 0 || file.IndexOf('/') >= 0)
+                return false;
+            return file.EndsWith(".json", StringComparison.Ordinal)
+                || file.EndsWith(".picture", StringComparison.Ordinal)
+                || file.EndsWith(".lorebook", StringComparison.Ordinal);
         }
 
         public static bool IsSecretFile(string relativePath)

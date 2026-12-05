@@ -463,3 +463,48 @@ Cuddling and holding hands in her bed, the lights low. Sharing a bed isn't 18+. 
   - her feeling from the sheet;
   - the snapshot line and its word limit.
 - `RoomPlacingTests` covers one target per allowed spot at the item's real rect; hover only reporting changes; a click on a spot placing it, a click outside doing nothing, and cancel; any piece with spots working; where the reason came from; and that no gift log line prints the reason.
+## She remembers her room (JUH-250 phase 5)
+
+Jussi, 2026-12-05: "She should remember and be aware of the stuff that happens in general in her room. It's her room, not another dimension." So notable room moments become her memories, and ordinary chat recalls them through the normal memory search, with or without the room open.
+
+**Which moments** (`RoomMoments.KindOf`, Core)
+
+| Moment | From | Memory line (code's own) |
+|---|---|---|
+| A gift given | `GiftLoved`/`GiftLiked`/`GiftDisliked` | "The user gave you a small potted plant on Dec 5; you love it. It stands on the bench." |
+| A gift moved | `GiftMoved` | the same memory, rewritten: "… It stands on your desk." |
+| Sitting together by the fireplace | `SheSatBeside` while he sits on the red cushion | "You and the user sat together by the fireplace in your room on Dec 5." |
+| Sitting together on the rug | `SheSatBeside` on the rug (she came over, or he asked her) | "You and the user sat side by side on the rug in your room on Dec 5." |
+| Sleeping together | `FellAsleep` in the bed scene | "You fell asleep next to the user in your bed on Dec 5." |
+| The morning after | `MorningTogether` | "You woke up beside the user on the morning of Dec 6." |
+
+Routine things (walking, reading, her hobby, getting up, hands, waking) stay in the snapshot only.
+
+**The rules** (`RoomMemories`, Memory: the existing memory store, no new store)
+- The lines are code's: what happened, when, and for a gift its catalogue phrase, how she felt and where it stands. No model text, no secret phrase, nothing from her character sheet.
+- **One memory per thing.** One per gift, and moving it rewrites that memory. One per kind of shared moment, which counts the days (once a day): "You and the user have sat together by the fireplace in your room 10 times, most recently on Dec 14."
+- **A cap:** gifts at 12 (the oldest given is forgotten); shared moments are at most eight entries (four kinds, public and private).
+- **Privacy follows the session** (`IntimateExpressions.KeepsLocal` of private mode, as the chat decides it):
+  - A moment in a private session is a private memory in its own entry. It stays local and never reaches a cloud prompt; public chat gets only the JUH-177 private-chapter sentence.
+  - A public memory never learns a private date or count.
+  - A gift given privately stays private when it's moved later.
+  - Her Room is never 18+, and nothing from 18+ chat enters this path: the moments come from room code, not chat.
+- **Logs:** the kind of moment and counts only (`Her room: memory: SatByFireplace Updated (times 3, room memories 5, private)`), never the memory line. A test scans the room's memory log lines.
+
+**Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=memory`, with synthetic settings only.
+- It places the plant on the bench (her chat line goes to the model), closes the room, clears the transcript (a later conversation), and asks "Do you remember the plant I gave you?".
+- With `--room-private`, the plant is given in private mode, then the question is asked in public mode, without clearing.
+- The transcript and the room memories are saved to the shots folder (synthetic QA data), never Player.log.
+- **Results, 2026-12-05:**
+  - **Public** (the local 12B): after the transcript was cleared and the room closed, she answered "*I smile warmly and glance over at the bench.* Of course I do! I still cherish the small potted plant you gave me." Only her room memory could have told her.
+  - **Private:** the plant was saved as a private memory (`room-gift-…-private`). The first public request (sent to a local stand-in for the cloud endpoint, which recorded it) carried neither the memory nor the private exchange.
+  - **Finding (pre-existing, JUH-177 with JUH-188):** that public request didn't carry the private-chapter sentence either. Switching modes ends the session (JUH-188), which moves the history window past the private lines, so `AnyLocalOnlyInWindow` is false and no sentence is added. Nothing private leaks, but the "something private happened" sentence is lost after a mode switch that follows a private exchange. It's left as its own follow-up.
+
+**Tests:** `RoomMemoryTests` covers:
+- which moments are notable, and the exact lines;
+- one memory per gift, a move rewriting it, the day given staying;
+- once a day, with ten evenings as one memory;
+- the gift cap, and saving and loading;
+- a private moment's own private entry;
+- that a private room memory never reaches a cloud request (through `MemoryChatProvider`), while the local model recalls it, and a public one is recalled on the cloud too;
+- that the memory log lines never print the line.

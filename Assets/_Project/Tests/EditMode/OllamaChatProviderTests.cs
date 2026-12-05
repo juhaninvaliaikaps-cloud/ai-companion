@@ -68,6 +68,14 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void DefaultContext_Is8192()
+        {
+            // JUH-268 lowered this to 4096 for speed, but the normal persona prompt (the
+            // animation catalog alone is over 3k tokens) then exceeded the local window.
+            Assert.AreEqual(8192, OllamaChatProvider.DefaultContextTokens);
+        }
+
+        [Test]
         public void ChatUrl_AcceptsBaseAndV1()
         {
             Assert.AreEqual("http://127.0.0.1:11434/api/chat", OllamaChatJson.ChatUrl("http://127.0.0.1:11434"));

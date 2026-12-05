@@ -107,6 +107,19 @@ Embeddings are a later step; `Search`/`SearchFor` is the seam an embedding imple
 
 The extraction call goes to the active provider. In private mode that is the local model, and if a cloud provider is somehow passed anyway, `CaptureAsync` returns before sending anything. Facts written in private mode carry `isPrivate` and are filtered out of cloud prompts later. The private flag is the one from the send, so turning 18+ off while a reply is still in flight does not store that turn as a public fact. An adult interaction line is also marked local-only in the transcript, and that flag is saved with the line. A later cloud chat request leaves that turn out. A local or private request still includes it. After the transcript is loaded again, a session that contains one of those lines stays local, so the session-end summary is not asked of a cloud model.
 
+### Room memories (JUH-250 phase 5)
+
+What happens in Her Room becomes part of what she knows (Jussi, 2026-12-05: "It's her room, not another dimension"). `RoomMemories.Record` (Memory) writes notable room moments into this store, with no extraction call and no model text:
+- **What:** a gift given or moved, sitting together (by the fireplace, or on the rug when she comes over or he asks her), sleeping together, and the morning after.
+- **How:** one short line per thing, written by code (`RoomMoments`, Core). Entries carry `origin = "room"` and are long-term.
+- **One per thing:**
+  - The id is `room-<key>`: one per gift (`room-gift-<gift id>`), which a move rewrites in place; one per kind of shared moment (`room-fireplace`, `room-rug`, `room-sleep`, `room-morning`).
+  - A shared moment counts the days it happened, at most once a day, in `times`: "10 times, most recently on Dec 14".
+  - Gifts are capped at 12 (the oldest given goes); shared moments are at most eight entries by design.
+- **Privacy:** a moment in a private session gets its own private entry (`room-<key>-private`, `isPrivate`), filtered out of cloud prompts like any private memory. A public entry never learns a private date or count, and a gift's memory keeps the privacy it was given in.
+- **Logs:** `Her room: memory: <kind> <Added|Updated|Unchanged> (times n, room memories m[, private])`, never the line.
+- See [HER_ROOM.md](HER_ROOM.md#she-remembers-her-room-juh-250-phase-5).
+
 ### Review fixes on the timeline (JUH-134)
 
 - **The fact-extraction request is not her talking.** Its "user" message is the whole exchange (`User: … Assistant: …`), so `MemoryChatProvider.Enrich` neither searches nor injects nor marks timeline entries for it. Her reply can no longer restart an entry's recall cooldown, and old history is not extracted again as new facts.

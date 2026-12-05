@@ -16,6 +16,8 @@ AES-256-GCM, file by file. The name is bound into the ciphertext, so a file copi
 | `chat-history.json`, `chat-history-<persona>.json` | Encrypted. |
 | `mood.json`, `mood-<persona>.json` | Encrypted. Her mood per persona (JUH-103, see [MOOD.md](MOOD.md)). Intimate is never written. |
 | `personas\<id>.json` | Encrypted. These are personas you saved or edited. |
+| `personas\<id>.picture`, `personas\<id>.lorebook` | Encrypted. Her picture and her lorebook. |
+| `personas\history\<id>.json.<time>.bak` | Encrypted. Up to 10 earlier versions of each persona (JUH-154). The folder has its own `install-key.leia`. |
 | `secrets.json` | Not AES. The API key is already wrapped with Windows DPAPI for the current user (`CryptProtectData`, no machine scope). The file says `"protected": true`. See [CHAT_PROVIDERS.md](CHAT_PROVIDERS.md). |
 | `install-key.leia` | The AES key, not a data file. On Windows this is a DPAPI blob (`LEIAKEY1`). It is not exported. |
 
@@ -100,7 +102,7 @@ Settings → **Privacy**.
 
 - **Export decrypted folder** writes JSON and persona files as plaintext into the folder you pick, plus a raw copy of `portraits`. The API key is included only when this PC can read `secrets.json`, in the existing `"protected": false` shape. The install key is not exported. The folder must sit outside the ProjectLeia directory.
 - **Export decrypted zip** writes `ProjectLeia-export.zip` in that folder (or the `.zip` path you typed). The zip is built in a temp directory that is deleted afterwards. The zip is stored, not compressed.
-- **Wipe all local data** asks you to confirm. It deletes the encrypted files, saved personas, portraits in that folder, `secrets.json`, quarantine copies, and the install key. Built-in personas stay. An unrelated file in the folder is left. PlayerPrefs are left. The in-memory chat and memory stores are cleared. The next settings change writes a new key.
+- **Wipe all local data** asks you to confirm. It deletes the encrypted files, saved personas with their pictures, lorebooks and history (JUH-278), portraits in that folder, `secrets.json`, quarantine copies, and the install key. Built-in personas stay. An unrelated file in the folder is left. PlayerPrefs are left. The in-memory chat and memory stores are cleared. The next settings change writes a new key.
 
 The export is decrypted. Keep that folder private.
 

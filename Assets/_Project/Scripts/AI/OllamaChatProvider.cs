@@ -14,7 +14,7 @@ namespace AICompanion.AI
     /// </summary>
     public sealed class OllamaChatProvider : IChatProvider
     {
-        public const int DefaultContextTokens = 4096;
+        public const int DefaultContextTokens = 8192;
 
         readonly OllamaProviderConfig _config;
 

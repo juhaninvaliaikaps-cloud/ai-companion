@@ -42,6 +42,8 @@ The chat box header has a **Private / Public** switch in the place of "What do y
 
 The kind is the strongest seen during the private chapter. It comes from each private reply's cue only: an 18+ interaction, `heat` hot or release, an intimate expression or the intimate mood mean intimate; `heat` warm, a flirt or the affectionate mood mean romantic. No text is used. After a restart the kind is unknown, so "what kind" falls back to "that it happened". This is the one exception to "nothing from private mode goes to the cloud" (AGENTS.md).
 
+**Right after the switch (JUH-286).** The switch to public is a session boundary (JUH-188), so the private lines are already out of the window when the first public message goes. Just before that boundary, the switch notes in `PrivateChapter.NoteSwitch` whether this session had local-only lines. Only that flag crosses the boundary, never a line. The first public message then gets the sentence once (`PrivateChapter.ForPublicSend`), and every public message uses the flag up. "Nothing" still sends no sentence. Clearing the chat or loading another transcript (a persona switch) forgets the flag. A private chapter that a long pause already ended counts as an earlier session, so it gets no sentence, the same as before.
+
 **The session memory follows the same setting (JUH-233).** When a session held an 18+ moment and its public part is summarised, `SessionMemories.PublicMarker` adds one public memory, also written by code:
 - **Nothing:** none. Public facts from that session carry no `moment` kind either.
 - **That it happened:** "The user and <her name> had a private talk."

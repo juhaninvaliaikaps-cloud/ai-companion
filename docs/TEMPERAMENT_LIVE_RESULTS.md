@@ -474,6 +474,71 @@ Recognised per clash (cloud / local):
 
 **Before these unlock a discovery** (step 8's rule), tune or gate: 3, 5, 6 and 10, and 9's sentence so it doesn't absorb the others (it fires on any reply that asks a question). 1, 7, 8 and 9 itself are recognisable; 2 and 4 are borderline. Local replies carry a marker only a third of the time, against three quarters on the cloud route.
 
+## JUH-246: the approved rewording of 3, 5, 6, 9 and 10, rerun
+
+Jussi approved new prompt sentences for clashes 3, 5, 6, 9 and 10 (2026-12-05); the hover texts and the other five rows are unchanged. Same test as step 8 (`run_clash_recognition.py`, 20 replies a clash and route, judge `deepseek-v4-pro`, gold markers removed); results in `juh246-rewording-cloud` and `juh246-rewording-local`. The judge's trait list uses the new sentences.
+
+| Route | Recognised before | After |
+| --- | --- | --- |
+| cloud `deepseek-flash` | 41% | 38% |
+| local `happi-gemma12b-heretic` | 34% | **44%** |
+
+Per clash, before → after (cloud / local), with the most common wrong answer after:
+
+| # | Clash | Cloud | Local | Taken for (after) |
+| --- | --- | --- | --- | --- |
+| 1 | Hints, but wants her way | 40% → 35% | 55% → 25% | 3 (cloud 7/20), 2 and 3 (local 5/20 each) |
+| 2 | Honest, never pushy | 60% → 70% | 15% → 65% | 9 (local 6/20) |
+| 3 | Warm heart, closed book | 55% → 30% | 0% → **40%** | **9** (cloud 10/20, local 6/20), 2 (local 5/20) |
+| 4 | Sharp tongue, playful eyes | 25% → 30% | 25% → 45% | 2 (cloud 9/20, local 6/20) |
+| 5 | Fire with a steady core | 0% → 5% | 0% → 0% | **2** (cloud 16/20, local 13/20) |
+| 6 | Bold step, nervous glance | 15% → 35% | 0% → 30% | **2** (cloud 7/20); **1** (local 11/20) |
+| 7 | Heart on her sleeve | 70% → 55% | 75% → 80% | 2 (cloud 6/20) |
+| 8 | Sleepy jokester | 45% → 20% | 75% → 70% | 4 (cloud 7/20) |
+| 9 | All questions, no answers | 100% → 100% | 100% → 90% | — |
+| 10 | Moods say what words don't | 0% → 0% | 0% → 0% | **2** (cloud 9/20, local 7/20), 7 (local 5/20) |
+
+**Discovery gate.** A clash's "counts as a discovery" flag goes on only when at least half its replies are named correctly and it isn't mainly taken for one other clash. None of 3, 5, 6 and 10 gets there on either route, so all four stay off: their gold lines still show, but don't add a discovered trait.
+
+- **3 improved locally (0% → 40%) but not on cloud (55% → 30%).** The cloud replies still ask questions, and 9's new sentence ("keeps asking about you") now claims any reply that asks one. Locally the replies read as balanced advice, so the judge picks 2.
+- **6 improved (cloud 15% → 35%, local 0% → 30%).** The "a little unsure" part now shows ("I might be wrong"), but the plan doesn't: locally she still suggests rather than proposes, which reads as 1's hinting; on cloud she leaves the choice open, which reads as 2.
+- **5 and 10 still aren't recognised.** 5's replies read as plain directness (2): the strong reaction doesn't come through in an everyday reply. 10 asks for a change in tone and length, which one reply can't show.
+- **2 is now the catch-all,** as 9 was in step 8: an opinion followed by a question back ("do you want to vent, or…?") is how she answers by default on both routes, and 2's sentence ("says what she thinks, then leaves the choice to you") fits it. It takes most of the misses for 4, 5, 6 and 10.
+- Below half, though their flag was already on: 1 (35% / 25%), 4 (30% / 45%) and 8 on cloud (20%).
+- **Malformed markers:** 12 of 200 local replies (and 12 in step 8) contain a broken marker such as `[/clash]` with single brackets, which `TemperamentClashMarkup` doesn't strip, so it would show in chat. None on cloud.
+- The local run shared the 8 GB GPU with two open Unity editors, so the 12B was partly on the CPU (1666 s for 200 replies); one reply timed out on the first attempt, and the script now retries a timed-out local reply.
+
+## JUH-246: second rewording of 2, 3, 5, 6 and 10
+
+Jussi approved the wording proposed after the first rerun (2026-12-05): 2 says outright that the decision is yours, 3 offers something concrete instead of asking, 5 reacts with force, 6 decides rather than suggests, and 10's mood shows in how she writes. Same test; results in `juh246-rewording2-cloud` and `juh246-rewording2-local`.
+
+| Route | Step 8 | First rewording | Second rewording |
+| --- | --- | --- | --- |
+| cloud | 41% | 38% | **46%** |
+| local | 34% | 44% | **55%** |
+
+Per clash, first → second rewording (cloud / local), with the most common wrong answer after:
+
+| # | Clash | Cloud | Local | Taken for (after) |
+| --- | --- | --- | --- | --- |
+| 1 | Hints, but wants her way | 35% → **15%** | 25% → **0%** | **2** (cloud 12/20), **3** (local 11/20) |
+| 2 | Honest, never pushy | 70% → 100% | 65% → 80% | 9 (local 4/20) |
+| 3 | Warm heart, closed book | 30% → 25% | 40% → **85%** | **9** (cloud 11/20) |
+| 4 | Sharp tongue, playful eyes | 30% → 35% | 45% → 30% | 2 (cloud 8/20); 2 and 3 (local 5/20 each) |
+| 5 | Fire with a steady core | 5% → 35% | 0% → 40% | 2 (cloud 6/20, local 8/20) |
+| 6 | Bold step, nervous glance | 35% → **55%** | 30% → 45% | 7 (cloud 4/20); 3 (local 6/20) |
+| 7 | Heart on her sleeve | 55% → 55% | 80% → 95% | 2 (cloud 4/20) |
+| 8 | Sleepy jokester | 20% → 35% | 70% → 75% | 9 (cloud 6/20) |
+| 9 | All questions, no answers | 100% → 100% | 90% → 95% | — |
+| 10 | Moods say what words don't | 0% → 0% | 0% → 0% | **2** (cloud 11/20, local 9/20) |
+
+**Discovery gate: all four stay off.** A flag goes on when a clash reaches half its replies on both routes and isn't mainly taken for one other. 6 passes on cloud (55%) but not locally (45%); 3 passes locally (85%) but not on cloud (25%, taken for 9 11/20); 5 reaches 35–40%; 10 is still never recognised.
+
+- **5, 6 and 3 (locally) improved a lot**; 10 didn't move: a single everyday reply doesn't show a mood in how she writes, and the judge reads her as plainly honest (2). Measuring 10 needs a multi-turn exchange with something that bothers or delights her.
+- **1 collapsed** (cloud 35% → 15%, local 25% → 0%), though its sentence didn't change. Its steering now reads as 2's outright advice on cloud and as 3's offer of a concrete plan locally. Jussi turned its discovery flag off (2026-12-05) until it is recognisable again, so five clashes count as discoveries for now: 2, 4, 7, 8 and 9.
+- 2 is still the catch-all on cloud (it takes 1, 4, 5 and 10), but less so locally.
+- Malformed markers: 10 of 200 local replies.
+
 ## JUH-246 step 4: are mixed personas distinct?
 
 `run_persona_blind.py`. Four realistic mixes, each with at least one clash, hold the same six-message conversation (their own replies become their history; one shown clash allowed, on the third message, marker removed). For each message and seed the judge (`deepseek-v4-pro`) gets the four profiles in words (slider names and levels only) and the four replies shuffled, and assigns each reply to a persona. Five seeds, so 120 replies a route. Chance is 25%.
