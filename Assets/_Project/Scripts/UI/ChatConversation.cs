@@ -142,17 +142,23 @@ namespace AICompanion.UI
         /// <summary>JUH-177: true when a line from <see cref="HistoryStart"/> on is local-only (a public request leaves it out).</summary>
         public bool AnyLocalOnlyInWindow
         {
-            get
-            {
-                for (var i = Math.Max(0, HistoryStart); i < _lines.Count; i++)
-                {
-                    var line = _lines[i];
-                    if (line != null && line.LocalOnly && line.Kind != ChatLineKind.System)
-                        return true;
-                }
+            get { return AnyLocalOnlyFrom(HistoryStart); }
+        }
 
-                return false;
+        /// <summary>
+        /// JUH-286: true when a line from <paramref name="start"/> on is local-only. A mode switch
+        /// asks this from the session's first line, just before the switch cuts the window there.
+        /// </summary>
+        public bool AnyLocalOnlyFrom(int start)
+        {
+            for (var i = Math.Max(0, start); i < _lines.Count; i++)
+            {
+                var line = _lines[i];
+                if (line != null && line.LocalOnly && line.Kind != ChatLineKind.System)
+                    return true;
             }
+
+            return false;
         }
 
         /// <summary>Increments on each accepted send so a late chunk cannot join the next reply.</summary>
