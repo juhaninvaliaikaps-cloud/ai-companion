@@ -22,6 +22,15 @@ namespace AICompanion.Tests.EditMode
             Assert.IsFalse(SceneDigest.BuildRequest("Earlier.", "User: hi").BlockCloud);
         }
 
+        /// <summary>/search works in private mode, but the user is told the search words leave the PC.</summary>
+        [Test]
+        public void WebSearch_PrivateModeSaysTheWordsLeaveThePc()
+        {
+            Assert.AreEqual(WebSearchNotice.Public, WebSearchNotice.Line(false));
+            StringAssert.Contains("Google News", WebSearchNotice.Line(true));
+            StringAssert.Contains("stays on this PC", WebSearchNotice.Line(true));
+        }
+
         /// <summary>
         /// Files whose requests are allowed without a <c>BlockCloud</c> line, and why. Anything else
         /// that builds a <c>ChatRequest</c> must set it.
