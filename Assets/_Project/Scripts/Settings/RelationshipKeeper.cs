@@ -168,7 +168,7 @@ namespace AICompanion.Settings
                 }
 
                 if (hit == SecretHitKind.None && intimateHit == SecretHitKind.None)
-                    Debug.Log("Secrets: the reply named \"" + cue.Secret + "\", which is not one of hers; ignored");
+                    Debug.Log("Secrets: the reply named " + HerSecrets.LogId(cue.Secret) + ", which is not one of hers; ignored");
             }
 
             // The first find of any secret is a critical hit. After that, her kinks and sensitive

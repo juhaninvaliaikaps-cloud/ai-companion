@@ -56,7 +56,7 @@ namespace AICompanion.Settings
                     continue;
 
                 sent++;
-                Debug.Log("Pisara chat tool: " + sent + " > " + line);
+                Debug.Log("Pisara chat tool: sent message " + sent + " (" + line.Length + " characters)");
                 if (!chat.SubmitUserText(line))
                 {
                     Debug.LogWarning("Pisara chat tool: the chat did not take message " + sent);
