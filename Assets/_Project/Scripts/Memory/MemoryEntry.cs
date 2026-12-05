@@ -70,6 +70,9 @@ namespace AICompanion.Memory
         /// <summary>When it was last corrected (ISO 8601 UTC), or empty.</summary>
         public string updatedAtUtc = string.Empty;
 
+        /// <summary>JUH-250 phase 5: for a room memory of a shared moment, the days it happened (it counts once a day). 0 elsewhere.</summary>
+        public int times;
+
         public bool IsShortTerm
         {
             get { return horizon == MemoryHorizons.Short; }
@@ -89,6 +92,9 @@ namespace AICompanion.Memory
 
         /// <summary>Something new in her own life that started after the user arrived (a new open thread).</summary>
         public const string Life = "life";
+
+        /// <summary>JUH-250 phase 5: a moment in Her Room, written by code (<see cref="RoomMemories"/>).</summary>
+        public const string Room = "room";
     }
 
     public static class MemoryHorizons

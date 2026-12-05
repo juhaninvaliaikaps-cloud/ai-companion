@@ -299,6 +299,25 @@ namespace AICompanion.NewUI
             Refresh();
         }
 
+        /// <summary>
+        /// JUH-250 phase 5: the last gift's details for her room memory: its memory id, how she felt,
+        /// and where it stands now. False when there's no gift yet.
+        /// </summary>
+        public bool DescribeLast(out string giftId, out GiftFeeling feeling, out string spotLabel)
+        {
+            giftId = null;
+            feeling = GiftFeeling.Likes;
+            spotLabel = null;
+            var gift = LastGift != null ? _book.FirstOf(LastGift.id) : null;
+            if (gift == null)
+                return false;
+            giftId = gift.id;
+            feeling = gift.Feeling;
+            var spot = _placements.SpotOf(gift.id);
+            spotLabel = spot != null ? SpotLabel(gift.item, spot) : null;
+            return true;
+        }
+
         /// <summary>The spot's words ("on your desk"), for the chat line.</summary>
         public string SpotLabel(string item, string spot)
         {
