@@ -936,6 +936,7 @@ namespace AICompanion.NewUI
                 BedAsleep = _bed != null && _bed.InBed && _bed.Scene.Asleep,
                 HoldingHands = _bed != null && _bed.InBed && _bed.Scene.HoldingHands,
                 GiftLine = _gifts != null ? _gifts.Line : null,
+                EventGift = _gifts != null ? _gifts.LastGift : null,
                 Event = _notice.Event,
                 EventAt = _notice.EventAt,
                 EventSeat = _notice.EventSeat,
@@ -1282,7 +1283,7 @@ namespace AICompanion.NewUI
         }
 
         /// <summary>JUH-250 phase 4: he gave her a gift: one chat event line so she reacts in her own words.</summary>
-        void OnGiftGiven(string spot)
+        void OnGiftGiven(string item, string spot)
         {
             if (_quietGifts)
             {
@@ -1294,7 +1295,7 @@ namespace AICompanion.NewUI
             if (chat == null)
                 chat = FindFirstObjectByType<ChatPanel>();
             if (chat != null)
-                chat.SubmitInteractionLine("*User gives you a bouquet of flowers and puts it " + _gifts.SpotLabel(GiftKinds.Bouquet, spot) + ".*", false);
+                chat.SubmitInteractionLine(GiftKinds.ChatLine(_catalog.Find(item), _gifts.SpotLabel(item, spot)), false);
         }
 
         /// <summary>JUH-250: a figure lying in her bed (both of them, side by side), in the sleep pose.</summary>
@@ -2241,7 +2242,7 @@ namespace AICompanion.NewUI
         /// <summary>
         /// JUH-250 phase 4, the player check for the first gift. Run it with <c>--data-folder</c>
         /// (JUH-273) so the gift is saved in a QA folder. At 15:00 it opens the catalogue, chooses the
-        /// bouquet, places it on the bench, closes the panel, then moves it to the desk, then closes and
+        /// potted plant, places it on the bench, closes the panel, then moves it to the desk, then closes and
         /// reopens the room (the gift is still there, and the snapshot still remembers it). Every step logs
         /// the chat snapshot; the gift's chat line isn't sent (the hook has no model).
         /// </summary>
@@ -2261,7 +2262,7 @@ namespace AICompanion.NewUI
             Func<int> next = () => frame++;
             yield return SitFrames(folder, "0-room", 2f, next, () => false);
             _gifts.SetPanel(true);
-            _gifts.Select(GiftKinds.Bouquet);
+            _gifts.Select(GiftKinds.PottedPlant);
             yield return SitFrames(folder, "1-catalogue", 1.5f, next, () => false);
             ClickBed("+  Place in room");
             yield return SitFrames(folder, "2-spots", 1.5f, next, () => false);
@@ -2272,7 +2273,7 @@ namespace AICompanion.NewUI
             yield return SitFrames(folder, "4-bench", 2f, next, () => false);
 
             _gifts.SetPanel(true);
-            _gifts.Select(GiftKinds.Bouquet);
+            _gifts.Select(GiftKinds.PottedPlant);
             ClickBed("Move");
             yield return SitFrames(folder, "5-move", 1f, next, () => false);
             ClickBed("On your desk");

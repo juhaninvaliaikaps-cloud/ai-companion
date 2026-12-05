@@ -1080,18 +1080,28 @@
       "label": "Telescope"
     },
     {
-      "id": "gift_bouquet",
-      "label": "Bouquet",
+      "id": "gift_potted_plant",
+      "label": "Potted plant",
       "gift": true,
+      "giftName": "the plant",
+      "giftPhrase": "a small potted plant",
+      "giftPlural": false,
+      "giftWords": [
+        "plant",
+        "houseplant",
+        "greenery",
+        "gardening",
+        "garden",
+        "potted"
+      ],
       "file": "furniture/room_potted_plant.png",
-      "note": "Placeholder: the potted plant stands in until Codex draws the bouquet.",
       "sizePx": [
-        48,
-        58
+        52,
+        63
       ],
       "anchorPx": [
-        24,
-        55
+        26,
+        59
       ],
       "placement": "surface",
       "walkable": false,

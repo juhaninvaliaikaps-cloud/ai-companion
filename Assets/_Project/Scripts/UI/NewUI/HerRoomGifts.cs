@@ -45,8 +45,13 @@ namespace AICompanion.NewUI
         /// <summary>An event for the snapshot.</summary>
         public Action<RoomEvent> Noted;
 
-        /// <summary>A new gift was given: the view sends her the chat event line.</summary>
-        public Action<string> Given;
+        /// <summary>A new gift was given (item, spot): the view sends her the chat event line.</summary>
+        public Action<string, string> Given;
+
+        /// <summary>The gift the latest gift event is about, for the snapshot's words.</summary>
+        public RoomPiece LastGift { get; private set; }
+
+        public RoomCatalog Catalog => _catalog;
 
         /// <summary>Her character sheet and description, to judge whether she likes a gift.</summary>
         public Func<CharacterSheet> Sheet;
@@ -183,7 +188,7 @@ namespace AICompanion.NewUI
             _panel.gameObject.SetActive(open);
             ShowSpots(false);
             if (open && _selected == null)
-                Select(GiftKinds.Bouquet);
+                Select(FirstGift());
             Refresh();
         }
 
@@ -193,6 +198,18 @@ namespace AICompanion.NewUI
             _selected = id;
             ShowSpots(false);
             Refresh();
+        }
+
+        /// <summary>The first gift in the catalogue (the potted plant for now).</summary>
+        public string FirstGift()
+        {
+            foreach (var piece in _catalog.Pieces)
+            {
+                if (piece != null && piece.gift)
+                    return piece.id;
+            }
+
+            return null;
         }
 
         void Refresh()
@@ -278,17 +295,18 @@ namespace AICompanion.NewUI
                 return;
             var now = DateTime.UtcNow;
             var gift = _book.FirstOf(item);
+            LastGift = _catalog.Find(item);
             if (gift == null)
             {
                 string reason;
-                var feeling = GiftLikes.Judge(Sheet?.Invoke(), Description?.Invoke(), GiftKinds.WordsFor(item), out reason);
+                var feeling = GiftLikes.Judge(Sheet?.Invoke(), Description?.Invoke(), GiftKinds.WordsFor(LastGift), out reason);
                 gift = _book.Give(item, now, feeling, reason);
                 RoomGiftStore.Save(_bookPath, _book);
                 _placements.Place(gift.id, spot);
                 RoomPlacementStore.Save(_placementPath, _placements);
                 Debug.Log("Her room: gift given: " + item + " " + spot + ", she " + feeling + (reason.Length > 0 ? " (\"" + reason + "\")" : string.Empty) + ".");
                 Noted?.Invoke(feeling == GiftFeeling.Loves ? RoomEvent.GiftLoved : feeling == GiftFeeling.Dislikes ? RoomEvent.GiftDisliked : RoomEvent.GiftLiked);
-                Given?.Invoke(spot);
+                Given?.Invoke(item, spot);
             }
             else
             {
@@ -319,7 +337,7 @@ namespace AICompanion.NewUI
                 var spot = gift != null ? _placements.SpotOf(gift.id) : null;
                 if (spot == null)
                     continue;
-                Line = GiftKinds.Line(gift, SpotLabel(gift.item, spot), nowUtc);
+                Line = GiftKinds.Line(gift, _catalog.Find(gift.item), SpotLabel(gift.item, spot), nowUtc);
                 return;
             }
         }

@@ -279,35 +279,73 @@ namespace AICompanion.Core
         }
     }
 
-    /// <summary>JUH-250 phase 4: the gift kinds the room knows (words for <see cref="GiftLikes"/>, names for the snapshot).</summary>
+    /// <summary>
+    /// JUH-250 phase 4: how the room speaks of a gift, from its catalogue entry (<c>giftName</c>,
+    /// <c>giftPhrase</c>, <c>giftPlural</c>, <c>giftWords</c>), so adding a gift (the bouquet, later)
+    /// is data only.
+    /// </summary>
     public static class GiftKinds
     {
-        public const string Bouquet = "gift_bouquet";
+        /// <summary>The first gift (Jussi, 2026-12-05): a small potted plant, the existing sprite.</summary>
+        public const string PottedPlant = "gift_potted_plant";
 
-        static readonly string[] FlowerWords = { "flower", "bouquet", "rose", "tulip", "daisy", "daisies", "lily", "lilies", "floral", "blossom" };
-
-        public static string[] WordsFor(string item)
+        public static string[] WordsFor(RoomPiece piece)
         {
-            return item == Bouquet ? FlowerWords : new string[0];
+            return piece != null && piece.giftWords != null ? piece.giftWords : new string[0];
         }
 
-        /// <summary>The gift in the snapshot's words ("the flowers").</summary>
-        public static string Name(string item)
+        /// <summary>"the plant" (with "the"), from the entry, else "the gift".</summary>
+        public static string Name(RoomPiece piece)
         {
-            return item == Bouquet ? "the flowers" : "the gift";
+            return piece != null && !string.IsNullOrEmpty(piece.giftName) ? piece.giftName : "the gift";
         }
 
-        /// <summary>The line that tells her about the gift now standing in her room.</summary>
-        public static string Line(GiftMemory gift, string spotLabel, DateTime nowUtc)
+        /// <summary>"a small potted plant" (with "a"), from the entry, else "a gift".</summary>
+        public static string Phrase(RoomPiece piece)
+        {
+            return piece != null && !string.IsNullOrEmpty(piece.giftPhrase) ? piece.giftPhrase : "a gift";
+        }
+
+        static string It(RoomPiece piece) => piece != null && piece.giftPlural ? "them" : "it";
+
+        /// <summary>The standing line about a gift in her room: "The plant the user gave you 2 days ago stands on your desk; you love it."</summary>
+        public static string Line(GiftMemory gift, RoomPiece piece, string spotLabel, DateTime nowUtc)
         {
             if (gift == null)
                 return string.Empty;
             var days = (int)Math.Floor((nowUtc - gift.GivenUtc).TotalDays);
             var when = days <= 0 ? "today" : days == 1 ? "yesterday" : days + " days ago";
-            var place = string.IsNullOrEmpty(spotLabel) ? string.Empty : " stand " + spotLabel;
-            var feeling = gift.Feeling == GiftFeeling.Loves ? "; you love them" : gift.Feeling == GiftFeeling.Dislikes ? "; you're not fond of them" : string.Empty;
-            var name = Name(gift.item);
+            var plural = piece != null && piece.giftPlural;
+            var place = string.IsNullOrEmpty(spotLabel) ? string.Empty : (plural ? " stand " : " stands ") + spotLabel;
+            var feeling = gift.Feeling == GiftFeeling.Loves ? "; you love " + It(piece)
+                : gift.Feeling == GiftFeeling.Dislikes ? "; you're not fond of " + It(piece) : string.Empty;
+            var name = Name(piece);
             return char.ToUpperInvariant(name[0]) + name.Substring(1) + " the user gave you " + when + place + feeling + ".";
+        }
+
+        /// <summary>The moment, for the snapshot's latest event.</summary>
+        public static string Event(RoomEvent roomEvent, RoomPiece piece)
+        {
+            switch (roomEvent)
+            {
+                case RoomEvent.GiftLoved:
+                    return "The user just gave you " + Phrase(piece) + ", and you love " + It(piece) + ".";
+                case RoomEvent.GiftLiked:
+                    return "The user just gave you " + Phrase(piece) + ".";
+                case RoomEvent.GiftDisliked:
+                    return "The user just gave you " + Phrase(piece) + "; you're not fond of " + It(piece) + ", but be kind.";
+                case RoomEvent.GiftMoved:
+                    return "The user just moved " + Name(piece) + " they gave you.";
+                default:
+                    return string.Empty;
+            }
+        }
+
+        /// <summary>The chat event line when he gives it: "*User gives you a small potted plant and puts it on your desk.*"</summary>
+        public static string ChatLine(RoomPiece piece, string spotLabel)
+        {
+            var place = string.IsNullOrEmpty(spotLabel) ? string.Empty : " and puts " + It(piece) + " " + spotLabel;
+            return "*User gives you " + Phrase(piece) + place + ".*";
         }
     }
 

@@ -83,6 +83,17 @@ namespace AICompanion.Core
         public string label;
         public bool gift;
 
+        /// <summary>
+        /// JUH-250 phase 4: how a gift is spoken of, so a new gift is data only. <c>giftName</c> with "the"
+        /// ("the plant"), <c>giftPhrase</c> with "a" ("a small potted plant"), <c>giftPlural</c> for "they"
+        /// (flowers), and <c>giftWords</c>, the words that name it in her character sheet (<see cref="GiftLikes"/>).
+        /// The picture is <c>file</c>, like any piece.
+        /// </summary>
+        public string giftName;
+        public string giftPhrase;
+        public bool giftPlural;
+        public string[] giftWords;
+
         /// <summary>The spot it stands on now (the room view's placement); "default" unless placed elsewhere.</summary>
         [NonSerialized] public string Spot = RoomCatalog.DefaultSpot;
         [NonSerialized] internal Vector2 CanvasPixels = new Vector2(RoomCatalog.RoomPixels, RoomCatalog.RoomPixels);
@@ -313,7 +324,7 @@ namespace AICompanion.Core
             {
                 id = piece.id, file = piece.file, sizePx = piece.sizePx, anchorPx = piece.anchorPx,
                 placement = piece.placement, walkable = piece.walkable, variantOf = piece.variantOf,
-                defaultAnchorRoomPx = new[] { spot[0], spot[1] }, CanvasPixels = piece.CanvasPixels, spots = piece.spots, label = piece.label, gift = piece.gift,
+                defaultAnchorRoomPx = new[] { spot[0], spot[1] }, CanvasPixels = piece.CanvasPixels, spots = piece.spots, label = piece.label, gift = piece.gift, giftName = piece.giftName, giftPhrase = piece.giftPhrase, giftPlural = piece.giftPlural, giftWords = piece.giftWords,
             };
         }
 

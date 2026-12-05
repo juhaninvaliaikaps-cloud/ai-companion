@@ -26,6 +26,9 @@ namespace AICompanion.Core
         /// <summary>Phase 4: the gifts standing in her room, in one line written when they change (<see cref="GiftKinds.Line"/>), or null.</summary>
         public string GiftLine;
 
+        /// <summary>Phase 4: the gift the latest gift event is about (its catalogue entry, for its words).</summary>
+        public RoomPiece EventGift;
+
         /// <summary>Her bedtime by the room clock (<see cref="RoomBedtime"/>), for the model's room actions.</summary>
         public bool Night;
 
@@ -218,13 +221,10 @@ namespace AICompanion.Core
                 case RoomEvent.MorningTogether:
                     return "It's morning, and you just woke up beside the user after sleeping together.";
                 case RoomEvent.GiftLoved:
-                    return "The user just gave you flowers, and you love them.";
                 case RoomEvent.GiftLiked:
-                    return "The user just gave you flowers.";
                 case RoomEvent.GiftDisliked:
-                    return "The user just gave you flowers; you're not fond of them, but be kind.";
                 case RoomEvent.GiftMoved:
-                    return "The user just moved the flowers they gave you.";
+                    return GiftKinds.Event(s.Event, s.EventGift);
                 default:
                     return string.Empty;
             }
