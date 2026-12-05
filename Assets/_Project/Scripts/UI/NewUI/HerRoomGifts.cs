@@ -299,12 +299,15 @@ namespace AICompanion.NewUI
             if (gift == null)
             {
                 string reason;
-                var feeling = GiftLikes.Judge(Sheet?.Invoke(), Description?.Invoke(), GiftKinds.WordsFor(LastGift), out reason);
+                GiftReasonSource source;
+                var feeling = GiftLikes.Judge(Sheet?.Invoke(), Description?.Invoke(), GiftKinds.WordsFor(LastGift), out reason, out source);
                 gift = _book.Give(item, now, feeling, reason);
                 RoomGiftStore.Save(_bookPath, _book);
                 _placements.Place(gift.id, spot);
                 RoomPlacementStore.Save(_placementPath, _placements);
-                Debug.Log("Her room: gift given: " + item + " " + spot + ", she " + feeling + (reason.Length > 0 ? " (\"" + reason + "\")" : string.Empty) + ".");
+                // JUH-275: never the reason itself (it can be one of her secret phrases or her description), only where it came from.
+                Debug.Log("Her room: gift given: " + item + " " + spot + ", she " + feeling
+                    + (source != GiftReasonSource.None ? " (from her " + source + ")" : " (the default)") + ".");
                 Noted?.Invoke(feeling == GiftFeeling.Loves ? RoomEvent.GiftLoved : feeling == GiftFeeling.Dislikes ? RoomEvent.GiftDisliked : RoomEvent.GiftLiked);
                 Given?.Invoke(item, spot);
             }

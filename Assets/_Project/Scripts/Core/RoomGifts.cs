@@ -176,6 +176,17 @@ namespace AICompanion.Core
         }
     }
 
+    /// <summary>JUH-250 phase 4: where her feeling about a gift came from. Only this is logged, never the phrase (JUH-275).</summary>
+    public enum GiftReasonSource
+    {
+        /// <summary>Nothing named it: the default (she likes it).</summary>
+        None = 0,
+        WinsHerOver = 1,
+        Touchy = 2,
+        Description = 3,
+        Backstory = 4,
+    }
+
     /// <summary>
     /// JUH-250 phase 4: whether she likes a gift, from her character sheet. The sheet has no list of
     /// likes yet, so this reads what it has:
@@ -195,20 +206,36 @@ namespace AICompanion.Core
 
         public static GiftFeeling Judge(CharacterSheet sheet, string description, string[] words, out string reason)
         {
+            GiftReasonSource source;
+            return Judge(sheet, description, words, out reason, out source);
+        }
+
+        /// <summary>The same, and where the reason came from (log only that: the reason can be one of her secret phrases).</summary>
+        public static GiftFeeling Judge(CharacterSheet sheet, string description, string[] words, out string reason, out GiftReasonSource source)
+        {
             reason = string.Empty;
+            source = GiftReasonSource.None;
             if (words == null || words.Length == 0)
                 return GiftFeeling.Likes;
             if (sheet != null && sheet.landing != null)
             {
                 if (Find(sheet.landing.touchy, words, out reason))
+                {
+                    source = GiftReasonSource.Touchy;
                     return GiftFeeling.Dislikes;
+                }
+
                 if (Find(sheet.landing.winsHerOver, words, out reason))
+                {
+                    source = GiftReasonSource.WinsHerOver;
                     return GiftFeeling.Loves;
+                }
             }
 
             var texts = new List<string>();
             if (!string.IsNullOrEmpty(description))
                 texts.AddRange(description.Split('.', '!', '?', '\n'));
+            var fromDescription = texts.Count;
             if (sheet != null && sheet.world != null)
             {
                 if (sheet.world.backstory != null)
@@ -217,22 +244,18 @@ namespace AICompanion.Core
                     texts.Add(sheet.world.rightNow);
             }
 
-            foreach (var text in texts)
+            for (var i = 0; i < texts.Count; i++)
             {
+                var text = texts[i];
                 if (string.IsNullOrEmpty(text) || !Names(text, words))
                     continue;
                 var lower = text.ToLowerInvariant();
-                if (Contains(lower, Cold))
-                {
-                    reason = text.Trim();
-                    return GiftFeeling.Dislikes;
-                }
-
-                if (Contains(lower, Warm))
-                {
-                    reason = text.Trim();
-                    return GiftFeeling.Loves;
-                }
+                var cold = Contains(lower, Cold);
+                if (!cold && !Contains(lower, Warm))
+                    continue;
+                reason = text.Trim();
+                source = i < fromDescription ? GiftReasonSource.Description : GiftReasonSource.Backstory;
+                return cold ? GiftFeeling.Dislikes : GiftFeeling.Loves;
             }
 
             return GiftFeeling.Likes;
