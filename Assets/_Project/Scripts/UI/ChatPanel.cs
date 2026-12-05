@@ -118,6 +118,8 @@ namespace AICompanion.UI
             _shownWorldScene = string.Empty;
             _shownAwayText = string.Empty;
             DropSession();
+            // JUH-286: a cleared chat has no private chapter left to mention.
+            _privateChapter.Reset();
             RefreshTranscript(true);
         }
 
@@ -132,6 +134,8 @@ namespace AICompanion.UI
             _shownAwayText = string.Empty;
             ChatHistoryCodec.ReadInto(json, _conversation);
             _sessionStartLine = 0;
+            // JUH-286: a chapter carried from the transcript before (another persona's) ends here.
+            _privateChapter.Reset();
             // The saved adult lines are part of this session. A later session-end request stays local.
             if (SessionLineFilter.AnyLocalOnly(_conversation.Lines, 0))
                 NoteSessionPrivacy(true);
@@ -672,18 +676,13 @@ namespace AICompanion.UI
 
             // JUH-177: a public send leaves the private lines out, and gets one sentence written
             // by code in their place (the user's setting decides how much it says).
+            // JUH-286: right after a switch the private lines are already out of the window
+            // (JUH-188 cut it), so the chapter's carried flag stands in for them once.
             if (!privateMode && _conversation != null)
             {
-                if (_conversation.AnyLocalOnlyInWindow)
-                {
-                    var chapter = PrivateChapterPrompt.Line(PrivateChapterNow.Hint, _privateChapter);
-                    if (chapter.Length > 0)
-                        prompt = prompt.TrimEnd() + "\n\n" + chapter;
-                }
-                else
-                {
-                    _privateChapter.Reset();
-                }
+                var chapter = _privateChapter.ForPublicSend(PrivateChapterNow.Hint, _conversation.AnyLocalOnlyInWindow);
+                if (chapter.Length > 0)
+                    prompt = prompt.TrimEnd() + "\n\n" + chapter;
             }
 
             _lastSendAdult = adultLine;
@@ -1471,6 +1470,9 @@ namespace AICompanion.UI
             // switch note, so private lines become private memories immediately.
             // JUH-189: the new mode is already on. Close with the chapter's own privacy,
             // not with the gate that just opened.
+            // JUH-286: note the private chapter first, because the boundary moves the window
+            // past its lines. Only the flag crosses, never the lines.
+            _privateChapter.NoteSwitch(privateNow, _conversation.AnyLocalOnlyFrom(_sessionStartLine));
             if (_sessionUserMessages > 0 && !_conversation.IsBusy)
                 EndSession("a mode switch", SessionMemories.DefaultTimeoutSeconds, null, true);
 
