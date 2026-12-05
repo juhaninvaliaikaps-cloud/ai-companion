@@ -169,6 +169,9 @@ namespace AICompanion.NewUI
         PieceSwap _bedTogether;
         // JUH-250 phase 4: gifts (the catalogue panel and the saved gifts are in HerRoomGifts).
         HerRoomGifts _gifts;
+        // JUH-250 phase 5: the last event turned into a memory (so each one is recorded once).
+        RoomEvent _momentEvent;
+        float _momentAt = -1f;
         // JUH-250 phase 4: placing by hand (RoomPlacing is the logic, HerRoomPlacer draws it).
         readonly RoomPlacing _placing = new RoomPlacing();
         HerRoomPlacer _placer;
@@ -818,6 +821,7 @@ namespace AICompanion.NewUI
                 RoomSlot bedSlot;
                 var herInBed = !_herWalk.Walking && _slots.TryGet(RoomActivity.Sleep, out bedSlot) && _herWalk.Tile == bedSlot.Stand;
                 _bed.Tick(Time.unscaledTime, night, herInBed);
+                ObserveMoments();
                 PublishScene();
                 PlaceFigures();
                 return;
@@ -861,6 +865,7 @@ namespace AICompanion.NewUI
                 _playerWalk.Place(slot.Stand, slot.Facing);
 
             Notice(night);
+            ObserveMoments();
             PublishScene();
             PlaceFigures();
         }
@@ -1260,6 +1265,64 @@ namespace AICompanion.NewUI
             _bubble.anchorMin = _bubble.anchorMax = Vector2.zero;
             _bubble.anchoredPosition = new Vector2(x, y);
             _bubble.sizeDelta = _bubbleSize;
+        }
+
+        /// <summary>
+        /// JUH-250 phase 5: a new notable room event becomes her memory (<see cref="RoomMoments"/>,
+        /// <see cref="RoomMemories"/>), private when the session is. Routine events stay in the snapshot.
+        /// The log names the kind and counts only, never the memory line.
+        /// </summary>
+        void ObserveMoments()
+        {
+            if (_notice == null || (_notice.Event == _momentEvent && _notice.EventAt == _momentAt))
+                return;
+            _momentEvent = _notice.Event;
+            _momentAt = _notice.EventAt;
+            var kind = RoomMoments.KindOf(_momentEvent, _playerUse.Doing == RoomActivity.HearthSitRed);
+            if (kind == RoomMomentKind.None)
+                return;
+
+            var moment = new RoomMoment { Kind = kind, When = Now() };
+            if (RoomMoments.IsGift(kind))
+            {
+                string giftId;
+                GiftFeeling feeling;
+                string spot;
+                if (_gifts == null || !_gifts.DescribeLast(out giftId, out feeling, out spot))
+                    return;
+                var piece = _gifts.LastGift;
+                moment.GiftId = giftId;
+                moment.GiftPhrase = GiftKinds.Phrase(piece);
+                moment.GiftPlural = piece != null && piece.giftPlural;
+                moment.Feeling = feeling;
+                moment.SpotLabel = spot;
+            }
+
+            var store = MemoryRuntime.Store;
+            if (store == null)
+            {
+                Debug.Log("Her room: memory: " + kind + " not saved (no memory store).");
+                return;
+            }
+
+            var result = RoomMemories.Record(store, moment, PrivateSession(), Now());
+            Debug.Log("Her room: memory: " + kind + " " + result.Change + " (times " + result.Times + ", room memories " + result.RoomTotal
+                + (result.Private ? ", private" : string.Empty) + ").");
+        }
+
+        /// <summary>The session is private (private mode, or the 18+ gate keeping things local), as the chat decides it.</summary>
+        bool PrivateSession()
+        {
+            var privacy = GetComponent<IPrivacyMode>();
+            if (privacy == null)
+            {
+                var chat = GetComponent<ChatPanel>();
+                if (chat == null)
+                    chat = FindFirstObjectByType<ChatPanel>();
+                privacy = chat != null ? chat.GetComponent<IPrivacyMode>() : null;
+            }
+
+            return IntimateExpressions.KeepsLocal(privacy != null && privacy.PrivateMode);
         }
 
         /// <summary>
