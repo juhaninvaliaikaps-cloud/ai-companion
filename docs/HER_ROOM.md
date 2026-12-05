@@ -384,7 +384,7 @@ Cuddling and holding hands in her bed, the lights low. Nothing sexual: 18+ stays
 - He asks at the bedside. If the profile is below 80 affection, the hook asks again as if it were 85, in memory only.
 - They settle; he holds her hand; she drifts off; "goodnight" and "OK" leave her asleep; "HAPPI, WAKE UP!" wakes her; she drifts off again; "Wake her gently" wakes her; he lets go and gets up.
 - The room reopens the next morning (the waking-up POV) and again (nothing).
-- The hook keeps the greeting in memory and skips the bonus and the chat line. **The QA player reads the real profile.** `APPDATA` doesn't redirect it: Mono asks the Windows shell for the folder. While a QA player runs, the app's own keepers still save mood, relationship and chat history to that profile, as on any run.
+- The hook keeps the greeting in memory and skips the bonus and the chat line. Run QA players with `--data-folder=<folder>` (JUH-273, `docs/TESTING.md`): without it they use the real profile, since `APPDATA` doesn't redirect Mono.
 
 **Tests:** `RoomBedTests` covers:
 - who may (the in-love band and the moods);

@@ -1362,7 +1362,7 @@ namespace AICompanion.NewUI
 
         static string DataFolder()
         {
-            return SettingsLocations.Folder(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Application.persistentDataPath);
+            return SettingsLocations.Folder(UserDataFolder.ApplicationData, UserDataFolder.PersistentDataPath);
         }
 
         /// <summary>Places a character and returns its drawing depth.</summary>
