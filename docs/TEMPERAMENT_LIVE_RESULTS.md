@@ -508,6 +508,37 @@ Per clash, before → after (cloud / local), with the most common wrong answer a
 - **Malformed markers:** 12 of 200 local replies (and 12 in step 8) contain a broken marker such as `[/clash]` with single brackets, which `TemperamentClashMarkup` doesn't strip, so it would show in chat. None on cloud.
 - The local run shared the 8 GB GPU with two open Unity editors, so the 12B was partly on the CPU (1666 s for 200 replies); one reply timed out on the first attempt, and the script now retries a timed-out local reply.
 
+## JUH-246: second rewording of 2, 3, 5, 6 and 10
+
+Jussi approved the wording proposed after the first rerun (2026-12-05): 2 says outright that the decision is yours, 3 offers something concrete instead of asking, 5 reacts with force, 6 decides rather than suggests, and 10's mood shows in how she writes. Same test; results in `juh246-rewording2-cloud` and `juh246-rewording2-local`.
+
+| Route | Step 8 | First rewording | Second rewording |
+| --- | --- | --- | --- |
+| cloud | 41% | 38% | **46%** |
+| local | 34% | 44% | **55%** |
+
+Per clash, first → second rewording (cloud / local), with the most common wrong answer after:
+
+| # | Clash | Cloud | Local | Taken for (after) |
+| --- | --- | --- | --- | --- |
+| 1 | Hints, but wants her way | 35% → **15%** | 25% → **0%** | **2** (cloud 12/20), **3** (local 11/20) |
+| 2 | Honest, never pushy | 70% → 100% | 65% → 80% | 9 (local 4/20) |
+| 3 | Warm heart, closed book | 30% → 25% | 40% → **85%** | **9** (cloud 11/20) |
+| 4 | Sharp tongue, playful eyes | 30% → 35% | 45% → 30% | 2 (cloud 8/20); 2 and 3 (local 5/20 each) |
+| 5 | Fire with a steady core | 5% → 35% | 0% → 40% | 2 (cloud 6/20, local 8/20) |
+| 6 | Bold step, nervous glance | 35% → **55%** | 30% → 45% | 7 (cloud 4/20); 3 (local 6/20) |
+| 7 | Heart on her sleeve | 55% → 55% | 80% → 95% | 2 (cloud 4/20) |
+| 8 | Sleepy jokester | 20% → 35% | 70% → 75% | 9 (cloud 6/20) |
+| 9 | All questions, no answers | 100% → 100% | 90% → 95% | — |
+| 10 | Moods say what words don't | 0% → 0% | 0% → 0% | **2** (cloud 11/20, local 9/20) |
+
+**Discovery gate: all four stay off.** A flag goes on when a clash reaches half its replies on both routes and isn't mainly taken for one other. 6 passes on cloud (55%) but not locally (45%); 3 passes locally (85%) but not on cloud (25%, taken for 9 11/20); 5 reaches 35–40%; 10 is still never recognised.
+
+- **5, 6 and 3 (locally) improved a lot**; 10 didn't move: a single everyday reply doesn't show a mood in how she writes, and the judge reads her as plainly honest (2). Measuring 10 needs a multi-turn exchange with something that bothers or delights her.
+- **1 collapsed** (cloud 35% → 15%, local 25% → 0%), though its sentence didn't change. Its steering now reads as 2's outright advice on cloud and as 3's offer of a concrete plan locally. Its flag is still on.
+- 2 is still the catch-all on cloud (it takes 1, 4, 5 and 10), but less so locally.
+- Malformed markers: 10 of 200 local replies.
+
 ## JUH-246 step 4: are mixed personas distinct?
 
 `run_persona_blind.py`. Four realistic mixes, each with at least one clash, hold the same six-message conversation (their own replies become their history; one shown clash allowed, on the third message, marker removed). For each message and seed the judge (`deepseek-v4-pro`) gets the four profiles in words (slider names and levels only) and the four replies shuffled, and assigns each reply to a persona. Five seeds, so 120 replies a route. Chance is 25%.
