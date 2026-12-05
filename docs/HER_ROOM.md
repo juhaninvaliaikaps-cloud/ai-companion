@@ -419,28 +419,29 @@ Cuddling and holding hands in her bed, the lights low. Nothing sexual: 18+ stays
 - Otherwise she likes it: it's a kind gesture.
 - The deciding phrase is saved as the reason. A real likes and dislikes list on the sheet would be a Pisara change; it's a follow-up.
 
-**The first gift: a free bouquet**
-- It's the catalogue's `gift_bouquet`, a surface piece with two allowed spots: `bench` (on the book bench) and `desk` (on the computer desk).
-- Until Codex draws the bouquet, the old potted plant stands in for it.
-- **Giving:** the catalogue panel (the title bar's **Catalogue** button) → the bouquet card (GIFT) → **Place in room** → **On the bench** or **On your desk**. The view then:
+**The first gift: a small potted plant** (Jussi, 2026-12-05: no new art until next week)
+- It's the catalogue's `gift_potted_plant`, using the existing `furniture/room_potted_plant.png`. It's a surface piece with two allowed spots: `bench` (on the book bench) and `desk` (on the computer desk).
+- **A gift is data.** Its entry carries the sprite (`file`) and how the room speaks of it: `giftName` ("the plant"), `giftPhrase` ("a small potted plant"), `giftPlural` (for flowers: "they", "them"), and `giftWords` (the words that name it in her sheet). So the bouquet can come later as a catalogue entry alone, with no code change (`RoomGiftTests.ANewGift_IsDataOnly_ItsEntrySpeaksForIt`).
+- **Giving:** the catalogue panel (the title bar's **Catalogue** button) → the potted plant card (GIFT) → **Place in room** → **On the bench** or **On your desk**. The view then:
   - remembers the gift once, with how she feels;
   - draws it on its piece (hung on the bench or desk picture, so it's always just in front of it);
-  - notes the moment for the snapshot ("The user just gave you flowers, and you love them.");
-  - and sends her one chat event line ("*User gives you a bouquet of flowers and puts it on your desk.*"), so she reacts in her own words.
-- **Moving:** the same card offers **Move**. Moving changes only where it stands, and notes "The user just moved the flowers they gave you."
-- **She remembers it:** every in-room turn's snapshot carries one gift line, as long as it fits the 60-word limit: "The flowers the user gave you 2 days ago stand on your desk; you love them." It's still there after the room closes and opens again.
+  - notes the moment for the snapshot ("The user just gave you a small potted plant, and you love it.");
+  - and sends her one chat event line ("*User gives you a small potted plant and puts it on your desk.*"), so she reacts in her own words.
+- **Moving:** the same card offers **Move**. Moving changes only where it stands, and notes "The user just moved the plant they gave you."
+- **She remembers it:** every in-room turn's snapshot carries one gift line, as long as it fits the 60-word limit: "The plant the user gave you 2 days ago stands on your desk; you love it." In the moment of giving, the event line already names the gift, and the standing line may give way to keep within 60 words. It's still there after the room closes and opens again.
 
 **The catalogue panel** (`HerRoomGifts`, from Jussi's approved mockup)
 - A Ribbon panel with a HER ROOM tag and the title "Furniture catalogue".
-- Cards use the room's own furniture sprites. The bouquet comes first, with a GIFT badge (GIVEN once it's been given), then nine pieces of her furniture.
+- Cards use the room's own furniture sprites. The potted plant comes first, with a GIFT badge (GIVEN once it's been given), then nine pieces of her furniture.
 - "Place in room" (or "Move") opens the gift's allowed spots. Her own furniture shows but can't be moved yet: each piece has only its default spot.
 
-**Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=gift`. The scene opens the catalogue, gives the bouquet on the bench, moves it to the desk, then closes and reopens the room. The chat line isn't sent, since the hook has no model.
+**Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=gift`. The scene opens the catalogue, gives the potted plant on the bench, moves it to the desk, then closes and reopens the room. The chat line isn't sent, since the hook has no model.
 
 **Tests:**
 - `RoomCatalogDataTests` covers the catalogue-built room against the old code, and allowed spots only.
 - `RoomGiftTests` covers:
-  - the bouquet's spots;
+  - the potted plant's spots, and its sprite and words as catalogue fields;
+  - a new gift (the bouquet) being data only;
   - that it stands on, and is drawn in front of, the piece its spot names;
   - that moving never rewrites the memory, and one gift per spot;
   - the encrypted per-persona files in wipe and export;
