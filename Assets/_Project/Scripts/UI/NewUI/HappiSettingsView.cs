@@ -2046,6 +2046,9 @@ namespace AICompanion.NewUI
                 Slider(v => "Latitude " + Mathf.RoundToInt(v) + "°", S.RoomLatitude, -90f, 90f, false,
                     v => Change(s => s.RoomLatitude = Mathf.RoundToInt(v)));
             Note("The room uses this only for sunrise, sunset and the seasonal window. It is read offline from the Windows region unless you set a manual latitude; no location service or network is used.");
+            Section("Prototype");
+            Toggle("Desktop hand prototype", S.DesktopHandPrototype, v => Change(s => s.DesktopHandPrototype = v));
+            Note("Shows a placeholder hand beside the portrait. Press it to hold; drag past a small threshold to move the window. Final art is still being prepared.");
             Section("Performance");
             if (Disclosure("idle frame rate"))
                 Slider(v => "Idle frame rate " + Mathf.RoundToInt(v), S.IdleFrameRate, 1f, OverlayFrameRate.Active, true,
