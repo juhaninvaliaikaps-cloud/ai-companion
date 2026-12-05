@@ -50,6 +50,8 @@ namespace AICompanion.UI
                 MaxTokens = 500,
                 TimeoutSeconds = 90f,
                 NoMemory = true,
+                // JUH-277: the cloud provider refuses this as a backstop if routing ever sends it there.
+                BlockCloud = privateMode,
             };
 
             var messages = new List<ChatMessage>();

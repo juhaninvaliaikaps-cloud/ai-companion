@@ -52,6 +52,8 @@ namespace AICompanion.Memory
                 Temperature = Temperature,
                 MaxTokens = MaxTokens,
                 NoMemory = true,
+                // JUH-277: the cloud provider refuses this as a backstop if routing ever sends it there.
+                BlockCloud = privateMode,
             };
 
             ChatResult result;
