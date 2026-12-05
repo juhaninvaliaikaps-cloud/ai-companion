@@ -183,6 +183,7 @@ namespace AICompanion.Core
             DeleteAll(junk, result);
             TryDeleteDirectory(Path.Combine(root, "personas"));
             TryDeleteDirectory(Path.Combine(root, "portraits"));
+            TryDeleteDirectory(Path.Combine(root, "phone-link"));
             InstallKeyFile.Forget(root);
             result.Ok = true;
             return result;
@@ -257,6 +258,9 @@ namespace AICompanion.Core
             var portraits = Path.Combine(root, "portraits");
             if (Directory.Exists(portraits) && !IsReparse(portraits))
                 ConsiderTree(root, portraits, aes, secrets, raw, junk);
+            var phoneLink = Path.Combine(root, "phone-link");
+            if (Directory.Exists(phoneLink) && !IsReparse(phoneLink))
+                ConsiderTree(root, phoneLink, aes, secrets, raw, junk);
         }
 
         static void ConsiderTree(string root, string directory, List<string> aes, List<string> secrets, List<string> raw, List<string> junk)

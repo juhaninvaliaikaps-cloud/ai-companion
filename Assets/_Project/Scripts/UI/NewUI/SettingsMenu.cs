@@ -55,6 +55,7 @@ namespace AICompanion.NewUI
 
         AppKeys,
         AppData,
+        AppPhoneLink,
         AppDeveloper,
         AiOllama,
         AppGeneral,
@@ -88,7 +89,7 @@ namespace AICompanion.NewUI
             new[] { SettingsPage.ChatReplies, SettingsPage.ChatText, SettingsPage.ChatHistory },
             new[] { SettingsPage.SensesScreen, SettingsPage.SensesGames, SettingsPage.SensesTools },
             new[] { SettingsPage.AdultStatus, SettingsPage.AdultHer, SettingsPage.AdultSecrets, SettingsPage.AdultTalk },
-            new[] { SettingsPage.AppGeneral, SettingsPage.AppKeys, SettingsPage.AppData, SettingsPage.AppDeveloper },
+            new[] { SettingsPage.AppGeneral, SettingsPage.AppKeys, SettingsPage.AppData, SettingsPage.AppPhoneLink, SettingsPage.AppDeveloper },
         };
 
         public static string Label(SettingsPage page)
@@ -127,6 +128,7 @@ namespace AICompanion.NewUI
                 case SettingsPage.AppKeys: return "Shortcuts";
                 case SettingsPage.AppGeneral: return "General";
                 case SettingsPage.AppData: return "Data";
+                case SettingsPage.AppPhoneLink: return "Phone";
                 case SettingsPage.AppDeveloper: return "Developer";
                 default: return page.ToString();
             }

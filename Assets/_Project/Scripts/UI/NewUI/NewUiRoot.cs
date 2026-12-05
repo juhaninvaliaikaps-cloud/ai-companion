@@ -68,6 +68,11 @@ namespace AICompanion.NewUI
                 settingsView = gameObject.AddComponent<HappiSettingsView>();
             settingsView.Attach(settings, chat);
 
+            var phone = GetComponent<PhoneLinkHost>();
+            if (phone == null)
+                phone = gameObject.AddComponent<PhoneLinkHost>();
+            phone.Attach(settings.CurrentSettings, chat);
+
             if (RibbonMenu.Enabled)
             {
                 // JUH-228: her room, opened from the Ribbon's door glyph (added first so the Ribbon finds it).

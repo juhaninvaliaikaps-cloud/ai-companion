@@ -731,6 +731,7 @@ namespace AICompanion.NewUI
                 case SettingsPage.AppKeys: BuildKeys(); break;
                 case SettingsPage.AppGeneral: BuildAppGeneral(); break;
                 case SettingsPage.AppData: BuildData(); break;
+                case SettingsPage.AppPhoneLink: BuildPhoneLink(); break;
                 case SettingsPage.AppDeveloper: BuildDeveloper(); break;
                 default: BuildPersona(); break;
             }
@@ -2063,6 +2064,70 @@ namespace AICompanion.NewUI
         }
 
         // ---- Data: export, wipe, setup -----------------------------------------------------
+
+        void BuildPhoneLink()
+        {
+            Section("Phone link");
+            var host = GetComponent<PhoneLinkHost>();
+            Toggle("Allow a paired phone on this Wi-Fi", S.PhoneLinkEnabled, value =>
+            {
+                Change(s => s.PhoneLinkEnabled = value);
+                host?.SetEnabled(value);
+                _rebuild = true;
+            });
+            Note("The PC is the brain and the phone is a window. This stays on your home Wi-Fi; there is no relay, port forwarding or UPnP. Audio is not part of this milestone.", true);
+
+            if (!S.PhoneLinkEnabled)
+                return;
+            if (host == null)
+            {
+                Note("Phone link is starting with the new UI. Reopen this page in a moment.", true);
+                return;
+            }
+            if (!host.Running)
+            {
+                Label(string.IsNullOrEmpty(host.Error) ? "Starting the phone link..." : host.Error);
+                Button("Try again", () => { host.SetEnabled(true); _rebuild = true; });
+                return;
+            }
+
+            Label(host.Address + ":" + host.Port);
+            if (host.PairingExpired)
+            {
+                Note("Expired, tap to refresh.", true);
+            }
+            else
+            {
+                if (host.QrTexture != null)
+                {
+                    var qr = HappiUiKit.Rect(_body, "Phone QR");
+                    var image = qr.gameObject.AddComponent<UnityEngine.UI.RawImage>();
+                    image.texture = host.QrTexture;
+                    image.color = Color.white;
+                    Place(qr, 230f * _s);
+                }
+                Note("Scan this with the phone app, or enter the address and the one-time secret shown below. The code expires after two minutes.", true);
+                if (!string.IsNullOrEmpty(host.PairingPayload))
+                    Note(host.PairingPayload, true);
+            }
+
+            if (host.PendingPairing != null)
+            {
+                Section("Pairing request");
+                Label("Pair " + host.PendingPairing.DeviceName + "?");
+                Button("Allow", () => { host.ResolvePairing(true); _rebuild = true; });
+                Button("Deny", () => { host.ResolvePairing(false); _rebuild = true; });
+            }
+
+            Section("Paired devices");
+            var devices = host.Devices;
+            if (devices.Count == 0)
+                Note("No paired phones yet.", true);
+            else
+                foreach (var device in devices)
+                    Button("Remove " + device.Name, () => { host.RemoveDevice(device.Id); _rebuild = true; });
+            Button("New pairing code", () => { host.RefreshPairing(); _rebuild = true; });
+        }
 
         void BuildData()
         {
