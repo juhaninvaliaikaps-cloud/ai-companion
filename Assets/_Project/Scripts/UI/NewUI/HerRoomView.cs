@@ -167,6 +167,12 @@ namespace AICompanion.NewUI
         PieceSwap _rack;
         // JUH-250: the bed with both of them in it (ChatGPT's v2 room_bed_together), while they lie together.
         PieceSwap _bedTogether;
+        // JUH-250 phase 4: gifts (the catalogue panel and the saved gifts are in HerRoomGifts).
+        HerRoomGifts _gifts;
+        RoomCatalog _catalog;
+        bool _quietGifts;
+        readonly Dictionary<string, RawImage> _pieceImages = new Dictionary<string, RawImage>(StringComparer.Ordinal);
+        readonly Dictionary<string, RawImage> _giftImages = new Dictionary<string, RawImage>(StringComparer.Ordinal);
         readonly RoomDoor _door = new RoomDoor();
         OverlayWindow _overlay;
         HappiSettingsView _settingsView;
@@ -199,7 +205,7 @@ namespace AICompanion.NewUI
             if (!string.IsNullOrEmpty(shots))
             {
                 var scene = SceneName(args);
-                StartCoroutine(scene == "sit" ? TakeSitShots(shots) : scene == "invite" ? TakeInviteShots(shots) : scene == "bed" ? TakeBedShots(shots) : TakeShots(shots));
+                StartCoroutine(scene == "sit" ? TakeSitShots(shots) : scene == "invite" ? TakeInviteShots(shots) : scene == "bed" ? TakeBedShots(shots) : scene == "gift" ? TakeGiftShots(shots) : TakeShots(shots));
             }
         }
 
@@ -285,6 +291,8 @@ namespace AICompanion.NewUI
                 _playerUse.Cancel();
                 _bed?.Reset();
                 _bedOfferPending = false;
+                _gifts?.SetPanel(false);
+                _gifts?.Load(DataFolder(), MemoryRuntime.PersonaId, DateTime.UtcNow);
                 _hearthOverride = null;
                 _herPosed = RoomActivity.None;
                 if (_wardrobe != null)
@@ -456,6 +464,14 @@ namespace AICompanion.NewUI
             resize.Dragged = OnResize;
             resize.Released = () => UserPrefs.SetFloat(SidePref, _wantedSide);
 
+            _gifts = new HerRoomGifts();
+            _gifts.Build(_frame, _catalog);
+            _gifts.Show = ShowGift;
+            _gifts.Noted = e => { _notice?.Note(Time.unscaledTime, e); PublishScene(); };
+            _gifts.Given = OnGiftGiven;
+            _gifts.Sheet = () => GetComponent<PisaraReadingKeeper>()?.Sheet;
+            _gifts.Description = () => GetComponent<PisaraReadingKeeper>()?.Prompt;
+
             _canvas.gameObject.SetActive(false);
             _built = true;
 
@@ -471,6 +487,9 @@ namespace AICompanion.NewUI
         {
             var asset = Resources.Load<TextAsset>(RoomArt + "room_catalog");
             var catalog = RoomCatalog.Parse(asset != null ? asset.text : null);
+            _catalog = catalog;
+            _pieceImages.Clear();
+            _giftImages.Clear();
             var room = catalog.RoomFor(_hobby);
             _room = room;
             _pieceDepth.Clear();
@@ -490,6 +509,7 @@ namespace AICompanion.NewUI
                 var parent = depth < 0f ? back : _things;
                 var image = Raw(parent, piece.id, texture, false);
                 var rect = RoomCatalog.RectOf(piece);
+                _pieceImages[piece.id] = image;
                 Anchor(image.rectTransform, rect.xMin, rect.yMin, rect.xMax, rect.yMax);
                 _tinted.Add(image);
                 if (piece.id == RoomCatalog.WardrobeId)
@@ -509,6 +529,20 @@ namespace AICompanion.NewUI
                 }
 
                 AddAtDepth(image, depth);
+            }
+
+            // JUH-250 phase 4: one picture per gift, hidden until it's given; it hangs on the piece it stands on (ShowGift).
+            foreach (var piece in catalog.Pieces)
+            {
+                if (piece == null || !piece.gift)
+                    continue;
+                var texture = Resources.Load<Texture2D>(piece.ResourcePath);
+                if (texture == null)
+                    continue;
+                var image = Raw(_things, piece.id, texture, false);
+                image.enabled = false;
+                _tinted.Add(image);
+                _giftImages[piece.id] = image;
             }
 
             // These are overlays for the walls painted in the shell, never furniture. Their
@@ -901,6 +935,7 @@ namespace AICompanion.NewUI
                 InBed = _bed != null && _bed.InBed,
                 BedAsleep = _bed != null && _bed.InBed && _bed.Scene.Asleep,
                 HoldingHands = _bed != null && _bed.InBed && _bed.Scene.HoldingHands,
+                GiftLine = _gifts != null ? _gifts.Line : null,
                 Event = _notice.Event,
                 EventAt = _notice.EventAt,
                 EventSeat = _notice.EventSeat,
@@ -1212,6 +1247,54 @@ namespace AICompanion.NewUI
             _bubble.anchorMin = _bubble.anchorMax = Vector2.zero;
             _bubble.anchoredPosition = new Vector2(x, y);
             _bubble.sizeDelta = _bubbleSize;
+        }
+
+        /// <summary>
+        /// JUH-250 phase 4: draws a gift at one of its allowed spots, or hides it (null spot). The picture
+        /// hangs on the piece the spot stands on (the bench, the desk), so it's always drawn just in front
+        /// of it and sorts with it against the figures.
+        /// </summary>
+        void ShowGift(string pieceId, string spotId)
+        {
+            RawImage image;
+            if (!_giftImages.TryGetValue(pieceId, out image))
+                return;
+            var placed = spotId != null ? _catalog.PlaceAt(pieceId, spotId) : null;
+            var spot = placed != null ? RoomCatalog.SpotOf(placed) : null;
+            RawImage support;
+            if (placed == null || spot == null || string.IsNullOrEmpty(spot.on) || !_pieceImages.TryGetValue(spot.on, out support))
+            {
+                image.enabled = false;
+                return;
+            }
+
+            image.transform.SetParent(support.transform, false);
+            var under = support.rectTransform;
+            var gift = RoomCatalog.RectOf(placed);
+            // The support's anchors are room fractions (y up), so place the gift in its local 0..1 space.
+            var min = under.anchorMin;
+            var size = under.anchorMax - under.anchorMin;
+            var rect = image.rectTransform;
+            rect.anchorMin = new Vector2((gift.xMin - min.x) / size.x, (1f - gift.yMax - min.y) / size.y);
+            rect.anchorMax = new Vector2((gift.xMax - min.x) / size.x, (1f - gift.yMin - min.y) / size.y);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            image.enabled = true;
+        }
+
+        /// <summary>JUH-250 phase 4: he gave her a gift: one chat event line so she reacts in her own words.</summary>
+        void OnGiftGiven(string spot)
+        {
+            if (_quietGifts)
+            {
+                Debug.Log("Her room: test hook: the chat line for the gift isn't sent.");
+                return;
+            }
+
+            var chat = GetComponent<ChatPanel>();
+            if (chat == null)
+                chat = FindFirstObjectByType<ChatPanel>();
+            if (chat != null)
+                chat.SubmitInteractionLine("*User gives you a bouquet of flowers and puts it " + _gifts.SpotLabel(GiftKinds.Bouquet, spot) + ".*", false);
         }
 
         /// <summary>JUH-250: a figure lying in her bed (both of them, side by side), in the sleep pose.</summary>
@@ -2150,6 +2233,64 @@ namespace AICompanion.NewUI
             }
 
             Debug.Log("Her room: bed scene saved to " + folder + ".");
+            _hourOverride = -1f;
+            yield return new WaitForSecondsRealtime(0.5f);
+            Application.Quit();
+        }
+
+        /// <summary>
+        /// JUH-250 phase 4, the player check for the first gift. Run it with <c>--data-folder</c>
+        /// (JUH-273) so the gift is saved in a QA folder. At 15:00 it opens the catalogue, chooses the
+        /// bouquet, places it on the bench, closes the panel, then moves it to the desk, then closes and
+        /// reopens the room (the gift is still there, and the snapshot still remembers it). Every step logs
+        /// the chat snapshot; the gift's chat line isn't sent (the hook has no model).
+        /// </summary>
+        IEnumerator TakeGiftShots(string folder)
+        {
+            Directory.CreateDirectory(folder);
+            yield return new WaitForSecondsRealtime(5f);
+            _hourOverride = 15f;
+            _quietGifts = true;
+            Open();
+            while (_built && !_door.IsOpen)
+                yield return null;
+            if (!_built)
+                yield break;
+
+            var frame = 0;
+            Func<int> next = () => frame++;
+            yield return SitFrames(folder, "0-room", 2f, next, () => false);
+            _gifts.SetPanel(true);
+            _gifts.Select(GiftKinds.Bouquet);
+            yield return SitFrames(folder, "1-catalogue", 1.5f, next, () => false);
+            ClickBed("+  Place in room");
+            yield return SitFrames(folder, "2-spots", 1.5f, next, () => false);
+            ClickBed("On the bench");
+            yield return SitFrames(folder, "3-given", 1.5f, next, () => false);
+            LogSnapshot("given, on the bench");
+            _gifts.SetPanel(false);
+            yield return SitFrames(folder, "4-bench", 2f, next, () => false);
+
+            _gifts.SetPanel(true);
+            _gifts.Select(GiftKinds.Bouquet);
+            ClickBed("Move");
+            yield return SitFrames(folder, "5-move", 1f, next, () => false);
+            ClickBed("On your desk");
+            _gifts.SetPanel(false);
+            yield return SitFrames(folder, "6-desk", 2f, next, () => false);
+            LogSnapshot("moved to the desk");
+
+            Close();
+            while (!_door.IsClosed)
+                yield return null;
+            yield return new WaitForSecondsRealtime(0.5f);
+            Open();
+            while (!_door.IsOpen)
+                yield return null;
+            yield return SitFrames(folder, "7-reopened", 2f, next, () => false);
+            LogSnapshot("after closing and reopening the room");
+
+            Debug.Log("Her room: gift scene saved to " + folder + ".");
             _hourOverride = -1f;
             yield return new WaitForSecondsRealtime(0.5f);
             Application.Quit();
