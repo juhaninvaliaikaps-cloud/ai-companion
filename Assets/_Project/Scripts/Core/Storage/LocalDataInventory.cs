@@ -44,7 +44,8 @@ namespace AICompanion.Core
                 || IsDesireName(rel)
                 || IsHerSecretsName(rel)
                 || IsIntimateSecretsName(rel)
-                || IsSheetName(rel);
+                || IsSheetName(rel)
+                || IsRoomName(rel);
         }
 
         public static bool IsSecretFile(string relativePath)
@@ -128,6 +129,15 @@ namespace AICompanion.Core
             if (name == "mood.json")
                 return true;
             return name.StartsWith("mood-", StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.Ordinal);
+        }
+
+        /// <summary>Her room per persona (JUH-250): room.json and room-&lt;persona&gt;.json (the morning greeting).</summary>
+        public static bool IsRoomName(string fileName)
+        {
+            var name = Normalize(fileName);
+            if (name == "room.json")
+                return true;
+            return name.StartsWith("room-", StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.Ordinal);
         }
 
         /// <summary>Her relationship per persona (JUH-119): relationship.json and relationship-&lt;persona&gt;.json.</summary>
