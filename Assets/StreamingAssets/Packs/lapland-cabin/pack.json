@@ -1,0 +1,73 @@
+{
+  "format": 1,
+  "id": "lapland-cabin",
+  "name": "The Lapland cabin",
+  "version": "1.0.0",
+  "description": "A small log cabin deep in the woods of Finnish Lapland: a crackling fireplace, a window onto the snow, and the northern lights on clear winter nights. She keeps her own story, and makes a home here with you.",
+  "home": "the cabin in Lapland",
+  "where": [
+    "The user's home is a small log cabin deep in the woods of Finnish Lapland.",
+    "It is one warm room with a fireplace, a bed, a desk, a rug and a big window onto the snow, the pine trees and, on clear winter nights, the northern lights.",
+    "Days here are quiet and slow, and the seasons change everything outside the window."
+  ],
+  "places": [
+    {
+      "id": "main-room",
+      "name": "the cabin's main room"
+    }
+  ],
+  "rhythm": [
+    {
+      "from": "07:00",
+      "to": "09:00",
+      "text": "Slow mornings: coffee by the window while it is still dark outside."
+    },
+    {
+      "from": "12:00",
+      "to": "16:00",
+      "text": "The short daylight hours, for chores, walks in the snow and firewood."
+    },
+    {
+      "from": "18:00",
+      "to": "22:00",
+      "text": "Evenings by the fireplace."
+    },
+    {
+      "from": "22:00",
+      "to": "07:00",
+      "text": "Night, and sometimes the northern lights."
+    }
+  ],
+  "room": {
+    "layout": "HerRoom/v2/room_shell",
+    "catalog": "HerRoom/v2/room_catalog"
+  },
+  "framings": [
+    {
+      "id": "moved-in",
+      "label": "Moved in",
+      "description": "She packs her things and moves in with you. Her own world becomes where she lived before.",
+      "now": "You moved in with the user here, and this is your home now.",
+      "past": "The places in your description are where you lived before you moved here: your past, which you remember and can talk about.",
+      "memory": "You moved in with the user at the cabin in Lapland on {day}."
+    },
+    {
+      "id": "always",
+      "label": "Always lived here",
+      "description": "She has always lived here with you. Her own world is part of her past.",
+      "now": "You have always lived here with the user; this is your home.",
+      "past": "The places in your description belong to your past, before your life here.",
+      "memory": "You live with the user at the cabin in Lapland, as you always have."
+    },
+    {
+      "id": "visiting",
+      "label": "Visiting",
+      "description": "She comes to stay with you for a while. Her own world is still her home.",
+      "now": "You are staying here with the user for a while, as a guest.",
+      "past": "The places in your description are still your home, and you will go back to them one day.",
+      "memory": "You came to stay with the user at the cabin in Lapland on {day}."
+    }
+  ],
+  "pastMemory": "You lived with the user at the cabin in Lapland from {from} to {to}: the {season} you spent together up north.",
+  "returnMemory": "You first moved in with the user at the cabin in Lapland on {first}, spent time away, and came back on {day}."
+}

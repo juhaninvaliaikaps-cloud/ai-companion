@@ -1,0 +1,608 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using UnityEngine;
+
+namespace AICompanion.Core
+{
+    /// <summary>
+    /// JUH-279: the three framings every home pack words for itself. The user picks one before she
+    /// moves in; <see cref="MovedIn"/> is preselected.
+    /// </summary>
+    public static class HomeFramings
+    {
+        public const string MovedIn = "moved-in";
+        public const string Always = "always";
+        public const string Visiting = "visiting";
+        public const string Default = MovedIn;
+
+        public static readonly string[] All = { MovedIn, Always, Visiting };
+
+        public static bool IsKnown(string id)
+        {
+            return Array.IndexOf(All, id ?? string.Empty) >= 0;
+        }
+    }
+
+    /// <summary>JUH-279: <c>pack.json</c> as written (JsonUtility fields). <see cref="HomePacks.Load"/> checks it.</summary>
+    [Serializable]
+    public sealed class HomePackManifest
+    {
+        public int format;
+        public string id = string.Empty;
+        public string name = string.Empty;
+        public string version = string.Empty;
+
+        /// <summary>The card text on her profile: a sentence or two about the home.</summary>
+        public string description = string.Empty;
+
+        /// <summary>The home as a phrase after "at": "the cabin in Lapland" ("Living with you at the cabin in Lapland").</summary>
+        public string home = string.Empty;
+
+        /// <summary>The "where you live" lines in the chat prompt, in the second person.</summary>
+        public string[] where = new string[0];
+
+        public HomePlace[] places = new HomePlace[0];
+        public HomeRhythmLine[] rhythm = new HomeRhythmLine[0];
+        public HomeRoom room = new HomeRoom();
+        public HomeFraming[] framings = new HomeFraming[0];
+
+        /// <summary>Her memory once she moves back to her own world: placeholders {from}, {to}, {season}.</summary>
+        public string pastMemory = string.Empty;
+
+        /// <summary>Her memory when she moves in again: placeholders {first}, {day}.</summary>
+        public string returnMemory = string.Empty;
+    }
+
+    /// <summary>One place in a home (phase 1 has one: the room).</summary>
+    [Serializable]
+    public sealed class HomePlace
+    {
+        public string id = string.Empty;
+        public string name = string.Empty;
+    }
+
+    /// <summary>One stretch of the home's day: "07:00"–"09:00", what happens. Read from phase 3 (life in the home).</summary>
+    [Serializable]
+    public sealed class HomeRhythmLine
+    {
+        public string from = string.Empty;
+        public string to = string.Empty;
+        public string text = string.Empty;
+    }
+
+    /// <summary>Which room layout and catalogue the home uses (Resources paths, without the extension).</summary>
+    [Serializable]
+    public sealed class HomeRoom
+    {
+        public string layout = string.Empty;
+        public string catalog = string.Empty;
+    }
+
+    /// <summary>One framing's words, from the pack.</summary>
+    [Serializable]
+    public sealed class HomeFraming
+    {
+        /// <summary><see cref="HomeFramings.MovedIn"/>, <see cref="HomeFramings.Always"/> or <see cref="HomeFramings.Visiting"/>.</summary>
+        public string id = string.Empty;
+
+        /// <summary>The picker's button: "Moved in", "Joined your crew".</summary>
+        public string label = string.Empty;
+
+        /// <summary>The picker's line under the buttons.</summary>
+        public string description = string.Empty;
+
+        /// <summary>Her present, in the prompt: "You moved in with the user here."</summary>
+        public string now = string.Empty;
+
+        /// <summary>Her own world as her past, in the prompt.</summary>
+        public string past = string.Empty;
+
+        /// <summary>Her move-in memory: placeholder {day}.</summary>
+        public string memory = string.Empty;
+    }
+
+    /// <summary>JUH-279: a home pack that passed its checks, with the folder it came from.</summary>
+    public sealed class HomePack
+    {
+        public readonly HomePackManifest Manifest;
+        public readonly string Folder;
+
+        public HomePack(HomePackManifest manifest, string folder)
+        {
+            Manifest = manifest;
+            Folder = folder ?? string.Empty;
+        }
+
+        public string Id => Manifest.id;
+        public string Name => Manifest.name;
+        public string Description => Manifest.description;
+        public string Home => Manifest.home;
+
+        /// <summary>"Living with you at the cabin in Lapland".</summary>
+        public string LivingLabel => "Living with you at " + Manifest.home;
+
+        /// <summary>The framing by id, or the default one when the id is unknown.</summary>
+        public HomeFraming Framing(string id)
+        {
+            HomeFraming fallback = null;
+            foreach (var framing in Manifest.framings)
+            {
+                if (framing == null)
+                    continue;
+                if (framing.id == id)
+                    return framing;
+                if (framing.id == HomeFramings.Default)
+                    fallback = framing;
+            }
+
+            return fallback;
+        }
+
+        /// <summary>The move-in memory for <paramref name="framingId"/>.</summary>
+        public string MovedInMemory(string framingId, DateTime day)
+        {
+            var framing = Framing(framingId);
+            return framing == null ? string.Empty : HomeText.Fill(framing.memory, "day", HomeText.Day(day));
+        }
+
+        /// <summary>The memory once she has moved back to her own world.</summary>
+        public string PastMemory(DateTime from, DateTime to)
+        {
+            return HomeText.Fill(Manifest.pastMemory, "from", HomeText.Day(from), "to", HomeText.Day(to), "season", HomeText.Season(from));
+        }
+
+        /// <summary>The memory when she moves in again.</summary>
+        public string ReturnMemory(DateTime first, DateTime day)
+        {
+            return HomeText.Fill(Manifest.returnMemory, "first", HomeText.Day(first), "day", HomeText.Day(day));
+        }
+    }
+
+    /// <summary>JUH-279: placeholders in pack texts, dates and seasons. Code fills them; the model never writes them.</summary>
+    public static class HomeText
+    {
+        /// <summary>"Dec 5", in English, without the year (the same as room memories).</summary>
+        public static string Day(DateTime when)
+        {
+            return when.ToString("MMM d", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>The season of a date, northern hemisphere: winter is December to February.</summary>
+        public static string Season(DateTime when)
+        {
+            switch (when.Month)
+            {
+                case 12:
+                case 1:
+                case 2:
+                    return "winter";
+                case 3:
+                case 4:
+                case 5:
+                    return "spring";
+                case 6:
+                case 7:
+                case 8:
+                    return "summer";
+                default:
+                    return "autumn";
+            }
+        }
+
+        /// <summary>Replaces {name} with its value for each name/value pair.</summary>
+        public static string Fill(string template, params string[] pairs)
+        {
+            if (string.IsNullOrEmpty(template))
+                return string.Empty;
+            var text = template;
+            for (var i = 0; i + 1 < pairs.Length; i += 2)
+                text = text.Replace("{" + pairs[i] + "}", pairs[i + 1]);
+            return text.Trim();
+        }
+
+        /// <summary>The {placeholders} in a text, in order.</summary>
+        public static List<string> Placeholders(string text)
+        {
+            var found = new List<string>();
+            if (string.IsNullOrEmpty(text))
+                return found;
+            var start = text.IndexOf('{');
+            while (start >= 0)
+            {
+                var end = text.IndexOf('}', start + 1);
+                if (end < 0)
+                {
+                    found.Add(text.Substring(start + 1));
+                    break;
+                }
+
+                found.Add(text.Substring(start + 1, end - start - 1));
+                start = text.IndexOf('{', end + 1);
+            }
+
+            return found;
+        }
+    }
+
+    /// <summary>The result of loading one pack folder: the pack, or the reasons it was refused.</summary>
+    public sealed class HomePackLoad
+    {
+        public HomePack Pack;
+        public readonly List<string> Problems = new List<string>();
+        public bool Ok => Pack != null && Problems.Count == 0;
+    }
+
+    /// <summary>
+    /// JUH-279: home packs. A pack is a folder holding <c>pack.json</c> (<see cref="HomePackManifest"/>). The
+    /// engine knows nothing about any home: the cabin is pack #1, and a pirate ship would be another folder.
+    /// <see cref="Validate"/> refuses a broken pack with plain messages ("pack.json: framing 'visiting' has no
+    /// text") so packs can be written without a programmer. docs/PACKS.md describes the format.
+    /// </summary>
+    public static class HomePacks
+    {
+        public const string ManifestName = "pack.json";
+        public const int Format = 1;
+
+        /// <summary>Where the "where you live" lines must stay within, so the block fits the 4096-token local context.</summary>
+        public const int MaxWhereWords = 90;
+        public const int MaxLineChars = 240;
+        public const int MaxDescriptionChars = 400;
+
+        static readonly string[] FramingMemoryNames = { "day" };
+        static readonly string[] PastMemoryNames = { "from", "to", "season" };
+        static readonly string[] ReturnMemoryNames = { "first", "day" };
+
+        /// <summary>Every pack folder under <paramref name="root"/>, sorted by folder name. A missing root gives none.</summary>
+        public static List<HomePackLoad> LoadAll(string root, Func<string, bool> resourceExists = null)
+        {
+            var loads = new List<HomePackLoad>();
+            if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
+                return loads;
+            var folders = Directory.GetDirectories(root);
+            Array.Sort(folders, StringComparer.OrdinalIgnoreCase);
+            foreach (var folder in folders)
+                loads.Add(Load(folder, resourceExists));
+            return loads;
+        }
+
+        /// <summary>One pack folder. <paramref name="resourceExists"/> checks the room paths when given.</summary>
+        public static HomePackLoad Load(string folder, Func<string, bool> resourceExists = null)
+        {
+            var load = new HomePackLoad();
+            var path = string.IsNullOrEmpty(folder) ? string.Empty : Path.Combine(folder, ManifestName);
+            if (path.Length == 0 || !File.Exists(path))
+            {
+                load.Problems.Add(ManifestName + ": missing in " + FolderName(folder));
+                return load;
+            }
+
+            string json;
+            try
+            {
+                json = File.ReadAllText(path, Encoding.UTF8);
+            }
+            catch (Exception e)
+            {
+                load.Problems.Add(ManifestName + ": can't be read (" + e.GetType().Name + ")");
+                return load;
+            }
+
+            return Parse(json, FolderName(folder), folder, resourceExists);
+        }
+
+        /// <summary>A manifest's text, checked. <paramref name="folderName"/> must match its id.</summary>
+        public static HomePackLoad Parse(string json, string folderName, string folder = null, Func<string, bool> resourceExists = null)
+        {
+            var load = new HomePackLoad();
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                load.Problems.Add(ManifestName + ": is empty");
+                return load;
+            }
+
+            HomePackManifest manifest;
+            try
+            {
+                manifest = JsonUtility.FromJson<HomePackManifest>(json);
+            }
+            catch (ArgumentException)
+            {
+                load.Problems.Add(ManifestName + ": isn't valid JSON (check commas, quotes and brackets)");
+                return load;
+            }
+
+            if (manifest == null)
+            {
+                load.Problems.Add(ManifestName + ": isn't valid JSON (check commas, quotes and brackets)");
+                return load;
+            }
+
+            load.Problems.AddRange(Validate(manifest, folderName, resourceExists));
+            if (load.Problems.Count == 0)
+                load.Pack = new HomePack(manifest, folder);
+            return load;
+        }
+
+        /// <summary>Every problem with a manifest, each as one plain sentence starting "pack.json:". Empty when it's fine.</summary>
+        public static List<string> Validate(HomePackManifest m, string folderName = null, Func<string, bool> resourceExists = null)
+        {
+            var problems = new List<string>();
+            void Problem(string text) => problems.Add(ManifestName + ": " + text);
+
+            if (m.format != Format)
+                Problem(m.format > Format
+                    ? "format " + m.format + " is newer than this version of Happi reads (" + Format + ")"
+                    : "format is missing; write \"format\": " + Format);
+
+            if (string.IsNullOrWhiteSpace(m.id))
+                Problem("id is missing");
+            else if (!IsId(m.id))
+                Problem("id '" + m.id + "' may only use lowercase letters, digits and dashes");
+            else if (!string.IsNullOrEmpty(folderName) && !string.Equals(m.id, folderName, StringComparison.OrdinalIgnoreCase))
+                Problem("id '" + m.id + "' doesn't match its folder '" + folderName + "'");
+
+            Required(m.name, "name", Problem);
+            if (string.IsNullOrWhiteSpace(m.version))
+                Problem("version is missing");
+            else if (!IsVersion(m.version))
+                Problem("version '" + m.version + "' should look like 1.0.0");
+            Required(m.description, "description", Problem);
+            if (m.description != null && m.description.Length > MaxDescriptionChars)
+                Problem("description is longer than " + MaxDescriptionChars + " characters");
+            Required(m.home, "home", Problem);
+
+            var whereWords = 0;
+            var whereLines = 0;
+            if (m.where != null)
+            {
+                for (var i = 0; i < m.where.Length; i++)
+                {
+                    if (string.IsNullOrWhiteSpace(m.where[i]))
+                    {
+                        Problem("where line " + (i + 1) + " is empty");
+                        continue;
+                    }
+
+                    whereLines++;
+                    whereWords += Words(m.where[i]);
+                    LineLength(m.where[i], "where line " + (i + 1), Problem);
+                }
+            }
+
+            if (whereLines == 0)
+                Problem("where has no lines (say where she lives, in the second person)");
+            else if (whereWords > MaxWhereWords)
+                Problem("where has " + whereWords + " words; keep it to " + MaxWhereWords + " so it fits the local model");
+
+            CheckPlaces(m.places, Problem);
+            CheckRhythm(m.rhythm, Problem);
+            CheckRoom(m.room, resourceExists, Problem);
+            CheckFramings(m.framings, Problem);
+
+            Required(m.pastMemory, "pastMemory", Problem);
+            UnknownPlaceholders(m.pastMemory, "pastMemory", PastMemoryNames, Problem);
+            Required(m.returnMemory, "returnMemory", Problem);
+            UnknownPlaceholders(m.returnMemory, "returnMemory", ReturnMemoryNames, Problem);
+            return problems;
+        }
+
+        static void CheckPlaces(HomePlace[] places, Action<string> problem)
+        {
+            if (places == null || places.Length == 0)
+            {
+                problem("places has none (a home needs at least one place)");
+                return;
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < places.Length; i++)
+            {
+                var place = places[i];
+                if (place == null || string.IsNullOrWhiteSpace(place.id))
+                {
+                    problem("place " + (i + 1) + " has no id");
+                    continue;
+                }
+
+                if (!IsId(place.id))
+                    problem("place '" + place.id + "' id may only use lowercase letters, digits and dashes");
+                if (!seen.Add(place.id))
+                    problem("place '" + place.id + "' is listed twice");
+                if (string.IsNullOrWhiteSpace(place.name))
+                    problem("place '" + place.id + "' has no name");
+            }
+        }
+
+        static void CheckRhythm(HomeRhythmLine[] rhythm, Action<string> problem)
+        {
+            if (rhythm == null)
+                return;
+            for (var i = 0; i < rhythm.Length; i++)
+            {
+                var line = rhythm[i];
+                var name = "rhythm line " + (i + 1);
+                if (line == null)
+                {
+                    problem(name + " is empty");
+                    continue;
+                }
+
+                if (!TryTime(line.from, out _))
+                    problem(name + " 'from' should be a time like 07:00");
+                if (!TryTime(line.to, out _))
+                    problem(name + " 'to' should be a time like 09:00");
+                if (string.IsNullOrWhiteSpace(line.text))
+                    problem(name + " has no text");
+                else
+                    LineLength(line.text, name, problem);
+            }
+        }
+
+        static void CheckRoom(HomeRoom room, Func<string, bool> resourceExists, Action<string> problem)
+        {
+            if (room == null)
+            {
+                problem("room is missing (give its layout and catalog)");
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(room.layout))
+                problem("room has no layout");
+            else if (resourceExists != null && !resourceExists(room.layout))
+                problem("room layout '" + room.layout + "' wasn't found");
+            if (string.IsNullOrWhiteSpace(room.catalog))
+                problem("room has no catalog");
+            else if (resourceExists != null && !resourceExists(room.catalog))
+                problem("room catalog '" + room.catalog + "' wasn't found");
+        }
+
+        static void CheckFramings(HomeFraming[] framings, Action<string> problem)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            if (framings != null)
+            {
+                for (var i = 0; i < framings.Length; i++)
+                {
+                    var framing = framings[i];
+                    if (framing == null || string.IsNullOrWhiteSpace(framing.id))
+                    {
+                        problem("framing " + (i + 1) + " has no id");
+                        continue;
+                    }
+
+                    if (!HomeFramings.IsKnown(framing.id))
+                    {
+                        problem("framing '" + framing.id + "' isn't one of " + string.Join(", ", HomeFramings.All));
+                        continue;
+                    }
+
+                    if (!seen.Add(framing.id))
+                    {
+                        problem("framing '" + framing.id + "' is listed twice");
+                        continue;
+                    }
+
+                    var name = "framing '" + framing.id + "'";
+                    if (string.IsNullOrWhiteSpace(framing.label) && string.IsNullOrWhiteSpace(framing.now)
+                        && string.IsNullOrWhiteSpace(framing.past) && string.IsNullOrWhiteSpace(framing.memory))
+                    {
+                        problem(name + " has no text");
+                        continue;
+                    }
+
+                    FramingField(framing.label, name, "label", problem);
+                    FramingField(framing.description, name, "description", problem);
+                    FramingField(framing.now, name, "now", problem);
+                    FramingField(framing.past, name, "past", problem);
+                    FramingField(framing.memory, name, "memory", problem);
+                    UnknownPlaceholders(framing.label, name + " label", new string[0], problem);
+                    UnknownPlaceholders(framing.now, name + " now", new string[0], problem);
+                    UnknownPlaceholders(framing.past, name + " past", new string[0], problem);
+                    UnknownPlaceholders(framing.memory, name + " memory", FramingMemoryNames, problem);
+                }
+            }
+
+            foreach (var id in HomeFramings.All)
+            {
+                if (!seen.Contains(id))
+                    problem("framing '" + id + "' is missing (every pack words all three: " + string.Join(", ", HomeFramings.All) + ")");
+            }
+        }
+
+        static void FramingField(string value, string framing, string field, Action<string> problem)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                problem(framing + " has no " + field);
+            else
+                LineLength(value, framing + " " + field, problem);
+        }
+
+        static void Required(string value, string field, Action<string> problem)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                problem(field + " is missing");
+        }
+
+        static void LineLength(string value, string name, Action<string> problem)
+        {
+            if (value.Length > MaxLineChars)
+                problem(name + " is longer than " + MaxLineChars + " characters");
+        }
+
+        static void UnknownPlaceholders(string text, string name, string[] known, Action<string> problem)
+        {
+            foreach (var placeholder in HomeText.Placeholders(text))
+            {
+                if (Array.IndexOf(known, placeholder) >= 0)
+                    continue;
+                problem(name + " uses {" + placeholder + "}, which isn't known"
+                    + (known.Length == 0 ? " (it takes no placeholders)" : "; use " + Braced(known)));
+            }
+        }
+
+        static string Braced(string[] names)
+        {
+            var parts = new string[names.Length];
+            for (var i = 0; i < names.Length; i++)
+                parts[i] = "{" + names[i] + "}";
+            return string.Join(", ", parts);
+        }
+
+        public static bool IsId(string id)
+        {
+            if (string.IsNullOrEmpty(id) || id.Length > 64 || id[0] == '-' || id[id.Length - 1] == '-')
+                return false;
+            foreach (var c in id)
+            {
+                if (!(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9') && c != '-')
+                    return false;
+            }
+
+            return true;
+        }
+
+        static bool IsVersion(string version)
+        {
+            var parts = version.Split('.');
+            if (parts.Length < 2 || parts.Length > 4)
+                return false;
+            foreach (var part in parts)
+            {
+                if (part.Length == 0)
+                    return false;
+                foreach (var c in part)
+                {
+                    if (c < '0' || c > '9')
+                        return false;
+                }
+            }
+
+            return true;
+        }
+
+        public static bool TryTime(string text, out TimeSpan time)
+        {
+            time = TimeSpan.Zero;
+            if (string.IsNullOrWhiteSpace(text))
+                return false;
+            return TimeSpan.TryParseExact(text.Trim(), @"hh\:mm", CultureInfo.InvariantCulture, out time) && time < TimeSpan.FromDays(1);
+        }
+
+        public static int Words(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return 0;
+            return text.Split(new[] { ' ', '\n', '\t', '\r' }, StringSplitOptions.RemoveEmptyEntries).Length;
+        }
+
+        static string FolderName(string folder)
+        {
+            if (string.IsNullOrEmpty(folder))
+                return string.Empty;
+            return Path.GetFileName(folder.TrimEnd('/', '\\'));
+        }
+    }
+}

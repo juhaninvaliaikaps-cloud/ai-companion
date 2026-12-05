@@ -85,6 +85,9 @@ namespace AICompanion.Settings
                 gameObject.AddComponent<ReactionVoicePlayer>();
             if (GetComponent<RelationshipKeeper>() == null)
                 gameObject.AddComponent<RelationshipKeeper>();
+            // JUH-279: where she lives (her own world, or a home pack such as the Lapland cabin).
+            if (GetComponent<HomeKeeper>() == null)
+                gameObject.AddComponent<HomeKeeper>();
             // JUH-116: Innocent–Perverted, adult mode only; idle while the 18+ gate is closed.
             if (GetComponent<InnocenceKeeper>() == null)
                 gameObject.AddComponent<InnocenceKeeper>();
