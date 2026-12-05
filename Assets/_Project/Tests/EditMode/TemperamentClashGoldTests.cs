@@ -96,14 +96,14 @@ namespace AICompanion.Tests.EditMode
         public void History_ShowsOnePairPerCooldownAndRemembersDiscovery()
         {
             var axes = TemperamentAxes.Neutral();
-            axes.Set(TemperamentAxes.Directness, 0);
-            axes.Set(TemperamentAxes.Assertiveness, 100);
+            axes.Set(TemperamentAxes.Directness, 100);
+            axes.Set(TemperamentAxes.Assertiveness, 0);
             var persona = "gold-test";
 
             var turn = TemperamentClashHistory.NextTurn(persona);
             var first = TemperamentClashTurn.Choose(axes, persona, turn);
             Assert.IsNotNull(first);
-            Assert.AreEqual("hints-not-demands", first.Id);
+            Assert.AreEqual("honest-not-pushy", first.Id);
             TemperamentClashHistory.MarkShown(persona, first.Id, turn);
 
             Assert.IsFalse(TemperamentClashHistory.CanShow(persona, first.Id, turn + 16));
@@ -114,7 +114,44 @@ namespace AICompanion.Tests.EditMode
 
             var discovered = TemperamentClashHistory.Discovered(persona);
             Assert.AreEqual(1, discovered.Count);
-            Assert.AreEqual("hints-not-demands", discovered[0]);
+            Assert.AreEqual("honest-not-pushy", discovered[0]);
+        }
+
+        [Test]
+        public void Discovery_OnlyRecognisableClashesCount()
+        {
+            var counts = new[]
+            {
+                "honest-not-pushy", "sharp-tongue-playful-eyes",
+                "heart-on-sleeve", "sleepy-jokester", "all-questions-no-answers",
+            };
+            var gated = new[]
+            {
+                "hints-not-demands", "warm-heart-closed-book", "fire-steady-core", "bold-step-nervous-glance",
+                "moods-not-words",
+            };
+            foreach (var id in counts)
+                Assert.IsTrue(TemperamentClashes.CountsAsDiscovery(id), id);
+            foreach (var id in gated)
+                Assert.IsFalse(TemperamentClashes.CountsAsDiscovery(id), id);
+            Assert.AreEqual(10, counts.Length + gated.Length);
+            Assert.IsFalse(TemperamentClashes.CountsAsDiscovery("not-a-clash"));
+            Assert.IsFalse(TemperamentClashes.CountsAsDiscovery(null));
+        }
+
+        [Test]
+        public void History_GatedClashKeepsItsCooldownButIsNotDiscovered()
+        {
+            var persona = "gold-test-gated";
+            var turn = TemperamentClashHistory.NextTurn(persona);
+            TemperamentClashHistory.MarkShown(persona, "moods-not-words", turn);
+            TemperamentClashHistory.MarkShown(persona, "honest-not-pushy", turn);
+
+            Assert.IsFalse(TemperamentClashHistory.CanShow(persona, "moods-not-words", turn + 1),
+                "the gold line was shown, so its cooldown still applies");
+            var discovered = TemperamentClashHistory.Discovered(persona);
+            Assert.AreEqual(1, discovered.Count);
+            Assert.AreEqual("honest-not-pushy", discovered[0]);
         }
 
         [Test]

@@ -155,6 +155,21 @@ namespace AICompanion.Core
         }
 
         /// <summary>"Relationship: stepsister (family), affection 25, familiarity 70: grew up together".</summary>
+        /// <summary>
+        /// JUH-275: the relationship for Player.log. Role and numbers only: the label and the
+        /// model's written reason can carry details from her description, so they stay on screen.
+        /// </summary>
+        public static string RelationshipLogLine(CharacterSheet sheet)
+        {
+            if (sheet == null || sheet.relationship == null)
+                return "Relationship: none";
+            var r = sheet.relationship;
+            return "Relationship: " + RelationshipRoles.Normalize(r.role)
+                + ", affection " + Whole(r.affection)
+                + ", familiarity " + Whole(r.familiarity)
+                + (r.sharedHistory ? ", shared past" : string.Empty);
+        }
+
         public static string RelationshipLine(CharacterSheet sheet)
         {
             if (sheet == null || sheet.relationship == null)

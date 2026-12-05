@@ -56,7 +56,7 @@ namespace AICompanion.UI
             if (transcript.Length == 0)
                 return;
 
-            var request = SceneDigest.BuildRequest(_sceneDigest.PreviousFor(keepsLocal), transcript);
+            var request = SceneDigest.BuildRequest(_sceneDigest.PreviousFor(keepsLocal), transcript, keepsLocal);
             var generation = _sceneDigest.Begin(_sessionUserMessages);
             RunSceneDigest(provider, request, generation, keepsLocal);
         }

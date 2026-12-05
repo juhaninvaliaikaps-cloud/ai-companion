@@ -725,7 +725,8 @@ namespace AICompanion.UI
             }
 
             _webSearchRunning = true;
-            _conversation.AddSystem("Searching the web...");
+            var privacy = GetComponent<IPrivacyMode>();
+            _conversation.AddSystem(WebSearchNotice.Line(IntimateExpressions.KeepsLocal(privacy != null && privacy.PrivateMode)));
             RefreshTranscript(true);
             search.Search(cleaned, result =>
             {
