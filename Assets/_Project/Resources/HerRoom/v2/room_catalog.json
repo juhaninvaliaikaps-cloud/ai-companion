@@ -369,7 +369,8 @@
         174
       ],
       "placement": "wall",
-      "walkable": true
+      "walkable": true,
+      "label": "Wall shelf"
     },
     {
       "id": "room_wall_shelf_right",
@@ -387,7 +388,8 @@
         192
       ],
       "placement": "wall",
-      "walkable": true
+      "walkable": true,
+      "label": "Wall shelf"
     },
     {
       "id": "room_bed",
@@ -419,7 +421,8 @@
             }
           ]
         }
-      ]
+      ],
+      "label": "Bed"
     },
     {
       "id": "room_bed_together",
@@ -456,7 +459,8 @@
         348
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "label": "Floor lamp"
     },
     {
       "id": "room_desk_pc",
@@ -488,7 +492,8 @@
             }
           ]
         }
-      ]
+      ],
+      "label": "Computer desk"
     },
     {
       "id": "room_desk_chair",
@@ -506,7 +511,8 @@
         436
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "label": "Desk chair"
     },
     {
       "id": "room_rug",
@@ -524,7 +530,8 @@
         742
       ],
       "placement": "floor",
-      "walkable": true
+      "walkable": true,
+      "label": "Rug"
     },
     {
       "id": "room_pouf",
@@ -555,7 +562,8 @@
             }
           ]
         }
-      ]
+      ],
+      "label": "Pouf"
     },
     {
       "id": "room_wardrobe",
@@ -586,7 +594,8 @@
             }
           ]
         }
-      ]
+      ],
+      "label": "Wardrobe"
     },
     {
       "id": "room_entry_shoe_rack",
@@ -604,7 +613,8 @@
         293
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "label": "Shoe rack"
     },
     {
       "id": "room_entry_doormat",
@@ -622,7 +632,8 @@
         326
       ],
       "placement": "floor",
-      "walkable": true
+      "walkable": true,
+      "label": "Doormat"
     },
     {
       "id": "room_entry_coat_hooks",
@@ -640,7 +651,8 @@
         245
       ],
       "placement": "wall",
-      "walkable": true
+      "walkable": true,
+      "label": "Coat hooks"
     },
     {
       "id": "room_piano_bench",
@@ -671,7 +683,8 @@
             }
           ]
         }
-      ]
+      ],
+      "label": "Piano bench"
     },
     {
       "id": "room_hobby_piano",
@@ -703,7 +716,8 @@
             }
           ]
         }
-      ]
+      ],
+      "label": "Piano"
     },
     {
       "id": "room_hearth_cushion_oatmeal",
@@ -721,7 +735,8 @@
         630
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "label": "Floor cushion"
     },
     {
       "id": "room_hearth_cushion_terracotta",
@@ -739,7 +754,8 @@
         650
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "label": "Red floor cushion"
     },
     {
       "id": "room_book_plant_bench",
@@ -770,7 +786,8 @@
             }
           ]
         }
-      ]
+      ],
+      "label": "Book bench"
     },
     {
       "id": "room_fireplace_unlit",
@@ -809,7 +826,8 @@
             }
           ]
         }
-      ]
+      ],
+      "label": "Fireplace"
     },
     {
       "id": "room_fireplace_lit",
@@ -887,7 +905,8 @@
             }
           ]
         }
-      ]
+      ],
+      "label": "Squat rack"
     },
     {
       "id": "room_hobby_squat_rack_empty",
@@ -946,7 +965,8 @@
             }
           ]
         }
-      ]
+      ],
+      "label": "Easel"
     },
     {
       "id": "room_hobby_guitar_stand",
@@ -982,7 +1002,8 @@
             }
           ]
         }
-      ]
+      ],
+      "label": "Guitar"
     },
     {
       "id": "room_hobby_plant_table",
@@ -1018,7 +1039,8 @@
             }
           ]
         }
-      ]
+      ],
+      "label": "Plant table"
     },
     {
       "id": "room_hobby_telescope",
@@ -1053,6 +1075,44 @@
               "note": "the hobby piece"
             }
           ]
+        }
+      ],
+      "label": "Telescope"
+    },
+    {
+      "id": "gift_bouquet",
+      "label": "Bouquet",
+      "gift": true,
+      "file": "furniture/room_potted_plant.png",
+      "note": "Placeholder: the potted plant stands in until Codex draws the bouquet.",
+      "sizePx": [
+        48,
+        58
+      ],
+      "anchorPx": [
+        24,
+        55
+      ],
+      "placement": "surface",
+      "walkable": false,
+      "spots": [
+        {
+          "id": "bench",
+          "anchorRoomPx": [
+            921,
+            900
+          ],
+          "on": "room_book_plant_bench",
+          "label": "on the bench"
+        },
+        {
+          "id": "desk",
+          "anchorRoomPx": [
+            690,
+            285
+          ],
+          "on": "room_desk_pc",
+          "label": "on your desk"
         }
       ]
     }

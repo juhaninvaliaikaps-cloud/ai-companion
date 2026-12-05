@@ -79,6 +79,10 @@ namespace AICompanion.Core
         /// <summary>JUH-250 phase 4: the spots this piece may stand on (the first is "default").</summary>
         public RoomSpot[] spots;
 
+        /// <summary>JUH-250 phase 4: the name on its catalogue card, and whether it's a gift he can give her.</summary>
+        public string label;
+        public bool gift;
+
         /// <summary>The spot it stands on now (the room view's placement); "default" unless placed elsewhere.</summary>
         [NonSerialized] public string Spot = RoomCatalog.DefaultSpot;
         [NonSerialized] internal Vector2 CanvasPixels = new Vector2(RoomCatalog.RoomPixels, RoomCatalog.RoomPixels);
@@ -309,7 +313,7 @@ namespace AICompanion.Core
             {
                 id = piece.id, file = piece.file, sizePx = piece.sizePx, anchorPx = piece.anchorPx,
                 placement = piece.placement, walkable = piece.walkable, variantOf = piece.variantOf,
-                defaultAnchorRoomPx = new[] { spot[0], spot[1] }, CanvasPixels = piece.CanvasPixels, spots = piece.spots,
+                defaultAnchorRoomPx = new[] { spot[0], spot[1] }, CanvasPixels = piece.CanvasPixels, spots = piece.spots, label = piece.label, gift = piece.gift,
             };
         }
 
