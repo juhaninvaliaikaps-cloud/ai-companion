@@ -67,7 +67,7 @@ namespace AICompanion.Core
                 "hints-not-demands",
                 "She gets her way through hints and steering, not demands, and keeps coming back to it.",
                 "Hints, but wants her way",
-                TemperamentAxes.Directness, TemperamentAxes.Assertiveness),
+                TemperamentAxes.Directness, TemperamentAxes.Assertiveness, discovery: false),
             new Rule(
                 "honest-not-pushy",
                 "She tells you plainly what she'd do in your place, even if it's not what you want to hear, and then says outright that the decision is yours.",

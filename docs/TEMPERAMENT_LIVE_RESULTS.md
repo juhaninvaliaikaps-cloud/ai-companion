@@ -535,7 +535,7 @@ Per clash, first → second rewording (cloud / local), with the most common wron
 **Discovery gate: all four stay off.** A flag goes on when a clash reaches half its replies on both routes and isn't mainly taken for one other. 6 passes on cloud (55%) but not locally (45%); 3 passes locally (85%) but not on cloud (25%, taken for 9 11/20); 5 reaches 35–40%; 10 is still never recognised.
 
 - **5, 6 and 3 (locally) improved a lot**; 10 didn't move: a single everyday reply doesn't show a mood in how she writes, and the judge reads her as plainly honest (2). Measuring 10 needs a multi-turn exchange with something that bothers or delights her.
-- **1 collapsed** (cloud 35% → 15%, local 25% → 0%), though its sentence didn't change. Its steering now reads as 2's outright advice on cloud and as 3's offer of a concrete plan locally. Its flag is still on.
+- **1 collapsed** (cloud 35% → 15%, local 25% → 0%), though its sentence didn't change. Its steering now reads as 2's outright advice on cloud and as 3's offer of a concrete plan locally. Jussi turned its discovery flag off (2026-12-05) until it is recognisable again, so five clashes count as discoveries for now: 2, 4, 7, 8 and 9.
 - 2 is still the catch-all on cloud (it takes 1, 4, 5 and 10), but less so locally.
 - Malformed markers: 10 of 200 local replies.
 
