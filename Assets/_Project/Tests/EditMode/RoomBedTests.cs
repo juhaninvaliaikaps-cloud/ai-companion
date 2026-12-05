@@ -20,7 +20,7 @@ namespace AICompanion.Tests.EditMode
         {
             Assert.AreEqual(SleepTogetherAnswer.Yes, SleepTogether.Ask(80f, CompanionMood.Content));
             Assert.AreEqual(SleepTogetherAnswer.Yes, SleepTogether.Ask(100f, CompanionMood.Sleepy));
-            Assert.AreEqual(SleepTogetherAnswer.Yes, SleepTogether.Ask(90f, CompanionMood.Intimate), "Intimate counts as Content");
+            Assert.AreEqual(SleepTogetherAnswer.Yes, SleepTogether.Ask(90f, CompanionMood.Intimate), "Intimate is a yes");
             Assert.AreEqual(SleepTogetherAnswer.NotClose, SleepTogether.Ask(79.9f, CompanionMood.Affectionate));
             Assert.AreEqual(SleepTogetherAnswer.NotClose, SleepTogether.Ask(float.NaN, CompanionMood.Content));
             Assert.AreEqual(SleepTogetherAnswer.NotInTheMood, SleepTogether.Ask(95f, CompanionMood.Annoyed));

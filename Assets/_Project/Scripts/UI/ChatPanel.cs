@@ -620,7 +620,7 @@ namespace AICompanion.UI
 
             // JUH-250: what is happening in Her Room, while it is open. It rides on the turn reminder,
             // so it is never saved in history, and it follows the chat's route: a private send that
-            // would reach the cloud carries none, and neither does an 18+ turn (RoomSnapshot.ForTurn).
+            // would reach the cloud carries none. An 18+ turn carries it on its local route (JUH-280: 18+ follows the gate).
             var cloudRoute = PrivateChatRouting.IsCloud(providerId);
             _roomActionOffered = false;
             // JUH-250: the room hears his line first (a shout wakes her in bed), so this turn's snapshot is current.

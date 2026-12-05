@@ -1950,14 +1950,14 @@ namespace AICompanion.NewUI
         }
 
         /// <summary>
-        /// JUH-239: the line she is saying, for her speech bubble in the room. Only spoken lines,
-        /// and none while the 18+ gate is open: 18+ stays out of the room.
+        /// JUH-239: the line she is saying, for her speech bubble in the room. Only spoken lines.
+        /// With the 18+ gate open they show too (JUH-280: 18+ follows the gate); the bubble is on this PC only.
         /// </summary>
         void SayInRoom(int current, bool finished)
         {
             var segments = _player.Segments;
             var line = !finished && current >= 0 && current < segments.Count
-                && segments[current].Kind == VnSegmentKind.Speech && !IntimateExpressions.Active
+                && segments[current].Kind == VnSegmentKind.Speech
                 ? segments[current].Text
                 : string.Empty;
             HerRoomNow.Say(line);

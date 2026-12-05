@@ -15,11 +15,12 @@ namespace AICompanion.Core
     }
 
     /// <summary>
-    /// JUH-175 phase 3 / JUH-250: who may sleep together. Cuddling and lights out, nothing sexual:
-    /// 18+ stays out of the room. Code decides, so it works on every model:
+    /// JUH-175 phase 3 / JUH-250: who may sleep together. Sharing a bed isn't 18+: cuddling and lights
+    /// out. With the 18+ gate open, more is up to the two of them in chat (JUH-280: 18+ follows the
+    /// gate). Code decides who may, so it works on every model:
     /// <list type="bullet">
     /// <item>She has to be in love with him: affection in the in-love band, 80 or more (JUH-190).</item>
-    /// <item>She can still say no when she's annoyed or anxious. Intimate counts as Content.</item>
+    /// <item>She can still say no when she's annoyed or anxious. Intimate is a yes too.</item>
     /// </list>
     /// It works by day too (a nap together) and at night (the night rule doesn't apply: he isn't
     /// asking her over, he is joining her).
@@ -131,7 +132,7 @@ namespace AICompanion.Core
     /// <item>Hold her hand / Let go switch the still (<see cref="BedStills"/>) and are told to her once.</item>
     /// <item>Get up ends the scene.</item>
     /// </list>
-    /// Cuddling and holding hands only: 18+ stays out of the room.
+    /// Cuddling and holding hands; with the 18+ gate open the chat in bed may go further (JUH-280).
     /// </summary>
     public sealed class BedScene
     {

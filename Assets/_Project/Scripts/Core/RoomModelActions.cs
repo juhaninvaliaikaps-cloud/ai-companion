@@ -66,8 +66,7 @@ namespace AICompanion.Core
 
         /// <summary>
         /// Whether to offer the action on this turn: only with the room snapshot (so never while the
-        /// room is closed, on an 18+ turn, or on a private send to the cloud), and only when it could
-        /// work now.
+        /// room is closed or on a private or 18+ send to the cloud), and only when it could work now.
         /// </summary>
         public static bool Offered(bool snapshotSent, RoomScene scene)
         {

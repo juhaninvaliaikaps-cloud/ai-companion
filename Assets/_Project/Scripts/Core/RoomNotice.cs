@@ -220,8 +220,8 @@ namespace AICompanion.Core
 
         /// <summary>
         /// How likely she is to come over: 0.5 at affection 0, ±0.4 across the affection range,
-        /// moved by her mood, kept within 0.05 and 0.95. Intimate counts as Content: 18+ stays out
-        /// of the room.
+        /// moved by her mood, kept within 0.05 and 0.95. Intimate (only while the 18+ gate is open)
+        /// draws her to him most (JUH-280).
         /// </summary>
         public static float Chance(float affection, CompanionMood mood)
         {
@@ -236,6 +236,8 @@ namespace AICompanion.Core
         {
             switch (mood)
             {
+                case CompanionMood.Intimate:
+                    return 0.3f;
                 case CompanionMood.Affectionate:
                     return 0.25f;
                 case CompanionMood.Happy:
