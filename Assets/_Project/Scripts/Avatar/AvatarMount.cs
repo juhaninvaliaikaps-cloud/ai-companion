@@ -84,7 +84,7 @@ namespace AICompanion.Avatar
         {
             if (!_started)
                 StartCompanion();
-            if (_shownRequest == preference)
+            if (AvatarPortraitPreview.Active || _shownRequest == preference)
                 return;
             Show(preference);
         }
@@ -110,6 +110,11 @@ namespace AICompanion.Avatar
             }
 
             var preference = selection != null ? selection.preference : AvatarPreference.Auto;
+            if (AvatarPortraitPreview.Active)
+            {
+                preference = AvatarPortraitPreview.UseLocalPrefab && HasLocalPrefab()
+                    ? AvatarPreference.LocalPrefab : AvatarPreference.FbxSample;
+            }
             Show(preference);
         }
 
@@ -120,7 +125,7 @@ namespace AICompanion.Avatar
 
         void Update()
         {
-            if (!_started || DebugInputGuard.IsBlocked(cycleKey) || !Input.GetKeyDown(cycleKey))
+            if (!_started || AvatarPortraitPreview.Active || DebugInputGuard.IsBlocked(cycleKey) || !Input.GetKeyDown(cycleKey))
                 return;
 
             Cycle();
@@ -240,7 +245,8 @@ namespace AICompanion.Avatar
 
         void ShowFbx()
         {
-            var path = selection != null ? selection.fbxResourcePath : "Avatars/CompanionSample";
+            var path = selection != null && !AvatarPortraitPreview.Active
+                ? selection.fbxResourcePath : "Avatars/CompanionSample";
             var prefab = string.IsNullOrEmpty(path) ? null : Resources.Load<GameObject>(path);
             if (prefab == null)
             {
@@ -322,6 +328,13 @@ namespace AICompanion.Avatar
             _loaded = source;
             SetPlaceholderVisible(false);
             NotifyAnimator();
+            if (AvatarPortraitPreview.Active)
+            {
+                var preview = GetComponent<AvatarPortraitPreview>();
+                if (preview == null)
+                    preview = gameObject.AddComponent<AvatarPortraitPreview>();
+                preview.Bind(_instance, GetComponent<LipSyncDriver>(), source == AvatarPreference.FbxSample);
+            }
 
             if (!report.IsValid)
                 Debug.LogError(report.Message);
@@ -347,6 +360,9 @@ namespace AICompanion.Avatar
 
         void PublishPreference()
         {
+            if (AvatarPortraitPreview.Active)
+                return;
+
             var handler = PreferenceChanged;
             if (handler != null)
                 handler(_loaded);

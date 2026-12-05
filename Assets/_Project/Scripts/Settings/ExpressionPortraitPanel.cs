@@ -296,7 +296,7 @@ namespace AICompanion.Settings
 
         bool WantsPortrait()
         {
-            if (_settings == null || _settings.CurrentSettings == null)
+            if (AvatarPortraitPreview.Active || _settings == null || _settings.CurrentSettings == null)
                 return false;
 
             // Shown in both avatar modes. Where it goes is decided in HeadPoint.

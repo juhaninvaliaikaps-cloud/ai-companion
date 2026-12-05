@@ -485,7 +485,7 @@ namespace AICompanion.Settings
         {
             Bind();
             var settings = _settings != null ? _settings.CurrentSettings : null;
-            if (settings == null || !AvatarModeNames.IsVideo(settings.AvatarMode))
+            if (AvatarPortraitPreview.Active || settings == null || !AvatarModeNames.IsVideo(settings.AvatarMode))
             {
                 if (_state != VideoAvatarState.Off)
                     SwitchOff();

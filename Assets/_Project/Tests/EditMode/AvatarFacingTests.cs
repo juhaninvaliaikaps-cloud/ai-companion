@@ -116,5 +116,71 @@ namespace AICompanion.Tests.EditMode
             Assert.IsFalse(AvatarRotateMode.ShouldRotateInsteadOfMovingWindow(true, true, true));
             Assert.IsTrue(AvatarRotateMode.ShouldRotateInsteadOfMovingWindow(true, true, false));
         }
+
+        [Test]
+        public void PortraitTurnDrag_DistinguishesClickFromTurnAndUsesIncrementalMovement()
+        {
+            var drag = new PortraitTurnDrag();
+            drag.Begin(new Vector2Int(100, 100));
+            Assert.AreEqual(0, drag.Move(new Vector2Int(102, 102)));
+            Assert.IsTrue(drag.End());
+            Assert.IsFalse(drag.Active);
+
+            drag.Begin(new Vector2Int(100, 100));
+            Assert.AreEqual(16, drag.Move(new Vector2Int(116, 100)));
+            Assert.AreEqual(-6, drag.Move(new Vector2Int(110, 150)));
+            Assert.IsFalse(drag.End());
+            Assert.IsFalse(drag.Active);
+        }
+
+        [Test]
+        public void PortraitZoom_KeepsThePointerAnchoredAndClampsBothDirections()
+        {
+            const float size = 1f;
+            var center = new Vector3(1f, 2f, -3f);
+            var pointer = new Vector3(1.6f, 2.4f, -2f);
+            var zoomedSize = AvatarFrameMath.PortraitZoomSize(size, size, 1f);
+            var zoomedCenter = AvatarFrameMath.PortraitZoomCenter(center, pointer, zoomedSize / size);
+
+            Assert.Less(zoomedSize, size);
+            Assert.AreEqual((pointer.x - center.x) / size, (pointer.x - zoomedCenter.x) / zoomedSize, 0.0001f);
+            Assert.AreEqual((pointer.y - center.y) / size, (pointer.y - zoomedCenter.y) / zoomedSize, 0.0001f);
+            Assert.AreEqual(center.z, zoomedCenter.z);
+            Assert.AreEqual(.4f, AvatarFrameMath.PortraitZoomSize(size, size, 100f));
+            Assert.AreEqual(3.5f, AvatarFrameMath.PortraitZoomSize(size, size, -100f));
+        }
+
+        [Test]
+        public void PortraitZoomDrag_DistinguishesClickFromDragAndReturnsUpwardPixels()
+        {
+            var drag = new PortraitZoomDrag();
+            drag.Begin(new Vector2Int(100, 100));
+            Assert.AreEqual(0, drag.Move(new Vector2Int(102, 102)));
+            Assert.IsTrue(drag.End());
+            Assert.IsFalse(drag.Active);
+
+            drag.Begin(new Vector2Int(100, 100));
+            Assert.AreEqual(16, drag.Move(new Vector2Int(100, 84)));
+            Assert.AreEqual(-6, drag.Move(new Vector2Int(100, 90)));
+            Assert.IsFalse(drag.End());
+            Assert.IsFalse(drag.Active);
+        }
+
+        [Test]
+        public void PortraitZoomPixels_KeepsThePointerAnchoredAndClampsBothDirections()
+        {
+            const float size = 1f;
+            var center = new Vector3(1f, 2f, -3f);
+            var pointer = new Vector3(1.6f, 2.4f, -2f);
+            var zoomedSize = AvatarFrameMath.PortraitZoomPixels(size, size, 100f);
+            var zoomedCenter = AvatarFrameMath.PortraitZoomCenter(center, pointer, zoomedSize / size);
+
+            Assert.Less(zoomedSize, size);
+            Assert.AreEqual((pointer.x - center.x) / size, (pointer.x - zoomedCenter.x) / zoomedSize, 0.0001f);
+            Assert.AreEqual((pointer.y - center.y) / size, (pointer.y - zoomedCenter.y) / zoomedSize, 0.0001f);
+            Assert.AreEqual(center.z, zoomedCenter.z);
+            Assert.AreEqual(.4f, AvatarFrameMath.PortraitZoomPixels(size, size, 10000f));
+            Assert.AreEqual(3.5f, AvatarFrameMath.PortraitZoomPixels(size, size, -10000f));
+        }
     }
 }

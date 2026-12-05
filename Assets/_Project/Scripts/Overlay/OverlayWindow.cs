@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using AICompanion.Avatar;
 using AICompanion.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -76,6 +77,8 @@ namespace AICompanion.Overlay
         int _appliedWidth = -1;
         int _appliedHeight = -1;
         AvatarCameraFrame _frame;
+        PortraitTurnDrag _portraitTurn;
+        PortraitZoomDrag _portraitZoom;
         int _shownSizePct = -1;
         int _shownZoomPct = -1;
         int _warmup;
@@ -281,7 +284,20 @@ namespace AICompanion.Overlay
             if (_turntable == null)
                 _turntable = GetComponent<IAvatarTurntable>();
 
-            bool toggle = AvatarRotateMode.ShouldToggle(rightDown, onSilhouette, overUi);
+            bool preview = AvatarPortraitPreview.Active;
+            bool overPortrait = onSilhouette && !outsideSlack && !overUi;
+            if (preview)
+            {
+                UpdatePortraitTurn(rightDown, rightHeld, overPortrait, screenCursor, unityScreen);
+                UpdatePortraitZoom(middleDown, middleHeld, overPortrait, screenCursor, unityScreen);
+            }
+            else
+            {
+                _portraitTurn = default;
+                _portraitZoom = default;
+            }
+
+            bool toggle = !preview && AvatarRotateMode.ShouldToggle(rightDown, onSilhouette, overUi);
             // JUH-104/JUH-101: with the new UI on, right-click opens the wheel or a body touch
             // menu. Rotate mode is no longer used with the 2D portrait. Without a handler this
             // is always false.
@@ -289,15 +305,16 @@ namespace AICompanion.Overlay
                 toggle = false;
             _rotating = AvatarRotateMode.Next(_rotating, toggle, Input.GetKeyDown(KeyCode.Escape));
             bool resetKey = Input.GetKeyDown(KeyCode.R) && !DebugInputGuard.IsBlocked(KeyCode.R);
-            if (_turntable != null && AvatarRotateMode.ShouldReset(_rotating, resetKey, middleDown, onSilhouette, overUi))
+            if (!AvatarPortraitPreview.Active && _turntable != null
+                && AvatarRotateMode.ShouldReset(_rotating, resetKey, middleDown, onSilhouette, overUi))
                 _turntable.ResetYaw();
-            if (middleDown && onSilhouette && !overUi)
+            if (!AvatarPortraitPreview.Active && middleDown && onSilhouette && !overUi)
                 ResetCameraZoom();
 
             if (leftDown && overOtherUi)
                 FocusForTyping();
 
-            if (leftDown && onSilhouette && !overUi)
+            if (leftDown && onSilhouette && !overUi && !_portraitTurn.Active && !_portraitZoom.Active)
             {
                 if (AvatarDoubleClick.IsSecond(_lastSilhouetteClick, Time.unscaledTime))
                 {
@@ -333,14 +350,17 @@ namespace AICompanion.Overlay
                 }
             }
 
-            if (UpdateHandDrag(leftDown, leftHeld, unityScreen, onSilhouette, overUi))
+            if (!_portraitTurn.Active && !_portraitZoom.Active
+                && UpdateHandDrag(leftDown, leftHeld, unityScreen, onSilhouette, overUi))
             {
                 _clickThrough = false;
                 _chrome.SetClickThrough(false);
                 return;
             }
 
-            if (!_dragging && !_yawDrag && WindowDragGate.ShouldStart(leftDown, onSilhouette, overPanel, overOtherUi) && _chrome.TryGetWindowPosition(out var origin) && _chrome.TryGetScreenCursor(out var cursor))
+            if (!_dragging && !_yawDrag && !_portraitTurn.Active && !_portraitZoom.Active
+                && WindowDragGate.ShouldStart(leftDown, onSilhouette, overPanel, overOtherUi)
+                && _chrome.TryGetWindowPosition(out var origin) && _chrome.TryGetScreenCursor(out var cursor))
             {
                 _dragging = true;
                 _drag = new WindowDrag(origin, cursor);
@@ -358,24 +378,30 @@ namespace AICompanion.Overlay
             }
 
             float scroll = Input.mouseScrollDelta.y;
-            bool adjustView = OverlayWindowSize.CursorCanAdjust(onSilhouette, overUi) && Mathf.Abs(scroll) > 0.01f;
+            bool adjustView = Mathf.Abs(scroll) > 0.01f && (preview
+                ? overPortrait && !_portraitTurn.Active && !_portraitZoom.Active
+                : OverlayWindowSize.CursorCanAdjust(onSilhouette, overUi));
             if (adjustView)
             {
                 bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
-                if (ctrl)
+                if (preview)
+                    _frame?.ZoomPortrait(scroll, unityScreen);
+                else if (ctrl)
                     AdjustSize(scroll);
                 else
                     AdjustZoom(scroll, unityScreen);
             }
 
-            _clickThrough = OverlayClickThroughPolicy.ShouldClickThrough(_clickThroughMode, overUi, onSilhouette, _dragging || _yawDrag);
+            _clickThrough = OverlayClickThroughPolicy.ShouldClickThrough(_clickThroughMode, overUi,
+                onSilhouette, _dragging || _yawDrag || _portraitTurn.Active || _portraitZoom.Active);
             _chrome.SetClickThrough(_clickThrough);
             QueueAlphaSample(inside, outsideSlack, pixel);
 
             if (Input.GetKeyDown(topmostKey) && !DebugInputGuard.IsBlocked(topmostKey))
                 SetTopmost(!_topmost);
 
-            bool awake = inside || leftHeld || rightHeld || middleHeld || _dragging || _yawDrag || adjustView || Input.anyKey || KeepAwake();
+            bool awake = inside || leftHeld || rightHeld || middleHeld || _dragging || _yawDrag
+                || _portraitZoom.Active || adjustView || Input.anyKey || KeepAwake();
             if (awake)
                 _idleFor = 0f;
             else
@@ -523,7 +549,7 @@ namespace AICompanion.Overlay
 
         public void SetClickThroughMode(OverlayClickThrough mode)
         {
-            _clickThroughMode = mode;
+            _clickThroughMode = AvatarPortraitPreview.Active ? OverlayClickThrough.Silhouette : mode;
         }
 
         public void SetIdleFrameRate(int fps)
@@ -639,6 +665,36 @@ namespace AICompanion.Overlay
 
             _frame.ResetZoom();
             PlayerPrefs.SetFloat(OverlayWindowSize.ZoomPrefKey, 0f);
+        }
+
+        void UpdatePortraitTurn(bool pressed, bool held, bool overPortrait, Vector2Int screen, Vector2 unityScreen)
+        {
+            if (pressed && overPortrait && !_dragging && !_portraitZoom.Active)
+                _portraitTurn.Begin(screen);
+            if (!_portraitTurn.Active)
+                return;
+
+            int delta = _portraitTurn.Move(screen);
+            if (delta != 0)
+                _turntable?.AddYawPixels(delta);
+
+            if (!held && _portraitTurn.End() && overPortrait)
+                AvatarContextMenu.TryOpen(unityScreen);
+        }
+
+        void UpdatePortraitZoom(bool pressed, bool held, bool overPortrait, Vector2Int screen, Vector2 unityScreen)
+        {
+            if (pressed && overPortrait && !_portraitTurn.Active && !_dragging)
+                _portraitZoom.Begin(screen);
+            if (!_portraitZoom.Active)
+                return;
+
+            int delta = _portraitZoom.Move(screen);
+            if (delta != 0)
+                _frame?.ZoomPortraitByPixels(delta, unityScreen);
+
+            if (!held && _portraitZoom.End())
+                _frame?.ZoomPortrait(1f, unityScreen);
         }
 
         void AdjustZoom(float scrollY, Vector2 unityScreen)

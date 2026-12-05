@@ -40,6 +40,9 @@ namespace AICompanion.Overlay
 
         void LateUpdate()
         {
+            if (AvatarPortraitPreview.Active)
+                return;
+
             if (_presence == null)
                 _presence = GetComponent<DesktopPresence>();
             if (_mount == null)
