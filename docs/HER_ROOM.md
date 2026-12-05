@@ -397,3 +397,69 @@ Cuddling and holding hands in her bed, the lights low. Nothing sexual: 18+ stays
 - the morning greeting: due the next morning, once, lapses at noon, replaced by a newer night;
 - the encrypted per-persona file, and wipe and export;
 - that the chat's line reaches the room only while it is open.
+
+## Gifts and room memory (JUH-250 phase 4)
+
+**The room in data.** The v2 room's layout lives in `Resources/HerRoom/v2/room_catalog.json`, not in code:
+- The `room` section: the grid, the floor and window, the doors, the low walls, the room's fixed blocks, and the activity slots, in order.
+- Each piece's allowed `spots`, with their blocks. Jussi, 2026-11-29: a few allowed spots per piece, no free placement.
+- `RoomLayout.V2` and `RoomSlots.V2` build from it (`FromCatalog`), and `RoomCatalog` gives `SpotOf`, `FindSpot` and `PlaceAt`.
+- `RoomCatalogDataTests` keeps the old hard-coded room as its oracle: the same tiles, walls and slots in the same order, for every hobby.
+- Still in code: the lighting points (lamp, hearth, sky, glows) and the entry wall overlays. They don't move with furniture yet.
+
+**Gift memory, apart from placement** (`RoomGifts.cs`)
+- `GiftBook` (`room-gifts-<persona>.json`) is what she owns: the item, who gave it, when, and how she felt about it.
+- `RoomPlacements` (`room-places-<persona>.json`) is which allowed spot each gift stands on, one gift per spot. Moving a gift changes only this file, so the memory is never rewritten.
+- Both files are encrypted per persona and included in wipe and export (`LocalDataInventory.IsRoomName`).
+
+**Does she like it?** (`GiftLikes`) The character sheet has no likes list yet, so this reads what it has:
+- A touchy phrase naming the gift (or an allergy to it): she dislikes it.
+- A "wins her over" phrase naming it: she loves it.
+- Her description or backstory naming it with love, like, adore or favourite: she loves it; with hate, dislike or allergic: she dislikes it.
+- Otherwise she likes it: it's a kind gesture.
+- The deciding phrase is saved as the reason. A real likes and dislikes list on the sheet would be a Pisara change; it's a follow-up.
+
+**The first gift: a small potted plant** (Jussi, 2026-12-05: no new art until next week)
+- It's the catalogue's `gift_potted_plant`, using the existing `furniture/room_potted_plant.png`. It's a surface piece with two allowed spots: `bench` (on the book bench) and `desk` (on the computer desk).
+- **A gift is data.** Its entry carries the sprite (`file`) and how the room speaks of it: `giftName` ("the plant"), `giftPhrase` ("a small potted plant"), `giftPlural` (for flowers: "they", "them"), and `giftWords` (the words that name it in her sheet). So the bouquet can come later as a catalogue entry alone, with no code change (`RoomGiftTests.ANewGift_IsDataOnly_ItsEntrySpeaksForIt`).
+- **Giving:** the catalogue panel (the title bar's **Catalogue** button) → the potted plant card (GIFT) → **Place in room**, then place it by hand in the room (see "Placing by hand" below). The view then:
+  - remembers the gift once, with how she feels;
+  - draws it on its piece (hung on the bench or desk picture, so it's always just in front of it);
+  - notes the moment for the snapshot ("The user just gave you a small potted plant, and you love it.");
+  - and sends her one chat event line ("*User gives you a small potted plant and puts it on your desk.*"), so she reacts in her own words.
+- **Moving:** the same card offers **Move**, which starts the same placing mode. Moving changes only where it stands, and notes "The user just moved the plant they gave you."
+- **She remembers it:** every in-room turn's snapshot carries one gift line, as long as it fits the 60-word limit: "The plant the user gave you 2 days ago stands on your desk; you love it." In the moment of giving, the event line already names the gift, and the standing line may give way to keep within 60 words. It's still there after the room closes and opens again.
+
+**The catalogue panel** (`HerRoomGifts`, from Jussi's approved mockup)
+- A Ribbon panel with a HER ROOM tag and the title "Furniture catalogue".
+- Cards use the room's own furniture sprites. The potted plant comes first, with a GIFT badge (GIVEN once it's been given), then nine pieces of her furniture.
+- "Place in room" (or "Move") closes the panel and starts placing by hand. Her own furniture shows but can't be moved yet: each piece has only its default spot.
+
+**Placing by hand** (Jussi, 2026-12-05). `RoomPlacing` (Core) holds the logic and `HerRoomPlacer` (NewUI) draws it:
+- **Place in room** (or **Move**) closes the catalogue and shows the room. Every allowed spot of that item (its catalogue `spots`) gets a glowing border: two cyan rings, pulsing.
+- The **hovered** spot glows brighter (gold) and shows the item snapped in place, half see-through. The preview hangs on the piece the spot stands on, so it has its real anchor and draw order.
+- **The cursor becomes the item's sprite** over the room. The system cursor is hidden there, and comes back off the room, after placing or cancelling, on focus loss, and when the room closes.
+- **A click on a glowing spot places it**, through the same `HerRoomGifts.Place` path as before (the memory, the placement, the noted moment, her chat line). A click outside every spot does nothing. **Esc or right-click** cancels and goes back to the catalogue.
+- A spot's hit area is at least 5% of the room, so a small item is easy to hit; where two overlap, the nearest centre wins.
+- The borders, preview and cursor are made once and reused, so nothing is allocated per frame while placing.
+- It works for any piece with spots, so moving her furniture can use the same mode later.
+- **The log** names only where her feeling came from (wins-her-over phrase, touchy phrase, description or backstory), never the text (JUH-275). A test scans the gift code's log lines.
+
+**Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=place` (also `gift`). Synthetic clicks can't reach the room (JUH-253), so the hook moves a synthetic pointer through the same placing path:
+- It opens the catalogue and presses Place in room.
+- The pointer glides to the bench (the glow and the preview) and clicks.
+- Move, glide toward the desk, Esc: back to the catalogue.
+- Move again, onto the desk, click.
+- The chat line isn't sent, since the hook has no model.
+
+**Tests:**
+- `RoomCatalogDataTests` covers the catalogue-built room against the old code, and allowed spots only.
+- `RoomGiftTests` covers:
+  - the potted plant's spots, and its sprite and words as catalogue fields;
+  - a new gift (the bouquet) being data only;
+  - that it stands on, and is drawn in front of, the piece its spot names;
+  - that moving never rewrites the memory, and one gift per spot;
+  - the encrypted per-persona files in wipe and export;
+  - her feeling from the sheet;
+  - the snapshot line and its word limit.
+- `RoomPlacingTests` covers one target per allowed spot at the item's real rect; hover only reporting changes; a click on a spot placing it, a click outside doing nothing, and cancel; any piece with spots working; where the reason came from; and that no gift log line prints the reason.

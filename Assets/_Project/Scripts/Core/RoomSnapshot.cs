@@ -23,6 +23,12 @@ namespace AICompanion.Core
         /// <summary>The piece she uses or heads for (the slot's catalogue id; the v2 room reads on the bed or by the fireplace), or null.</summary>
         public string HerPiece;
 
+        /// <summary>Phase 4: the gifts standing in her room, in one line written when they change (<see cref="GiftKinds.Line"/>), or null.</summary>
+        public string GiftLine;
+
+        /// <summary>Phase 4: the gift the latest gift event is about (its catalogue entry, for its words).</summary>
+        public RoomPiece EventGift;
+
         /// <summary>Her bedtime by the room clock (<see cref="RoomBedtime"/>), for the model's room actions.</summary>
         public bool Night;
 
@@ -93,6 +99,9 @@ namespace AICompanion.Core
                 text.Append(' ').Append(recent);
             if (scene.InBed && scene.BedAsleep)
                 text.Append(' ').Append(StayAsleep);
+            // Phase 4: her gifts, when the line still fits in the word limit.
+            if (!string.IsNullOrEmpty(scene.GiftLine) && Words(text.ToString()) + Words(scene.GiftLine) + Words(Closing) <= MaxWords)
+                text.Append(' ').Append(scene.GiftLine);
             text.Append(' ').Append(Closing);
             return text.ToString();
         }
@@ -211,6 +220,11 @@ namespace AICompanion.Core
                     return "The user just got out of bed.";
                 case RoomEvent.MorningTogether:
                     return "It's morning, and you just woke up beside the user after sleeping together.";
+                case RoomEvent.GiftLoved:
+                case RoomEvent.GiftLiked:
+                case RoomEvent.GiftDisliked:
+                case RoomEvent.GiftMoved:
+                    return GiftKinds.Event(s.Event, s.EventGift);
                 default:
                     return string.Empty;
             }
