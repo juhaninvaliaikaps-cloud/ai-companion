@@ -39,7 +39,7 @@ The cabin, pack #1, is the reference: [`Assets/StreamingAssets/Packs/lapland-cab
 | `rhythm` | The home's day, each `{ "from": "07:00", "to": "09:00", "text" }`. | Times are `HH:mm`, and a stretch may run past midnight. Checked now, read from phase 3 (life in the home). |
 | `room` | Which room the home uses: `{ "layout", "catalog" }`, as Resources paths without the extension. | Both must exist. The cabin uses today's Her Room: `HerRoom/v2/room_shell` and `HerRoom/v2/room_catalog`. |
 | `framings` | The three framings' words (see below). | All three, once each. |
-| `pastMemory` | Her memory after she moves back to her own world. | Placeholders `{from}`, `{to}` and `{season}`. |
+| `pastMemory` | Her memory after she moves back to her own world. | Placeholders `{from}`, `{to}`, `{when}` and `{season}`. |
 | `returnMemory` | Her memory when she moves in again. | Placeholders `{first}` and `{day}`. |
 
 ### The three framings
@@ -73,6 +73,7 @@ Code fills these in. The model never writes a memory.
 | `{day}` | `framings[].memory`, `returnMemory` | The day of the move, e.g. "Dec 5". |
 | `{first}` | `returnMemory` | The day she first moved in. |
 | `{from}`, `{to}` | `pastMemory` | The day she first moved in, and the day she moved back. |
+| `{when}` | `pastMemory` | "from Dec 5 to Jan 20", or "on Dec 6" when it was one day. Prefer it to `{from}`/`{to}`. |
 | `{season}` | `pastMemory` | The season she moved in: winter, spring, summer or autumn. |
 
 A placeholder a field doesn't know is refused, so a typo can't reach her memory: `pack.json: framing 'moved-in' memory uses {dya}, which isn't known; use {day}`. The `label`, `now` and `past` fields take no placeholders.
@@ -90,7 +91,7 @@ Where you live now:
 This is true now, even where your description says you live somewhere else.
 ```
 
-- **Size:** the cabin's block is about 100 to 115 words, depending on the framing: about 140 tokens on the local model, measured in the JUH-279 player check (see docs/HER_ROOM.md).
+- **Size:** the cabin's block is about 100 to 115 words, depending on the framing: 127 to 138 tokens on the local 12B, measured in the JUH-279 player check (see docs/HER_ROOM.md).
 - **Routes:** it goes on both routes, local and cloud. It carries no private text.
 - **Her own world's lines:** the "Her own world" first-scene and away lines stay out while she lives at a home.
 

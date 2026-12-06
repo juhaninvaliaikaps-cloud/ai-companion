@@ -543,3 +543,43 @@ Run `Happi.exe --data-folder=<qa folder> -home-check <steps.txt>` (`HomeCheckToo
 - `say <text>`.
 
 The tool saves each transcript, the home block and her room memories next to the steps file, never in Player.log.
+
+### Player check results (2026-12-06, local 12B)
+
+This used the QA build, `--data-folder=E:\qa\juh279\data-home` and two synthetic personas, both original: Liisa, a marine biologist "who lives in an old white lighthouse on the coast of Brittany", and Noora, a barista in Helsinki. Your real profile's file times were the same before and after.
+
+**Token cost.** On `happi-gemma12b-heretic`, the block adds 138, 127 and 133 tokens (moved in, always, visiting). That's about 3% of the 4096 context. These are Ollama's own `prompt_eval_count`s, with and without the block.
+
+**Moved in.** Before the move, she said she lives in the lighthouse in Brittany.
+- After the move, in a new conversation:
+  - *Where do you live?* "I'm living here now, in this little spot in Lapland. … I used to live in an old lighthouse on the coast of Brittany, but the silence of the woods suits me quite well these days."
+  - *What can you see from your window?* Pines and snow, "different from the constant grey horizon of the Atlantic".
+  - *Do you miss your old place?* She misses the seals, "but I've grown fond of the quiet here".
+  - *Tell me about our home.* "That fireplace keeps the chill from the pines at bay."
+  - *Where will you sleep tonight?* Under heavy blankets, near the hearth.
+- She didn't flip back to the lighthouse in five turns.
+
+**Moved back.**
+- *Do you remember the cabin in Lapland?* "The frost on those windows is still vivid in my mind. It was a long way from these salt-sprayed rocks."
+- *Where do you live now?* The lighthouse in Brittany again.
+
+**Second persona.** Noora was asked *Have you ever lived with me at a cabin in Lapland?* She said "No, I haven't!" Her room memories are empty.
+
+**Always lived here** (moving in again continued the chapter: `MovedInAgain`, stays 2, one memory rewritten).
+- *Where do you live?* "This little log cabin in Finnish Lapland. It's a far cry from … my old lighthouse back in Brittany."
+- *Where did you grow up?* On the coast of Brittany.
+- She lives at the cabin, but she talks about the lighthouse as an old home she moved from, not as her past before a life "always" here. The location holds; the "always" framing is weaker on the 12B. Phase 2's reading, which rewrites her world, is the place to fix that.
+
+**Visiting.**
+- *Where are you right now?* "Right here in the cabin with you."
+- *How long are you staying?* "I haven't set a firm date yet."
+- *Where is your home?* "A white lighthouse on the rocky coast of Brittany."
+- This is the framing as intended.
+
+**Logs.** Player.log has the pack id, framing, stays and counts only. No prompt, block or memory text appears.
+
+**Found and fixed in the check.** Moving in and back on the same day read "from Dec 6 to Dec 6". `pastMemory` now has a `{when}` placeholder, "on Dec 6" or "from Dec 5 to Jan 20", and the cabin uses it.
+
+**Small things seen.**
+- Once she said "the bedroom", although the cabin is one room.
+- The prompt says what the room has, but not that there are no other rooms. Phase 4, which adds more places, settles this.

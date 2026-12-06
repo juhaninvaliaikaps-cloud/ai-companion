@@ -68,6 +68,6 @@
       "memory": "You came to stay with the user at the cabin in Lapland on {day}."
     }
   ],
-  "pastMemory": "You lived with the user at the cabin in Lapland from {from} to {to}: the {season} you spent together up north.",
+  "pastMemory": "You lived with the user at the cabin in Lapland {when}: the {season} you spent together up north.",
   "returnMemory": "You first moved in with the user at the cabin in Lapland on {first}, spent time away, and came back on {day}."
 }

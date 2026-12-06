@@ -165,7 +165,7 @@ namespace AICompanion.Tests.EditMode
             AssertRefused(m, "pack.json: framing 'moved-in' now uses {day}, which isn't known (it takes no placeholders)");
             m = Good();
             m.pastMemory = "From {start}.";
-            AssertRefused(m, "pack.json: pastMemory uses {start}, which isn't known; use {from}, {to}, {season}");
+            AssertRefused(m, "pack.json: pastMemory uses {start}, which isn't known; use {from}, {to}, {when}, {season}");
         }
 
         [Test]
@@ -323,6 +323,11 @@ namespace AICompanion.Tests.EditMode
             var left = state.MoveOut(Jan20.ToUniversalTime());
             Assert.AreEqual("You lived with the user at the cabin in Lapland from Dec 5 to Jan 20: the winter you spent together up north.",
                 HomeMemoryLine.For(left, cabin));
+
+            var sameDay = new HomeState();
+            sameDay.MoveIn(cabin.Id, HomeFramings.MovedIn, Dec5.ToUniversalTime());
+            Assert.AreEqual("You lived with the user at the cabin in Lapland on Dec 5: the winter you spent together up north.",
+                HomeMemoryLine.For(sameDay.MoveOut(Dec5.AddHours(2).ToUniversalTime()), cabin), "one day reads as one day");
 
             var again = state.MoveIn(cabin.Id, HomeFramings.MovedIn, Feb2.ToUniversalTime());
             Assert.AreEqual("You first moved in with the user at the cabin in Lapland on Dec 5, spent time away, and came back on Feb 2.",

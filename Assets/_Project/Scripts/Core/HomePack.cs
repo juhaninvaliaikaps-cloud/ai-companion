@@ -49,7 +49,7 @@ namespace AICompanion.Core
         public HomeRoom room = new HomeRoom();
         public HomeFraming[] framings = new HomeFraming[0];
 
-        /// <summary>Her memory once she moves back to her own world: placeholders {from}, {to}, {season}.</summary>
+        /// <summary>Her memory once she moves back to her own world: placeholders {from}, {to}, {when}, {season}.</summary>
         public string pastMemory = string.Empty;
 
         /// <summary>Her memory when she moves in again: placeholders {first}, {day}.</summary>
@@ -151,7 +151,8 @@ namespace AICompanion.Core
         /// <summary>The memory once she has moved back to her own world.</summary>
         public string PastMemory(DateTime from, DateTime to)
         {
-            return HomeText.Fill(Manifest.pastMemory, "from", HomeText.Day(from), "to", HomeText.Day(to), "season", HomeText.Season(from));
+            return HomeText.Fill(Manifest.pastMemory, "from", HomeText.Day(from), "to", HomeText.Day(to), "when", HomeText.Span(from, to),
+                "season", HomeText.Season(from));
         }
 
         /// <summary>The memory when she moves in again.</summary>
@@ -168,6 +169,12 @@ namespace AICompanion.Core
         public static string Day(DateTime when)
         {
             return when.ToString("MMM d", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>"from Dec 5 to Jan 20", or "on Dec 6" when it was one day.</summary>
+        public static string Span(DateTime from, DateTime to)
+        {
+            return from.Date == to.Date ? "on " + Day(to) : "from " + Day(from) + " to " + Day(to);
         }
 
         /// <summary>The season of a date, northern hemisphere: winter is December to February.</summary>
@@ -252,7 +259,7 @@ namespace AICompanion.Core
         public const int MaxDescriptionChars = 400;
 
         static readonly string[] FramingMemoryNames = { "day" };
-        static readonly string[] PastMemoryNames = { "from", "to", "season" };
+        static readonly string[] PastMemoryNames = { "from", "to", "when", "season" };
         static readonly string[] ReturnMemoryNames = { "first", "day" };
 
         /// <summary>Every pack folder under <paramref name="root"/>, sorted by folder name. A missing root gives none.</summary>
