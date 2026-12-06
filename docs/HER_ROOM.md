@@ -628,3 +628,18 @@ When the user moves her in, a reading rewrites the world part of her character s
   - A reading read or corrected in private mode, or saved in a private session, is marked `keepsLocal`. Its lines then go only into the local route's block (`HomeNow.ForRoute`), and its story is a private memory (`room-home-<pack>-story-private`). The cloud route gets the phase 1 block without it.
 - **Logs:** counts and flags only, for example `Home: move-in reading ready (framing moved-in, past 3, present 4, brought 2, ties 2, threads 1, story 412 characters, local only)`. Never her text.
 - **Tests:** `HomeReadingTests` covers parsing, caps, corrections, the block, routing, storage, the story memory, the request and the privacy routing.
+
+### The blind distinctness test
+
+Moving every persona into the same home mustn't flatten them into one voice. `HomeDistinctnessTool` measures it:
+
+```
+Happi.exe --data-folder=<qa folder> -home-distinctness <plan.json>
+```
+
+- **The plan** (`DistinctnessPlan`) names the pack and framing, 2 to 6 synthetic personas (ids start with `qa-`, so it never writes over a real persona) and up to 20 prompts.
+- **What it does:** each persona answers every prompt in a new conversation, in her own world. Then each gets the move-in reading and moves in with it, as **Save and move in** does. Then they answer the same prompts again.
+- **The judge** (`DistinctnessJudge`) runs on the local model only (`BlockCloud`, a cloud provider is refused). For each reply it sees every persona's card (her description and how she talks) and guesses who wrote it. Names are hidden as `___` in the cards and replies, and the card order rotates with each question (`PersonaDistinctness`).
+- **It passes** when the accuracy after the move is at most 15 points below the accuracy before. Chance is 1 in the number of personas.
+- **Output:** `distinctness.txt` (the result, every blinded reply and the judge's guess) and each `reading-<id>.json` go next to the plan. Player.log gets step kinds, counts and the scores only. The exit code is 0 for a pass, 1 for a fail, and 4 without `--data-folder`.
+- Use a fresh data folder for each run: a persona who already lives at the home is moved out first, but her old chapter and memories stay.
