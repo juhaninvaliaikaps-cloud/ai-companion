@@ -14,7 +14,7 @@ namespace AICompanion.Memory
     /// sources ask for inline [[mem:rN]] citations; on the local route the outgoing
     /// user message also gets a one-line reminder.
     /// </summary>
-    public sealed class MemoryChatProvider : IChatProvider
+    public sealed class MemoryChatProvider : IChatProvider, IChatContextSize
     {
         readonly IChatProvider _inner;
         readonly Func<MemoryStore> _store;
@@ -42,6 +42,16 @@ namespace AICompanion.Memory
         public string ProviderId
         {
             get { return _inner.ProviderId; }
+        }
+
+        /// <summary>JUH-288: the local Ollama context, forwarded through the memory decorator.</summary>
+        public int ContextTokens
+        {
+            get
+            {
+                var sized = _inner as IChatContextSize;
+                return sized != null ? sized.ContextTokens : OllamaChatProvider.DefaultContextTokens;
+            }
         }
 
         public string DisplayName
