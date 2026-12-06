@@ -1399,11 +1399,37 @@ namespace AICompanion.NewUI
                 Note(line);
         }
 
+        void LocalContextChoices()
+        {
+            Section("Local model size");
+            var size = LocalPromptProfile.Normalize(S.LocalContext);
+            Choice("Light (4096)", size == 4096, () =>
+            {
+                Change(s => s.LocalContext = 4096);
+                _rebuild = true;
+            });
+            Note("Light: faster, and works on smaller graphics cards. She remembers less of the conversation at once.");
+            Choice("Normal (8192)", size == 8192, () =>
+            {
+                Change(s => s.LocalContext = 8192);
+                _rebuild = true;
+            });
+            Note("Normal: the balanced default. Uses more graphics memory than Light.");
+            Choice("Large (16384)", size == 16384, () =>
+            {
+                Change(s => s.LocalContext = 16384);
+                _rebuild = true;
+            });
+            Note("Large: more room for her persona, memories and history, for strong graphics cards. Slower to start.");
+            Note("Takes effect on the next message. Ollama reloads the model once, so the first reply after a change is slower.");
+        }
+
         void BuildLocalOllama()
         {
             Section("Shared Ollama configuration");
             OllamaModelChoice("Local model", S.LocalModel, v => Change(s => s.LocalModel = v));
             LocalModelInUse();
+            LocalContextChoices();
             Field("Local address", S.LocalBaseUrl, false, v =>
             {
                 Change(s => s.LocalBaseUrl = v);

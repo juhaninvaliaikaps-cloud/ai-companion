@@ -177,6 +177,7 @@ namespace AICompanion.Settings
             chat.localModel = settings.LocalModel;
             chat.baseUrl = settings.BaseUrl;
             chat.localBaseUrl = settings.LocalBaseUrl;
+            chat.localContext = LocalPromptProfile.Normalize(settings.LocalContext);
             chat.privateEndpointType = settings.PrivateEndpointType;
             chat.privateBaseUrl = settings.PrivateBaseUrl;
             chat.privateModel = settings.PrivateModel;

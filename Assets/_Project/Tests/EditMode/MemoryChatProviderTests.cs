@@ -40,6 +40,35 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void MemoryCount_LimitsHowManyMemoriesTheRequestCarries()
+        {
+            // JUH-291: Light carries 5 memories, Normal keeps the default 8, Large carries 12.
+            for (var i = 0; i < 14; i++)
+                _store.AddFact("Likes coffee variety " + i, privateMode: false);
+            var provider = new MemoryChatProvider(new FakeProvider(ChatDefaults.LocalId), _store);
+
+            Assert.AreEqual(5, Carried(provider, 5));
+            Assert.AreEqual(MemoryStore.MaxSearchResults, Carried(provider, -1));
+            Assert.AreEqual(12, Carried(provider, 12));
+        }
+
+        static int Carried(MemoryChatProvider provider, int memoryCount)
+        {
+            var request = new ChatRequest
+            {
+                SystemPrompt = "Be kind.",
+                Messages = new List<ChatMessage> { new ChatMessage(ChatRole.User, "coffee") },
+                MemoryCount = memoryCount,
+            };
+            var prompt = provider.Enrich(request).SystemPrompt;
+            var count = 0;
+            for (var at = prompt.IndexOf("Likes coffee variety ", StringComparison.Ordinal); at >= 0;
+                 at = prompt.IndexOf("Likes coffee variety ", at + 1, StringComparison.Ordinal))
+                count++;
+            return count;
+        }
+
+        [Test]
         public void RecallTargets_RecheckThePersonaAndCurrentPrivacyAndDisappearAfterDeletion()
         {
             _store.AddFact("Prefers oat milk", privateMode: true);

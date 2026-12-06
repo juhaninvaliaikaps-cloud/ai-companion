@@ -200,11 +200,13 @@ namespace AICompanion.UI
             request = options != null && options.SingleTurn
                 ? BuildSingle(systemPrompt, temperature, maxTokens, text)
                 : BuildRequest(systemPrompt, temperature, maxTokens, includeLocalOnly,
-                    options != null ? options.MaxHistoryCharacters : -1);
+                    options != null ? options.MaxHistoryCharacters : -1,
+                    options != null ? options.MinHistoryMessages : -1);
             if (options != null)
             {
                 request.Image = options.Image;
                 request.BlockCloud = options.BlockCloud;
+                request.MemoryCount = options.MemoryCount;
             }
 
             var assistant = new ChatLine(ChatLineKind.Assistant, string.Empty, true);
@@ -401,6 +403,12 @@ namespace AICompanion.UI
         public ChatRequest BuildRequest(string systemPrompt, float temperature, int maxTokens, bool includeLocalOnly,
             int maxCharacters)
         {
+            return BuildRequest(systemPrompt, temperature, maxTokens, includeLocalOnly, maxCharacters, -1);
+        }
+
+        public ChatRequest BuildRequest(string systemPrompt, float temperature, int maxTokens, bool includeLocalOnly,
+            int maxCharacters, int minMessages)
+        {
             var messages = new List<ChatMessage>();
             List<KeyValuePair<string, IReadOnlyList<ChatMemoryLink>>> links = null;
             var first = Math.Max(0, HistoryStart);
@@ -423,7 +431,7 @@ namespace AICompanion.UI
 
             // JUH-288: keep the last four exchanges (8 messages) only for a budgeted local request.
             var limit = maxCharacters > 0 ? maxCharacters : _maxCharacters;
-            var minimum = maxCharacters > 0 ? 8 : 1;
+            var minimum = minMessages > 0 ? minMessages : (maxCharacters > 0 ? 8 : 1);
             while (messages.Count > _maxMessages ||
                    (messages.Count > minimum && Count(messages) > limit))
                 messages.RemoveAt(0);
