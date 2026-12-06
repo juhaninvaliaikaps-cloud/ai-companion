@@ -21,7 +21,7 @@ namespace AICompanion.Core
         {
             return string.IsNullOrEmpty(applicationData)
                 ? null
-                : Path.Combine(applicationData, ReactionVoiceCatalog.ProjectFolder, "personas");
+                : Path.Combine(applicationData, ReactionVoicePaths.ProjectFolder, "personas");
         }
 
         public static string PathFor(string personasFolder, string personaId)
