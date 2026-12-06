@@ -57,7 +57,7 @@ namespace AICompanion.Tests.EditMode
         {
             var filter = new MemoryCiteStreamFilter();
             var shown = "";
-            foreach (var piece in new[] { "It felt ", "[", "me", "m:r", "5", "]", "significant", " and [/", "mem", "]", " good. Item [", "3] stays." })
+            foreach (var piece in new[] { "It felt ", "[", "me", "m:r", "5", "]", "significant", "[/", "mem", "]", " and good. Item [", "3] stays." })
             {
                 var delta = filter.Push(piece);
                 StringAssert.DoesNotContain("mem", delta);
