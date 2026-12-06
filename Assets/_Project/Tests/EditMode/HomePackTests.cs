@@ -540,7 +540,7 @@ namespace AICompanion.Tests.EditMode
             // The refusal comes first in Start(), before the step file is read or anything is touched.
             var source = File.ReadAllText(Path.Combine(Application.dataPath, "_Project", "Scripts", "Settings", "HomeCheckTool.cs"));
             var start = source.Substring(source.IndexOf("IEnumerator Start()", StringComparison.Ordinal));
-            var guard = start.IndexOf("if (!MayRun())", StringComparison.Ordinal);
+            var guard = start.IndexOf("QaGuard.Require(", StringComparison.Ordinal);
             Assert.GreaterOrEqual(guard, 0);
             Assert.Less(guard, start.IndexOf("GetCommandLineArgs", StringComparison.Ordinal));
         }

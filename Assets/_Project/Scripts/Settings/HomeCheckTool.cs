@@ -39,15 +39,14 @@ namespace AICompanion.Settings
         /// </summary>
         public static bool MayRun()
         {
-            return UserDataFolder.IsOverridden;
+            return QaGuard.Allowed;
         }
 
         IEnumerator Start()
         {
-            if (!MayRun())
+            if (!QaGuard.Require("Home check"))
             {
-                Debug.LogError("Home check: refused, because it needs --data-folder=<folder> and never runs on the real profile.");
-                Application.Quit(4);
+                Application.Quit(QaGuard.RefusedExitCode);
                 yield break;
             }
 
