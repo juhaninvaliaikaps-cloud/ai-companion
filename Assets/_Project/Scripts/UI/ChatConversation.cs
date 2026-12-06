@@ -121,6 +121,20 @@ namespace AICompanion.UI
         /// <summary>How many messages and characters of history a request carries (JUH-129).</summary>
         public int MaxMessages => _maxMessages;
         public int MaxCharacters => _maxCharacters;
+        /// <summary>Characters in the request window before the budget pass.</summary>
+        public int EstimateWindowCharacters()
+        {
+            var total = 0;
+            for (var i = Math.Max(0, HistoryStart); i < _lines.Count; i++)
+            {
+                var line = _lines[i];
+                if (line == null || line.Kind == ChatLineKind.System || string.IsNullOrEmpty(line.Text))
+                    continue;
+                total += line.Text.Length;
+            }
+            return total;
+        }
+
         public bool IsBusy { get; private set; }
         public int Revision { get; private set; }
 
@@ -185,7 +199,8 @@ namespace AICompanion.UI
             var includeLocalOnly = options == null || !options.OmitLocalOnly;
             request = options != null && options.SingleTurn
                 ? BuildSingle(systemPrompt, temperature, maxTokens, text)
-                : BuildRequest(systemPrompt, temperature, maxTokens, includeLocalOnly);
+                : BuildRequest(systemPrompt, temperature, maxTokens, includeLocalOnly,
+                    options != null ? options.MaxHistoryCharacters : -1);
             if (options != null)
             {
                 request.Image = options.Image;
@@ -380,6 +395,12 @@ namespace AICompanion.UI
         /// <param name="includeLocalOnly">False on a cloud send, so adult interaction lines stay on this machine.</param>
         public ChatRequest BuildRequest(string systemPrompt, float temperature, int maxTokens, bool includeLocalOnly)
         {
+            return BuildRequest(systemPrompt, temperature, maxTokens, includeLocalOnly, -1);
+        }
+
+        public ChatRequest BuildRequest(string systemPrompt, float temperature, int maxTokens, bool includeLocalOnly,
+            int maxCharacters)
+        {
             var messages = new List<ChatMessage>();
             List<KeyValuePair<string, IReadOnlyList<ChatMemoryLink>>> links = null;
             var first = Math.Max(0, HistoryStart);
@@ -400,7 +421,11 @@ namespace AICompanion.UI
                 }
             }
 
-            while (messages.Count > _maxMessages || (messages.Count > 1 && Count(messages) > _maxCharacters))
+            // JUH-288: keep the last four exchanges (8 messages) only for a budgeted local request.
+            var limit = maxCharacters > 0 ? maxCharacters : _maxCharacters;
+            var minimum = maxCharacters > 0 ? 8 : 1;
+            while (messages.Count > _maxMessages ||
+                   (messages.Count > minimum && Count(messages) > limit))
                 messages.RemoveAt(0);
 
             var request = new ChatRequest
@@ -907,3 +932,5 @@ namespace AICompanion.UI
         }
     }
 }
+
+

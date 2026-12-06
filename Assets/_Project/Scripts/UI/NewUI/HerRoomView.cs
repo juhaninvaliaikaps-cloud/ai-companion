@@ -148,6 +148,11 @@ namespace AICompanion.NewUI
         float _loggedEventAt = -1f;
         // JUH-250: sleeping together (the scene's UI and flow are in HerRoomBed).
         HerRoomBed _bed;
+        /// <summary>JUH-288: the view's current bed state, for the animation situation.</summary>
+        public bool InBed => _bed != null && _bed.InBed;
+
+        /// <summary>JUH-288: true while she is asleep beside the player.</summary>
+        public bool Asleep => _bed != null && _bed.Scene != null && _bed.Scene.Asleep;
         bool _bedOfferPending;
         float _sayUntil;
         string _said;
@@ -2740,3 +2745,4 @@ namespace AICompanion.NewUI
         }
     }
 }
+
