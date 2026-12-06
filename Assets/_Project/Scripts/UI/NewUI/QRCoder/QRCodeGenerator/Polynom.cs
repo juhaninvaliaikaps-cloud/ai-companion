@@ -148,7 +148,7 @@ public partial class QRCodeGenerator
 
         /// <summary>
         /// Returns a string that represents the polynomial in standard algebraic notation.
-        /// Example output: "a^2*x^3 + a^5*x^1 + a^3*x^0", which represents the polynomial 2xÂ³ + 5x + 3.
+        /// Example output: "a^2*x^3 + a^5*x^1 + a^3*x^0", which represents the polynomial 2x³ + 5x + 3.
         /// </summary>
         public override string ToString()
         {
