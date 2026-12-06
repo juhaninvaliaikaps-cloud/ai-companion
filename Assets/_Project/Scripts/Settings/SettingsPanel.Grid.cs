@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AICompanion.Core;
 
 namespace AICompanion.Settings
 {
