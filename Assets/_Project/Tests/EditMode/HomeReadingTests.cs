@@ -51,7 +51,7 @@ namespace AICompanion.Tests.EditMode
   ""where"": [""The user's home is a lighthouse on a rocky coast."", ""It has a round room at the top with a lamp.""],
   ""places"": [{ ""id"": ""lamp-room"", ""name"": ""the lamp room"" }],
   ""rhythm"": [{ ""from"": ""06:00"", ""to"": ""08:00"", ""text"": ""Mornings watching the ships go by."" }],
-  ""room"": { ""layout"": """", ""catalog"": """" },
+  ""room"": { ""layout"": ""Test/LighthouseLayout"", ""catalog"": ""Test/LighthouseCatalog"" },
   ""framings"": [
     { ""id"": ""moved-in"", ""label"": ""Came aboard"", ""description"": ""She leaves her world and keeps the lamp with you."", ""now"": ""You live here with the user now."", ""past"": ""Your description is your past."", ""memory"": ""You came to the lighthouse on {day}."" },
     { ""id"": ""always"", ""label"": ""Always the keeper"", ""description"": ""She has always kept this lamp."", ""now"": ""You have always lived here."", ""past"": ""Your description is long ago."", ""memory"": ""You live at the lighthouse."" },
