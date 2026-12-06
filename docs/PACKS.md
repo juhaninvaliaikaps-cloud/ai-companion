@@ -88,11 +88,13 @@ While she lives at a home, code builds this block and puts it last in the chat p
 Where you live now:
 <the where lines>
 <framing now> <framing past>
+<her move-in reading, when there is one: Your past: … Your life here: … What you brought with you: … Your old world: … Going on here: …>
 This is true now, even where your description says you live somewhere else.
 ```
 
 - **Size:** the cabin's block is about 100 to 115 words, depending on the framing: 127 to 138 tokens on the local 12B, measured in the JUH-279 player check (see docs/HER_ROOM.md).
-- **Routes:** it goes on both routes, local and cloud. It carries no private text.
+- **Routes:** it goes on both routes, local and cloud. It carries no private text: a move-in reading made in private mode goes only into the local route's block.
+- **The move-in reading (phase 2):** when she moves in, a reading rewrites her world for the home (docs/HER_ROOM.md). Its request uses only the pack's words: `name`, the `where` lines, the rhythm, and the chosen framing's `label` and `description`. A pack needs no extra fields for it, so write those lines as the place she will live in, not as instructions.
 - **Her own world's lines:** the "Her own world" first-scene and away lines stay out while she lives at a home.
 
 ### Memories

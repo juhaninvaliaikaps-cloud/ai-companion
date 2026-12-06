@@ -69,7 +69,7 @@ namespace AICompanion.UI
             var request = new ChatRequest
             {
                 Image = image,
-                SystemPrompt = PersonaPrompt(false) + "\n\n" + (gameText ?? string.Empty) + "\n" + IntimateBoundaries.PromptLine(false),
+                SystemPrompt = PersonaPromptFor(false, false, false) + "\n\n" + (gameText ?? string.Empty) + "\n" + IntimateBoundaries.PromptLine(false),
                 Messages = new List<ChatMessage> { new ChatMessage(ChatRole.User, turn ?? string.Empty) },
                 Temperature = temperature,
                 MaxTokens = maxTokens,

@@ -439,7 +439,7 @@ namespace AICompanion.Tests.EditMode
             var start = source.IndexOf("string PersonaPrompt(", StringComparison.Ordinal);
             var end = source.IndexOf("bool ConversationIsEmpty()", start, StringComparison.Ordinal);
             var body = source.Substring(start, end - start);
-            StringAssert.Contains("return HomeNow.Append(prompt);", body);
+            StringAssert.Contains("return HomeNow.Append(prompt, localRoute);", body);
             StringAssert.Contains("if (!HomeNow.LivesAtHome)\n                prompt = WorldPromptNow.Append(", body.Replace("\r\n", "\n"));
         }
 

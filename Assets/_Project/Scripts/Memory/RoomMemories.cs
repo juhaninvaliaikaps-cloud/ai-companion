@@ -117,6 +117,51 @@ namespace AICompanion.Memory
         }
 
         public const string HomeKeyPrefix = "home-";
+        public const string StorySuffix = "-story";
+
+        /// <summary>
+        /// JUH-279 phase 2: her move-in story (<c>room-home-&lt;pack&gt;-story</c>), her first memory at the home, from
+        /// the move-in reading the user saved. Unlike the other room lines it is model text the user approved. A new
+        /// reading replaces it; its privacy follows the reading (<paramref name="privateReading"/>), so a story read
+        /// or corrected locally is a private memory and never reaches a cloud prompt.
+        /// </summary>
+        public static RoomMemoryResult RecordHomeStory(MemoryStore store, string packId, string story, bool privateReading, DateTime now)
+        {
+            var result = new RoomMemoryResult { Private = privateReading };
+            if (store == null || string.IsNullOrEmpty(packId))
+                return result;
+            var key = HomeKeyPrefix + packId + StorySuffix;
+            if (string.IsNullOrWhiteSpace(story))
+            {
+                // The user cleared the story: an earlier one mustn't stay behind as her memory.
+                if (store.Delete(IdFor(key, false)) | store.Delete(IdFor(key, true)))
+                {
+                    result.Change = RoomMemoryChange.Updated;
+                    store.Save();
+                }
+
+                result.RoomTotal = Count(store);
+                return result;
+            }
+
+            var text = story.Trim();
+            var same = Find(store, IdFor(key, privateReading));
+            if (same != null && same.text == text)
+            {
+                result.Change = RoomMemoryChange.Unchanged;
+                result.RoomTotal = Count(store);
+                return result;
+            }
+
+            var removed = store.Delete(IdFor(key, false)) | store.Delete(IdFor(key, true));
+            var added = NewEntry(IdFor(key, privateReading), text, privateReading, now);
+            var stored = store.AddEntry(added) == added;
+            result.Change = stored ? (removed ? RoomMemoryChange.Updated : RoomMemoryChange.Added) : RoomMemoryChange.Unchanged;
+            if (stored || removed)
+                store.Save();
+            result.RoomTotal = Count(store);
+            return result;
+        }
 
         static RoomMemoryChange RecordGift(MemoryStore store, MemoryEntry entry, string key, RoomMoment moment, bool privateSession, DateTime now)
         {
