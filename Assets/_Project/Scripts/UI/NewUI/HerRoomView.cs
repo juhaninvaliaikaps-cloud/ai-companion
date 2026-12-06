@@ -218,6 +218,13 @@ namespace AICompanion.NewUI
             if (!string.IsNullOrEmpty(shots))
             {
                 var scene = SceneName(args);
+                // The scenes move her, sit the player down and write memories and gifts: QA data folders only.
+                if (scene.Length > 0 && !QaGuard.Require("Her room scene " + scene))
+                {
+                    Application.Quit(QaGuard.RefusedExitCode);
+                    return;
+                }
+
                 StartCoroutine(scene == "sit" ? TakeSitShots(shots) : scene == "invite" ? TakeInviteShots(shots) : scene == "bed" ? TakeBedShots(shots) : scene == "gift" || scene == "place" ? TakePlaceShots(shots) : scene == "memory" ? TakeMemoryShots(shots) : TakeShots(shots));
             }
         }

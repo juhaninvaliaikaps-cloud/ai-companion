@@ -300,7 +300,7 @@ The first playable test of the Her Room vision: open the room, sit on the rug, a
 - If bedtime starts while she is finishing up, walking over or sitting beside him, bedtime wins: she goes to bed (the routine's night branch).
 - Right-click requests stay refused at night, as before. Sleeping together and waking her are phase 3 (JUH-175).
 
-**Player check:** `--ribbon-ui --room-shots=<folder> --room-scene=sit` opens the room at 15:00 and seats the player on the rug the way a click does. It saves a frame every half second (`sit-NNN-<step>.png`) while she decides and walks over. He stays seated to show there's no new roll, gets up, and sits again, until she has come over once and one approach has been cancelled. Then at 23:00 he sits at her bedtime. Each step logs the snapshot the next chat turn would carry.
+**Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=sit` opens the room at 15:00 and seats the player on the rug the way a click does. It saves a frame every half second (`sit-NNN-<step>.png`) while she decides and walks over. He stays seated to show there's no new roll, gets up, and sits again, until she has come over once and one approach has been cancelled. Then at 23:00 he sits at her bedtime. Each step logs the snapshot the next chat turn would carry.
 
 **In the player (2026-11-29):** `docs/images/juh-250-she-comes-over.gif` (he sits on the rug, she leaves the piano, walks over and sits beside him) and `docs/images/juh-250-moments.png` (top left she came over; top right she stayed: she had just got up from the rug and stands where she is; bottom left he got up while she walked over, so she stopped; bottom right at 23:00 she stays asleep). At affection 79 (chance 0.81) she came over in three of four sit-downs, with one roll each.
 
@@ -328,7 +328,7 @@ The chat model can choose one room action, `sit_near_you`: the user says "come s
 
 **The live check** (`tools/temperament-live/run_room_live.py`, synthetic persona and chats only; results in `tools/temperament-live/results/juh250-*`). It runs the production snapshot and offer (PromptLines `room:<scene>`) on the cloud model and the local 12B. A blind judge reads each reply against the true room state and the real furniture list. The production parser reads her tag (PromptLines `--room-tags`). The numbers are in the PR and in Linear JUH-250.
 
-**Player check:** `--ribbon-ui --room-shots=<folder> --room-scene=invite`.
+**Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=invite`.
 - At 15:00 she reads on her pouf, and he sits on the rug until she decides to stay.
 - A recorded reply from the live check, which chose `sit_near_you`, then goes through the room's own path (tag, request, check, walk). The model call itself is measured by the live check, not here.
 - The same reply then arrives after he got up (dropped, and the snapshot says she missed him), and once more at her bedtime (dropped).
@@ -379,7 +379,7 @@ Cuddling and holding hands in her bed, the lights low. Sharing a bed isn't 18+. 
   - and the bonus: +2 familiarity (`RelationshipKeeper.AwardFamiliarity`) and a happy mood cue.
 - Reopening the same night, or again that morning, gives nothing.
 
-**Player check:** `--ribbon-ui --room-shots=<folder> --room-scene=bed`.
+**Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=bed`. Every `--room-scene` refuses to run without `--data-folder` (see docs/TESTING.md).
 - At 22:40 she goes to bed.
 - He asks at the bedside. If the profile is below 80 affection, the hook asks again as if it were 85, in memory only.
 - They settle; he holds her hand; she drifts off; "goodnight" and "OK" leave her asleep; "HAPPI, WAKE UP!" wakes her; she drifts off again; "Wake her gently" wakes her; he lets go and gets up.
