@@ -150,7 +150,7 @@ namespace AICompanion.Settings
                         var now = DateTime.UtcNow;
                         var privateSession = settings.CurrentSettings.PrivateMode;
                         // As her arrival does (PisaraReadingKeeper): one of her threads first, else a moment at the home.
-                        var away = WorldMemory.ResolveThread(store, hours * 3600d, UnityEngine.Random.value, now, true);
+                        var away = WorldMemory.ResolveThread(store, hours * 3600d, UnityEngine.Random.value, now, privateSession);
                         var kind = "thread";
                         if (!away.Happened)
                         {

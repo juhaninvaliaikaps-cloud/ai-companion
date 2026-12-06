@@ -41,6 +41,12 @@ The cabin, pack #1, is the reference: [`Assets/StreamingAssets/Packs/lapland-cab
 | `framings` | The three framings' words (see below). | All three, once each. |
 | `pastMemory` | Her memory after she moves back to her own world. | Placeholders `{from}`, `{to}`, `{when}` and `{season}`. |
 | `returnMemory` | Her memory when she moves in again. | Placeholders `{first}` and `{day}`. |
+| `coordinates` | Optional `[latitude, longitude]` of the home (phase 3). | Latitude -90 to 90, longitude -180 to 180. It decides the season's hemisphere and polar night and day. Without it, the room's latitude setting. |
+| `seasons` | Optional "Now at home" line per season: `{ "winter", "spring", "summer", "autumn" }`. | Each at most 240 characters. An empty one says nothing. |
+| `daylight` | Optional lines for `{ "polarNight", "polarDay" }`. | Each at most 240 characters. Shown only on those days at the home's latitude. |
+| `events` | Optional things that happen at the home on their own (see Life in the home). | Unique ids; known names; `chance` more than 0 and at most 1; `minHours` 1 or more and `maxHours` at least `minHours`; `gapDays` 0 or more; a `line`. |
+| `needs` | Optional things the home slowly runs out of. | Unique ids; a `name`; `perDay` 0 to 1 per season; `low` between 0 and 1; a `lowLine`; an `action` with both `label` and `line`, or neither. |
+| `away` | Optional small things she did at the home while the user was away. | Unique ids; known season names; a `text`. |
 
 ### The three framings
 
@@ -119,6 +125,33 @@ This is true now, even where your description says you live somewhere else.
 - **She can't live in a locked pack:** if she already lives at one, she is in her own world until it's owned again. Her saved choice is kept.
 - **Art ships in the base build:** `room` points at Resources paths, which are built into the app. A pack folder carries only `pack.json`, never its own art. So every pack's art ships in the base build, and ownership only unlocks it. This is the usual Steam setup: the content is in the base depot, and the DLC unlocks it. A pack whose art isn't in the build is refused ("room catalog '...' wasn't found"). Loading art from a pack folder would be a new feature, and later phases mustn't assume it.
 
+## Life in the home (phase 3)
+
+All of this is optional: a pack without these fields works as in phases 1 and 2. Every line is the pack's text; code only checks a fixed set of facts, so a pack can't run code or ask for anything else.
+
+**The facts code knows** (`HomeFacts`): the season (from the date and the hemisphere), the daylight (`normal`, `polarNight` or `polarDay`, from the same sunrise and sunset the room's light uses), and the part of the day (`night` 22–6, `morning` 6–10, `day` 10–18, `evening` 18–22).
+
+```json
+"events": [
+  { "id": "northern-lights", "seasons": ["autumn", "winter"], "partOfDay": ["night", "evening"], "daylight": [],
+    "chance": 0.25, "minHours": 2, "maxHours": 4, "gapDays": 1,
+    "line": "The northern lights are out over the lake.",
+    "memory": "You watched the northern lights with the user on {day}.", "effect": "" }
+],
+"needs": [
+  { "id": "firewood", "name": "firewood", "perDay": { "winter": 0.15, "spring": 0.08, "summer": 0, "autumn": 0.1 }, "low": 0.3,
+    "lowLine": "The woodpile by the door is getting small.",
+    "action": { "label": "Chop firewood", "line": "*User chops a fresh stack of firewood and piles it by the door.*" } }
+],
+"away": [ { "id": "bird-feeder", "seasons": ["winter"], "text": "You filled the bird feeder and watched the bullfinches." } ]
+```
+
+- **Events:** each event rolls once per local day, the first time its conditions hold that day. An empty list means "any". The roll is seeded from the pack id, the event id and the date, so a restart doesn't roll again. At most one event is active at a time. It lasts `minHours` to `maxHours`, then can't start again for `gapDays`. `memory` (placeholder `{day}`, written "Dec 21") is her memory of it, the first time she is there for it. `effect` is an id for later art (a window overlay); phase 3 is text only and ignores it.
+- **Needs are atmosphere, never nagging.** A need drains by season, and time away counts for at most 3 days. Below `low`, its `lowLine` goes into the block for 2 hours once a day, with a rule that she mentions it only if it fits and never asks the user to do anything. Nothing else ever happens: no penalty, no mood change. The `action` is a button on the Home card; pressing it fills the need and sends its `line` to her as an interaction line, so write it as `*User …*`. The "Home needs" setting (on by default) turns needs off: they stand still and say nothing.
+- **Away moments:** when the user comes back after at least 4 hours and none of her open threads turns out, she may have done one of the `away` moments that fits the season, never the same one twice running.
+- **Shared house:** the events, needs and last away moment belong to the house, shared by every persona who lives there, in one encrypted `homeworld-<pack id>.json`. Her memories of them are hers alone.
+- **The block:** a "Now at home:" line after her reading's lines and before the closing rule: the season, the polar night or day line, the active event, and the need line while it shows. Under the Light local profile (a 4096-token local context) the need line is dropped first, then the daylight line, so at most two lines stay.
+
 ## Checklist for a new pack
 
 1. Copy `Packs/lapland-cabin/` to a new folder and rename the folder to your pack's id.
@@ -127,4 +160,5 @@ This is true now, even where your description says you live somewhere else.
 4. Word all three framings, including their memory lines.
 5. Point `room` at the room your pack uses.
 6. Start the app and read Player.log. "packs N found, 0 refused" means it loaded. A refused pack has a `pack.json: ...` line that says what to fix.
-7. To check a pack without starting the app, run the EditMode test `HomePackTests.Cabin_IsPackOne_AndPassesItsChecks_WithItsRoomFound` with your folder in place of the cabin's.
+7. Optional (phase 3): add `coordinates`, the `seasons` and `daylight` lines, `events`, `needs` and `away` moments. Write every line in the second person, as the home now, and the need's action line as `*User …*`.
+8. To check a pack without starting the app, run the EditMode test `HomePackTests.Cabin_IsPackOne_AndPassesItsChecks_WithItsRoomFound` with your folder in place of the cabin's.
