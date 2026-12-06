@@ -601,6 +601,19 @@ namespace AICompanion.Settings
             return Provider(default(PisaraModelChoice), true);
         }
 
+        /// <summary>
+        /// JUH-279 phase 2: the model for the move-in reading. It follows the chat provider; it never uses the separate
+        /// Pisara cloud service, because the JUH-126 exception covers only her description reading. In private mode or
+        /// with the 18+ gate open (<paramref name="keepsLocal"/>) it is the local model or the private server only.
+        /// </summary>
+        public IChatProvider HomeReadingProvider(out bool keepsLocal, out string readBy)
+        {
+            var privacy = GetComponent<IPrivacyMode>();
+            keepsLocal = IntimateExpressions.KeepsLocal(privacy != null && privacy.PrivateMode);
+            readBy = ReadBy(default(PisaraModelChoice), keepsLocal);
+            return Provider(default(PisaraModelChoice), keepsLocal);
+        }
+
         /// <summary>The persona's display name, for the readings that run after this one.</summary>
         public string NameFor(string personaId)
         {

@@ -132,6 +132,7 @@ Living together writes one memory per home through the same path (`RoomMemories.
   - Moving in again rewrites it to continue the chapter.
 - **Privacy:** like a gift, it keeps the privacy it was first written in.
 - **Per persona:** each persona has her own store, so another persona never knows.
+- **The move-in story (phase 2):** the move-in reading's short story, after the user previews and corrects it, is her first memory at the home: `room-home-<pack id>-story` (`RoomMemories.RecordHomeStory`). Unlike the other room lines it is model text the user approved. A new reading replaces it. It's private (`-story-private`) when the reading was read or corrected in private mode or saved in a private session, so it never reaches a cloud request.
 
 ### Review fixes on the timeline (JUH-134)
 

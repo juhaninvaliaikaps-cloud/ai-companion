@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using AICompanion.Core;
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace AICompanion.NewUI.Wheel
 {
@@ -103,8 +105,39 @@ namespace AICompanion.NewUI.Wheel
         /// <summary>JUH-279: the user moves her back to her own world.</summary>
         public Action MoveOut;
 
+        /// <summary>JUH-279 phase 2: true when moving in again can reuse a saved reading (pack id, framing id).</summary>
+        public Func<string, string, bool> HasSavedReading;
+
+        /// <summary>JUH-279 phase 2: starts the move-in reading (pack id, framing id); the callback gets the draft or why there is none.</summary>
+        public Action<string, string, Action<HomeReading, string>> ReadHome;
+
+        /// <summary>JUH-279 phase 2: drops a reading that is still running.</summary>
+        public Action CancelHomeRead;
+
+        /// <summary>
+        /// JUH-279 phase 2: moves her in with the reading the user accepted (pack id, framing id, reading). False when the
+        /// move was refused (her description changed, or the home isn't available): the preview then keeps the draft.
+        /// </summary>
+        public Func<string, string, HomeReading, bool> MoveInWithReading;
+
+        /// <summary>JUH-279 phase 2: true while a correction must keep the reading local (private mode or the 18+ gate).</summary>
+        public Func<bool> HomeKeepsLocalNow;
+
+        enum HomeStage
+        {
+            Pick,
+            Reading,
+            Preview,
+            Failed,
+        }
+
         string _homePick = string.Empty;
         string _homeFraming = HomeFramings.Default;
+        HomeStage _homeStage = HomeStage.Pick;
+        HomeReading _homeDraft;
+        string _homeFailure = string.Empty;
+        string _homeNote = string.Empty;
+        int _homeReadId;
 
         static readonly Color HomeTint = new Color32(255, 186, 120, 255);
 
@@ -168,6 +201,37 @@ namespace AICompanion.NewUI.Wheel
                 return;
             }
 
+            if (_homeStage == HomeStage.Reading)
+            {
+                HomeLine("Reading her new life here…", true);
+                HomeLine("Her past, her days here, what she brings and how she stays in touch. Nothing changes until you save it.", false);
+                HomeButton("Cancel", CancelHome);
+                return;
+            }
+
+            if (_homeStage == HomeStage.Preview && _homeDraft != null)
+            {
+                HomePreview(pack);
+                return;
+            }
+
+            if (_homeStage == HomeStage.Failed)
+            {
+                HomeLine("The reading didn't work", true);
+                HomeLine(_homeFailure, false);
+                HomeButton("Try again", () => StartHomeReading(pack.Id, _homeFraming));
+                var failedPack = pack.Id;
+                HomeButton("Move in without the reading", () =>
+                {
+                    var framingId = _homeFraming;
+                    ResetHomeFlow();
+                    MoveIn?.Invoke(failedPack, framingId);
+                    RefreshHome();
+                });
+                HomeButton("Cancel", CancelHome);
+                return;
+            }
+
             // The framing is chosen before anything is written: moved in is preselected.
             HomeLine("How does she come to live here?", true);
             ProfileHomeFraming chosen = null;
@@ -187,18 +251,193 @@ namespace AICompanion.NewUI.Wheel
             if (chosen != null)
                 HomeLine(chosen.Description, false);
             var packId = pack.Id;
-            HomeButton("Move in", () =>
+            var reuse = HasSavedReading != null && HasSavedReading(packId, _homeFraming);
+            if (reuse)
+                HomeLine("Her move-in reading from before is kept, so she moves straight back in.", false);
+            HomeButton(reuse || ReadHome == null ? "Move in" : "Move in...", () =>
             {
                 var framingId = _homeFraming;
-                _homePick = string.Empty;
-                MoveIn?.Invoke(packId, framingId);
+                if (reuse || ReadHome == null)
+                {
+                    ResetHomeFlow();
+                    MoveIn?.Invoke(packId, framingId);
+                    RefreshHome();
+                    return;
+                }
+
+                // JUH-279 phase 2: read her new life first; nothing is written until the user saves the preview.
+                StartHomeReading(packId, framingId);
+            });
+            HomeButton("Cancel", CancelHome);
+        }
+
+        void StartHomeReading(string packId, string framingId)
+        {
+            _homeStage = HomeStage.Reading;
+            _homeDraft = null;
+            _homeFailure = string.Empty;
+            _homeNote = string.Empty;
+            var id = ++_homeReadId;
+            Rebuild(_ribbon ? _content.anchoredPosition.y : 0f);
+            ReadHome?.Invoke(packId, framingId, (reading, failure) =>
+            {
+                // A reading the user cancelled or started again reports nothing.
+                if (id != _homeReadId || _homeStage != HomeStage.Reading || _homePick != packId)
+                    return;
+                _homeDraft = reading;
+                _homeFailure = string.IsNullOrEmpty(failure) ? "No model answered." : failure;
+                _homeStage = reading != null ? HomeStage.Preview : HomeStage.Failed;
+                if (Visible)
+                    Rebuild(_ribbon ? _content.anchoredPosition.y : 0f);
+            });
+        }
+
+        /// <summary>Cancel at any point: the reading is dropped and she stays as she was.</summary>
+        void CancelHome()
+        {
+            if (_homeStage == HomeStage.Reading)
+                CancelHomeRead?.Invoke();
+            ResetHomeFlow();
+            Rebuild(_ribbon ? _content.anchoredPosition.y : 0f);
+        }
+
+        void ResetHomeFlow()
+        {
+            _homeReadId++;
+            _homePick = string.Empty;
+            _homeStage = HomeStage.Pick;
+            _homeDraft = null;
+            _homeFailure = string.Empty;
+            _homeNote = string.Empty;
+        }
+
+        /// <summary>
+        /// JUH-279 phase 2: the reading as the user sees it before saving. Every line is an editable field: clearing
+        /// one removes it, and the empty field under a section adds one. Save moves her in with it; Read again asks the
+        /// model again; Cancel drops it and she stays as she was.
+        /// </summary>
+        void HomePreview(ProfileHomePack pack)
+        {
+            HomeLine("Her new life here", true);
+            HomeLine("Read it, and correct anything that isn't her. Her personality and voice don't change.", false);
+            HomeSection("Her past", HomeReadingSection.Past);
+            HomeSection("Her life here", HomeReadingSection.Present);
+            HomeSection("What she brought", HomeReadingSection.Brought);
+            HomeSection("Her old world", HomeReadingSection.Ties);
+            HomeSection("Going on here", HomeReadingSection.Threads);
+            HomeLine("How it began (her first memory here)", true);
+            HomeField(_homeDraft.story, true, text => HomeReadingCorrections.SetStory(_homeDraft, text, KeepsLocalNow()));
+            if (_homeDraft.keepsLocal)
+                HomeLine("This stays on this PC: it was read or corrected in private mode or with 18+ open.", false);
+
+            if (_homeNote.Length > 0)
+                HomeLine(_homeNote, false);
+
+            var packId = pack.Id;
+            HomeButton("Save and move in", () =>
+            {
+                var moved = MoveInWithReading != null && MoveInWithReading(packId, _homeFraming, _homeDraft);
+                if (!moved)
+                {
+                    // Refused: keep her corrected draft on screen, and say why.
+                    _homeNote = "She couldn't move in with this reading: her description changed, or this home isn't available now. "
+                        + "Read again, or cancel.";
+                    Rebuild(_ribbon ? _content.anchoredPosition.y : 0f);
+                    return;
+                }
+
+                ResetHomeFlow();
                 RefreshHome();
             });
-            HomeButton("Cancel", () =>
+            HomeButton("Read again", () => StartHomeReading(packId, _homeFraming));
+            HomeButton("Cancel", CancelHome);
+        }
+
+        void HomeSection(string title, HomeReadingSection section)
+        {
+            HomeLine(title, true);
+            var count = section == HomeReadingSection.Threads
+                ? (_homeDraft.threads != null ? _homeDraft.threads.Count : 0)
+                : _homeDraft.Lines(section).Count;
+            for (var i = 0; i < count; i++)
             {
-                _homePick = string.Empty;
+                var index = i;
+                var text = section == HomeReadingSection.Threads ? _homeDraft.threads[i].text : _homeDraft.Lines(section)[i];
+                HomeField(text, false, value =>
+                {
+                    var removed = string.IsNullOrWhiteSpace(value);
+                    if (HomeReadingCorrections.SetLine(_homeDraft, section, index, value, KeepsLocalNow()) && removed)
+                        RebuildLater();
+                });
+            }
+
+            if (count < HomeReading.Max(section))
+            {
+                HomeField(string.Empty, false, value =>
+                {
+                    if (HomeReadingCorrections.AddLine(_homeDraft, section, value, KeepsLocalNow()))
+                        RebuildLater();
+                }, "Add a line…");
+            }
+        }
+
+        bool KeepsLocalNow()
+        {
+            return HomeKeepsLocalNow == null || HomeKeepsLocalNow();
+        }
+
+        bool _homeRebuildPending;
+
+        /// <summary>A line was added or removed: rebuild on the next frame, after the field has finished its own event.</summary>
+        void RebuildLater()
+        {
+            _homeRebuildPending = true;
+        }
+
+        /// <summary>Called every frame by the host while the panel shows.</summary>
+        public void Tick()
+        {
+            UpdateHome();
+        }
+
+        /// <summary>True while a text field on this panel has the keyboard.</summary>
+        public bool Typing
+        {
+            get
+            {
+                var events = EventSystem.current;
+                var selected = events != null ? events.currentSelectedGameObject : null;
+                if (selected == null || !selected.transform.IsChildOf(_root))
+                    return false;
+                var field = selected.GetComponent<TMP_InputField>();
+                return field != null && field.isFocused;
+            }
+        }
+
+        /// <summary>Applies a pending rebuild from a Home field.</summary>
+        void UpdateHome()
+        {
+            if (!_homeRebuildPending)
+                return;
+            _homeRebuildPending = false;
+            if (Visible)
                 Rebuild(_ribbon ? _content.anchoredPosition.y : 0f);
-            });
+        }
+
+        void HomeField(string text, bool story, Action<string> onEdit, string placeholder = "")
+        {
+            var x = _ribbon ? WorldTextX : Pad;
+            var width = _ribbon ? WorldTextWidth : TextWidth;
+            var height = (story ? 118f : 52f) * _scale;
+            var field = HappiUiKit.Input(_content, story ? "Home story" : "Home line", placeholder, 13f * _scale, false);
+            field.lineType = TMP_InputField.LineType.MultiLineSubmit;
+            field.characterLimit = story ? HomeReading.MaxStoryLength : HomeReading.MaxLineLength;
+            if (field.textComponent != null)
+                field.textComponent.textWrappingMode = TextWrappingModes.Normal;
+            field.SetTextWithoutNotify(text ?? string.Empty);
+            field.onEndEdit.AddListener(value => onEdit(value));
+            HappiUiKit.Place((RectTransform)field.transform, x, _y, width, height);
+            _y += height + Gap * 0.5f;
         }
 
         /// <summary>After a move: gather the data again (her home and memories changed), then rebuild.</summary>

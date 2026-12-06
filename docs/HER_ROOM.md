@@ -602,3 +602,44 @@ This used the QA build, `--data-folder=E:\qa\juh279\data-home` and two synthetic
 **Small things seen.**
 - Once she said "the bedroom", although the cabin is one room.
 - The prompt says what the room has, but not that there are no other rooms. Phase 4, which adds more places, settles this.
+
+## The move-in reading (JUH-279 phase 2)
+
+When the user moves her in, a reading rewrites the world part of her character sheet for that home. Her persona, temperament and voice stay as they are: the reading only says where her life is now.
+
+- **What it writes** (`HomeReading`, Core):
+  - her past, kept as past (up to 4 lines);
+  - her life here: her days, routines and place in the home (up to 5);
+  - what she brought with her (up to 3);
+  - her ties to her old world (up to 3);
+  - what's going on here: open threads at the home (up to 2);
+  - a short move-in story, saved as her first memory there.
+- **How it reads** (`HomeReader`, AI): one request with her name, her description, up to 8 backstory facts from her Pisara sheet, the home's name, where lines and rhythm, and the chosen framing's label and description. All the words about the home come from the pack (`HomeReadingPrompt.Input`); the engine never names a home. The model answers in JSON, and `HomeReading.Parse` reads it, cuts each line to 200 characters and each section to its cap, and refuses an answer with nothing in it.
+- **Preview and corrections** (`ProfilePanel.Home.cs`): after the user picks a framing and presses "Move in...", the card shows "Reading her new life here…" with **Cancel**. Then it shows each section, one editable line per entry plus "Add a line…" under the cap, and the story.
+  - Emptying a line removes it (`HomeReadingCorrections`).
+  - **Save and move in** saves the corrected reading and moves her in. If the move is refused (her description changed, or the home is no longer available), the draft stays on screen with the reason.
+  - **Read again** reads a new draft. **Cancel** drops the draft: nothing was saved, so she stays as she was.
+  - If the reading fails, the card offers **Try again**, **Move in without the reading** (the phase 1 block only) and **Cancel**.
+- **Storage:** the reading is part of the home's chapter (`HomeChapter.reading`) in her encrypted `home-<persona>.json`, so wipe and export already cover it. Moving back to her own world keeps it with the chapter as her past. Moving in again with the same framing reuses it without a new read ("Her move-in reading from before is kept…"); a different framing gets a new reading. A reading saved for another persona's description is refused.
+- **In chat:** the reading's sections go into the "where you live" block, after the framing line and before the closing rule (`HomePrompt.Block(pack, framing, reading)`). The cabin's block with a full reading stays under 3600 characters. The story isn't in the block: it's a room memory (`room-home-<pack>-story`), recalled like any memory.
+- **Privacy:**
+  - The reading follows the chat provider (`PisaraReadingKeeper.HomeReadingProvider`), never the Pisara cloud service. In private mode or with the 18+ gate open it runs on the local model only, and the request carries `BlockCloud`. The JUH-126 cloud exception covers only the Pisara character-sheet reading, not this one.
+  - The request is built gate-closed (`IntimateBoundaries.PromptLine(false)`) and with `NoMemory`.
+  - A reading read or corrected in private mode, or saved in a private session, is marked `keepsLocal`. Its lines then go only into the local route's block (`HomeNow.Append(prompt, localRoute)`, chosen as `ChatPanel.PersonaPromptFor` builds each request: chat, screen looks and game lines), and its story is a private memory (`room-home-<pack>-story-private`). The cloud route gets the phase 1 block without it.
+- **Logs:** counts and flags only, for example `Home: move-in reading ready (framing moved-in, past 3, present 4, brought 2, ties 2, threads 1, story 412 characters, local only)`. Never her text.
+- **Tests:** `HomeReadingTests` covers parsing, caps, corrections, the block, routing, storage, the story memory, the request and the privacy routing.
+
+### The blind distinctness test
+
+Moving every persona into the same home mustn't flatten them into one voice. `HomeDistinctnessTool` measures it:
+
+```
+Happi.exe --data-folder=<qa folder> -home-distinctness <plan.json>
+```
+
+- **The plan** (`DistinctnessPlan`) names the pack and framing, 2 to 6 synthetic personas (ids start with `qa-`, so it never writes over a real persona) and up to 20 prompts.
+- **What it does:** each persona answers every prompt in a new conversation, in her own world. Then each gets the move-in reading and moves in with it, as **Save and move in** does. Then they answer the same prompts again.
+- **The judge** (`DistinctnessJudge`) runs on the local model only (`BlockCloud`, a cloud provider is refused). For each reply it sees every persona's card (her description and how she talks) and guesses who wrote it. Names are hidden as `___` in the cards and replies, and the card order rotates with each question (`PersonaDistinctness`).
+- **It passes** when the accuracy after the move is at most 15 points below the accuracy before. Chance is 1 in the number of personas.
+- **Output:** `distinctness.txt` (the result, every blinded reply and the judge's guess) and each `reading-<id>.json` go next to the plan. Player.log gets step kinds, counts and the scores only. The exit code is 0 for a pass, 1 for a fail, and 4 without `--data-folder`.
+- Use a fresh data folder for each run: a persona who already lives at the home is moved out first, but her old chapter and memories stay.

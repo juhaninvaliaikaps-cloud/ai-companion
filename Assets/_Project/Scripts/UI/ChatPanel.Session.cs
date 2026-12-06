@@ -54,6 +54,17 @@ namespace AICompanion.UI
         /// </summary>
         string PersonaPrompt(bool chatMessage, bool interaction = false)
         {
+            return PersonaPromptFor(chatMessage, interaction, false);
+        }
+
+        /// <summary>
+        /// <see cref="PersonaPrompt"/> for the route the request goes on. JUH-279 phase 2: on the local route the home
+        /// block is <see cref="HomeNow.LocalBlock"/>, which also carries a local-only move-in reading; every other route
+        /// gets the shared block. The block is chosen here, while the prompt is built, so nothing added after it can
+        /// lose her reading.
+        /// </summary>
+        string PersonaPromptFor(bool chatMessage, bool interaction, bool localRoute)
+        {
             var prompt = CompanionMoodPrompt.AppendCurrent(settings != null ? settings.systemPrompt : string.Empty);
             // JUH-171: how she carries herself, from her temperament sliders, so a mood or the
             // relationship line colours her manner instead of replacing it. Only until the voice
@@ -82,8 +93,8 @@ namespace AICompanion.UI
             prompt = VoiceNow.Append(prompt);
             prompt = chatMessage && !interaction ? PersonaMannerNow.AppendConversation(prompt) : prompt;
             // JUH-279: where she lives, last, so it wins over her description's location without rewriting it.
-            // No private text: it goes on both routes, like her other persona settings.
-            return HomeNow.Append(prompt);
+            // The shared block has no private text; a local-only reading goes only into the local route's block.
+            return HomeNow.Append(prompt, localRoute);
         }
 
         bool ConversationIsEmpty()
