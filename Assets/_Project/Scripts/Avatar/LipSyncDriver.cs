@@ -60,6 +60,7 @@ namespace AICompanion.Avatar
         bool _vrmWarned;
         bool _vrmKeysReady;
         bool _proxyKeysReady;
+        float _testSpeechUntil;
         ExpressionKey _aa;
         ExpressionKey _ih;
         ExpressionKey _ou;
@@ -95,8 +96,14 @@ namespace AICompanion.Avatar
         public void Bind(GameObject instance)
         {
             _instance = instance;
+            _testSpeechUntil = 0f;
             _logged = null;
             Select(instance);
+        }
+
+        internal void TestSpeech()
+        {
+            _testSpeechUntil = Time.unscaledTime + 2f;
         }
 
         void OnEnable()
@@ -124,7 +131,7 @@ namespace AICompanion.Avatar
             {
                 viseme = LipSyncMath.Estimate(_spectrum, HzPerBin(), rms, tuning.SilenceThreshold);
             }
-            else if (TalkingWithoutAudio())
+            else if (TalkingWithoutAudio() || Time.unscaledTime < _testSpeechUntil)
             {
                 // With no TTS key there is no audio to analyse. Open and close the mouth at a
                 // speech-like rate so talking reads from the face alone, over any body clip.
