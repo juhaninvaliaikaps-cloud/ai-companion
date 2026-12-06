@@ -196,6 +196,7 @@ namespace AICompanion.NewUI.VisualNovel
                 script = VnScript.Empty;
 
             var segments = script.Segments;
+            var restart = final && Reconcile(segments);
             for (var i = _segments.Count; i < segments.Count; i++)
             {
                 _segments.Add(segments[i]);
@@ -206,6 +207,14 @@ namespace AICompanion.NewUI.VisualNovel
             {
                 _final = true;
                 _trailing = script.TrailingCues;
+            }
+
+            if (restart && !_showAll)
+            {
+                // The line being read became her spoken words: start it again, voiced.
+                Start(_current);
+                HandleEnd();
+                return;
             }
 
             if (_showAll)
@@ -226,6 +235,45 @@ namespace AICompanion.NewUI.VisualNovel
                 Start(_current + 1);
 
             HandleEnd();
+        }
+
+        /// <summary>
+        /// JUH-287: the finished reply may differ from the lines shown while it streamed, when an
+        /// all-italic reply turns its spoken sentences into speech lines. Lines already finished
+        /// stay as they were. A line not started yet, or the current line while it is only being
+        /// read (not voiced), takes the final version. Returns true when the current line changed
+        /// and must start again.
+        /// </summary>
+        bool Reconcile(IReadOnlyList<VnSegment> segments)
+        {
+            var overlap = Math.Min(_segments.Count, segments.Count);
+            var from = -1;
+            for (var i = 0; i < overlap; i++)
+            {
+                if (_segments[i].Kind != segments[i].Kind || !string.Equals(_segments[i].Text, segments[i].Text, StringComparison.Ordinal))
+                {
+                    from = i;
+                    break;
+                }
+            }
+
+            if (from < 0)
+                return false;
+            if (_showAll || from < _current || (from == _current && _state != LineState.Reading))
+                return false;
+
+            if (_prefetched >= from)
+                StopVoice();
+            var currentFired = _current >= 0 && _current < _fired.Count && _fired[_current];
+            _segments.RemoveRange(from, _segments.Count - from);
+            _fired.RemoveRange(from, _fired.Count - from);
+            for (var i = from; i < segments.Count; i++)
+            {
+                _segments.Add(segments[i]);
+                _fired.Add(i == _current && currentFired);
+            }
+
+            return from == _current && _current >= 0 && _current < _segments.Count;
         }
 
         public void Tick(float deltaTime)
