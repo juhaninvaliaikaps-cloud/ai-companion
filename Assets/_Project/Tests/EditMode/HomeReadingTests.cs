@@ -367,8 +367,9 @@ namespace AICompanion.Tests.EditMode
             Assert.IsTrue(local.BlockCloud);
             Assert.IsTrue(local.NoMemory, "the reading is not her talking");
             StringAssert.Contains(IntimateBoundaries.PromptLine(false), local.SystemPrompt);
-            if (IntimateBoundaries.PromptLine(true) != IntimateBoundaries.PromptLine(false))
-                StringAssert.DoesNotContain(IntimateBoundaries.PromptLine(true), local.SystemPrompt);
+            var open = IntimateBoundaries.PromptLine(true);
+            if (!string.IsNullOrEmpty(open) && open != IntimateBoundaries.PromptLine(false))
+                StringAssert.DoesNotContain(open, local.SystemPrompt);
 
             var shared = HomeReader.BuildRequest("Mira", "Mira keeps a lighthouse.", null, Lighthouse(), HomeFramings.MovedIn, false);
             Assert.IsFalse(shared.BlockCloud, "in public mode it follows the chat provider");
