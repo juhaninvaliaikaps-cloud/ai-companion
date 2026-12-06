@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -381,7 +381,7 @@ namespace AICompanion.NewUI
             titleRect.anchoredPosition = new Vector2(26f, 0f);
             titleRect.sizeDelta = new Vector2(-70f, TitleHeight);
 
-            var close = HappiUiKit.Button(_frame, "Close her room", "Ã—", HappiTheme.Current.FontTitle, Close);
+            var close = HappiUiKit.Button(_frame, "Close her room", "×", HappiTheme.Current.FontTitle, Close);
             close.Rect.anchorMin = close.Rect.anchorMax = new Vector2(1f, 1f);
             close.Rect.pivot = new Vector2(1f, 1f);
             close.Rect.anchoredPosition = new Vector2(-6f, -5f);
