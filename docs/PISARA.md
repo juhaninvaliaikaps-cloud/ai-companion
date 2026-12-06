@@ -490,7 +490,7 @@ While you chat, small pieces float up beside her head when a landing moves the r
 - **Scene text is green** (JUH-174): the first scene and "While you were away" notes (`ChatLineTag.Scene`) are drawn in a soft green, in italics. Notes in a history saved before JUH-174 are recognised by how they start.
 - **Off**: nothing shows while **Show relationship changes while chatting** (`showRelationshipFeedback`, Settings → Chat → Replies) or **Relationship changes** is off.
 - **The landing reminder**: the local model wrote the cue tag but never `landed=`, so nothing landed. While relationship changes are on, the reminder on the newest user message (`LandingEvents.TurnReminder`) has `landed` in its example and lists the words.
-- **Checking it without typing**: `Happi.exe -allowmulti -newui -pisara-chat <file>` sends each line of the file through the real chat and saves two window screenshots after each reply, next to the file.
+- **Checking it without typing**: `Happi.exe --data-folder=<folder> -allowmulti -newui -pisara-chat <file>` sends each line of the file through the real chat and saves two window screenshots after each reply, next to the file.
 
 ### Her secrets (JUH-123)
 
