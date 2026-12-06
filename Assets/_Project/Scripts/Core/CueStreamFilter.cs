@@ -40,17 +40,26 @@ namespace AICompanion.Core
                 _raw.Append(piece);
             }
 
-            return TakeNew(AnimationCueParser.VisiblePrefix(_raw.ToString()));
+            var visible = AnimationCueParser.VisiblePrefix(_raw.ToString());
+            visible = AnimationCueParser.HoldLooseHeat(visible, out _);
+            return TakeNew(visible);
         }
 
         public string Flush()
         {
             var result = AnimationCueParser.Parse(_raw.ToString());
+            var text = result.Text;
+            var heat = AnimationCueParser.StripLooseHeat(ref text);
             Cue = result.Cue;
+            if (heat != DesireHeat.None && Cue.Heat == DesireHeat.None)
+            {
+                Cue = new AnimationCue(Cue.Emotion, Cue.Intensity, Cue.Gesture, Cue.Direction,
+                    Cue.EmotionField, Cue.Reaction, Cue.Landed, Cue.Secret, heat, Cue.Memory, Cue.Memory2);
+            }
             Status = result.Status;
-            Text = result.Text;
+            Text = text;
             RawTag = result.RawTag;
-            return TakeNew(result.Text);
+            return TakeNew(text);
         }
 
         string TakeNew(string visible)

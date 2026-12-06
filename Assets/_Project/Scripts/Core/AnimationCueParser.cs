@@ -185,6 +185,28 @@ namespace AICompanion.Core
         }
 
         /// <summary>
+        /// Streaming version: strip complete bare heat lines, and hold an unfinished
+        /// trailing line that could still become one. The held tail is released by the
+        /// caller on flush, where <see cref="StripLooseHeat"/> handles an exact line.
+        /// </summary>
+        public static string HoldLooseHeat(string text, out DesireHeat heat)
+        {
+            heat = DesireHeat.None;
+            if (string.IsNullOrEmpty(text))
+                return string.Empty;
+
+            var cut = text.LastIndexOf('\n');
+            var complete = cut >= 0 ? text.Substring(0, cut + 1) : string.Empty;
+            var tail = cut >= 0 ? text.Substring(cut + 1) : text;
+            heat = StripLooseHeat(ref complete);
+
+            var probe = tail.TrimStart();
+            var couldBeHeat = probe.StartsWith("heat", StringComparison.OrdinalIgnoreCase)
+                || probe.StartsWith("hea", StringComparison.OrdinalIgnoreCase);
+            return couldBeHeat ? complete : complete + tail;
+        }
+
+        /// <summary>
         /// Lowercase letters, digits, and underscores only. Anything else is dropped,
         /// so a gesture value can never carry markup into a lookup.
         /// </summary>
