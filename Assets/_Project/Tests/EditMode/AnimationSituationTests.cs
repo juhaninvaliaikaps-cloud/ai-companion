@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
+using AICompanion.AI;
 using AICompanion.AnimationDirector;
 using AICompanion.Core;
 using NUnit.Framework;
@@ -126,6 +127,59 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void VideoReactionLine_IsUnder600ForEachSituation()
+        {
+            var catalog = Catalog();
+            AvatarReactionCatalog.Set(
+                new[] { "happy", "sad", "shy", "flustered", "laugh", "wave", "kiss", "strip", "naked_idle" },
+                new[] { "strip", "naked_idle" });
+            try
+            {
+                var situations = new[]
+                {
+                    Situation(AnimationAvatarMode.VideoAvatar),
+                    Situation(AnimationAvatarMode.VideoAvatar, AnimationLocation.HerRoom),
+                    Situation(AnimationAvatarMode.VideoAvatar, scene: AnimationScene.BedOrAsleep),
+                    Situation(AnimationAvatarMode.VideoAvatar, scene: AnimationScene.Intimate, gate: true),
+                };
+                foreach (var situation in situations)
+                {
+                    var ids = new HashSet<string>(
+                        catalog.SelectEntries(situation, true, true).Select(e => e.id));
+                    var line = AvatarReactionCatalog.PromptLine(situation, true, ids);
+                    Assert.Less(line.Length, 600, situation.SetName + " reaction line");
+                }
+            }
+            finally
+            {
+                AvatarReactionCatalog.Clear();
+            }
+        }
+
+        [Test]
+        public void Budget_FitsA4kWorstCaseWithAVideoPrompt()
+        {
+            var plan = AnimationPromptBudget.Plan(
+                personaOwnCharacters: 6000,
+                personaExtraCharacters: 6000,
+                coreCharacters: 1800,
+                locationCharacters: 900,
+                moodCharacters: 500,
+                historyCharacters: 10000,
+                contextTokens: 4096,
+                replyTokens: 512);
+            Assert.IsTrue(plan.Fits);
+            Assert.LessOrEqual(Total(plan, 6000, 1800, 900, 500),
+                AnimationPromptBudget.MaxCharacters(4096, 512));
+        }
+
+        [Test]
+        public void OllamaContext_IsReadFromTheProviderConfig()
+        {
+            var provider = new OllamaChatProvider(new OllamaProviderConfig { ContextTokens = 4096 });
+            Assert.AreEqual(4096, provider.ContextTokens);
+        }
+        [Test]
         public void Budget_TrimsMoodThenLocationThenHistoryThenPersonaExtras()
         {
             var limit = AnimationPromptBudget.MaxCharacters();
@@ -173,6 +227,7 @@ namespace AICompanion.Tests.EditMode
         }
     }
 }
+
 
 
 

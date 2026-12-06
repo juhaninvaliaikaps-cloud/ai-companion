@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using System.Collections.Generic;
 using AICompanion.Core;
 using UnityEngine;
 
@@ -99,7 +100,19 @@ namespace AICompanion.AnimationDirector
                 text.Append("\n\n");
             }
 
-            var reactions = AvatarReactionCatalog.PromptLine();
+            string reactions;
+            if (local && catalog != null)
+            {
+                var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var selected = catalog.SelectEntries(situation, includeMood, includeLocation);
+                for (var i = 0; i < selected.Count; i++)
+                    ids.Add(selected[i].id);
+                reactions = AvatarReactionCatalog.PromptLine(situation, true, ids);
+            }
+            else
+            {
+                reactions = AvatarReactionCatalog.PromptLine();
+            }
             if (reactions.Length > 0)
                 text.Append(reactions).Append('\n');
             var adultClips = AdultSceneCatalog.PromptLine();
@@ -415,3 +428,4 @@ namespace AICompanion.AnimationDirector
         }
     }
 }
+

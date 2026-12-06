@@ -219,6 +219,48 @@ namespace AICompanion.Core
             }
         }
 
+        /// <summary>
+        /// JUH-288: local prompt line for the reaction names that match this situation.
+        /// The video avatar names are filtered through the same animation sets as the
+        /// 3D clip list; each surviving name is one short "- id" line.
+        /// </summary>
+        public static string PromptLine(AnimationSituation situation, bool local,
+            ICollection<string> allowedIds)
+        {
+            if (!local)
+                return PromptLine();
+
+            var names = new List<string>();
+            for (var i = 0; i < _names.Count; i++)
+            {
+                var name = _names[i];
+                if (string.IsNullOrWhiteSpace(name))
+                    continue;
+                if (allowedIds != null && allowedIds.Count > 0 && !allowedIds.Contains(name))
+                    continue;
+                if (IsAdult(name) && !situation.GateOpen)
+                    continue;
+                names.Add(name);
+            }
+            if (situation.GateOpen)
+            {
+                for (var i = 0; i < _adultNames.Count; i++)
+                {
+                    var name = _adultNames[i];
+                    if (!_names.Contains(name) || names.Contains(name))
+                        continue;
+                    names.Add(name);
+                }
+            }
+            if (names.Count == 0)
+                return string.Empty;
+
+            var text = new StringBuilder();
+            text.Append("Video reactions (add reaction=\"name\"):");
+            for (var i = 0; i < names.Count; i++)
+                text.Append('\n').Append("- ").Append(names[i]);
+            return text.ToString();
+        }
         /// <summary>The prompt line for the current list, or empty when there is none.</summary>
         public static string PromptLine()
         {
@@ -316,3 +358,4 @@ namespace AICompanion.Core
         }
     }
 }
+

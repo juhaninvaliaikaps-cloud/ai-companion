@@ -601,7 +601,8 @@ namespace AICompanion.UI
             var prompt = DirectorPrompt.Append(personaPrompt, suffix);
             // JUH-288: if the full situation set alone is too large, drop its mood and location extras.
             if (localRoute && director != null &&
-                prompt.Length > AnimationPromptBudget.MaxCharacters())
+                prompt.Length > AnimationPromptBudget.MaxCharacters(ProviderContextTokens(provider),
+                    settings != null ? settings.maxTokens : ChatDefaults.MaxTokens))
             {
                 suffix = director.SystemPromptSuffixFor(true, false, false);
                 prompt = DirectorPrompt.Append(personaPrompt, suffix);
@@ -705,7 +706,8 @@ namespace AICompanion.UI
             };
             if (localRoute)
             {
-                var historyRoom = AnimationPromptBudget.MaxCharacters() - prompt.Length;
+                var historyRoom = AnimationPromptBudget.MaxCharacters(ProviderContextTokens(provider),
+                    maxTokens) - prompt.Length;
                 options.MaxHistoryCharacters = Math.Max(0, historyRoom);
             }
 
@@ -803,6 +805,14 @@ namespace AICompanion.UI
             };
         }
 
+        /// <summary>JUH-288: the real context of the provider that will answer, or the default.</summary>
+        static int ProviderContextTokens(IChatProvider provider)
+        {
+            var sized = provider as IChatContextSize;
+            return sized != null && sized.ContextTokens > 0
+                ? sized.ContextTokens
+                : AnimationPromptBudget.ContextTokens;
+        }
         string DirectorSuffix()
         {
             var director = GetComponent<Director>();
@@ -1872,4 +1882,5 @@ namespace AICompanion.UI
         }
     }
 }
+
 
