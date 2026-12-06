@@ -195,7 +195,7 @@ The player can sit on the rug, the pouf and the desk chair (he has a sit pose). 
 **Her routine (`RoomRoutine`)** This replaces the random stroll.
 - After a 6–14 s pause she picks an activity, or a stroll, by weight:
   - **Time of day:** mornings lean to the window and the wardrobe, days to the PC and her hobby, evenings to reading and sitting.
-  - **Mood:** happy means hobby, sad means window, sleepy means sitting and reading, and so on. Intimate counts as Content: 18+ stays out of the room.
+  - **Mood:** happy means hobby, sad means window, sleepy means sitting and reading, intimate means staying close and lounging, and so on. Intimate is only shown while the 18+ gate is open (JUH-280: 18+ follows the gate).
   - **What she just did:** that gets one fifth of its weight.
   - **The player's spot:** nothing the player is using.
 - She walks to the slot, does it for its time, then gets up. If the walk ends short of the slot, she gives up on it.
@@ -258,7 +258,7 @@ Clicking the floor or an arrow key ends his use. The bed is left out for him unt
 - `HerRoomNow.Window` carries the room frame in screen pixels (bottom-left origin) while it is open.
 
 **Her speech bubble**
-- The chat view publishes the line she is saying (`HerRoomNow.Say`). That's only spoken lines (no narration or thoughts), and nothing while the 18+ gate is open: 18+ stays out of the room.
+- The chat view publishes the line she is saying (`HerRoomNow.Say`). That's only spoken lines (no narration or thoughts). With the 18+ gate open they show too: the bubble is on this PC only (JUH-280).
 - The room draws it in a Ribbon-style bubble over her head, kept inside the room and following her as she moves.
 - Lines over 140 characters are cut at a word (`RoomChatDock.BubbleText`).
 - The text and size are set only when the line changes.
@@ -274,7 +274,7 @@ The first playable test of the Her Room vision: open the room, sit on the rug, a
 - **Never saved in history.** It rides on the turn reminder (`ChatExchange.TurnReminder`), which is added to the newest user message of the request only, not to the transcript, the next request's history or memory. Each turn gets the state as it is now.
 - **Only while the room is open.** The first turn after it closes carries none (`HerRoomNow.Reset` clears the scene).
 - **It follows the chat's route.** In private mode the chat goes to the local model (or the private Custom server), and the snapshot goes with it. A private send that would reach the cloud carries none (`PrivateChatRouting.IsCloud`).
-- **Not on an 18+ turn** (an adult interaction line, or while the 18+ gate is open): 18+ stays out of the room, and the room stays out of 18+ chat.
+- **18+ turns carry it too** (an adult interaction line, or while the 18+ gate is open): the room is part of her world in 18+ chat as well (JUH-280, Jussi: 18+ follows the gate, nothing more). An 18+ turn is always local; as a backstop it never carries the snapshot to the cloud, even with a stale private flag.
 - The view publishes the scene every frame as a struct (`HerRoomNow.Scene`, no allocation); `ChatPanel.TrySend` builds the text once per send and logs its length.
 
 **A place beside you**
@@ -283,7 +283,7 @@ The first playable test of the Her Room vision: open the room, sit on the rug, a
 - Her routine never picks it (its weight is 0); only `RoomRoutine.Join` starts it, and a right-click request can't. A click on the rug is still the player's spot.
 
 **One decision per moment (`RoomNotice`, Core)**
-- When the player sits down on the rug or the red hearth cushion, she decides once whether she comes over. The chance is 0.5 at affection 0, moves by up to ±0.4 across the affection range (−100 to 100, from `RelationshipKeeper`), and is moved by her mood: Affectionate +0.25, Happy +0.15, Sleepy +0.05, Sad −0.05, Flustered and Anxious −0.1, Annoyed −0.3, and Intimate counts as Content. It stays between 0.05 and 0.95.
+- When the player sits down on the rug or the red hearth cushion, she decides once whether she comes over. The chance is 0.5 at affection 0, moves by up to ±0.4 across the affection range (−100 to 100, from `RelationshipKeeper`), and is moved by her mood: Affectionate +0.25, Happy +0.15, Sleepy +0.05, Sad −0.05, Flustered and Anxious −0.1, Annoyed −0.3, and Intimate +0.3 (only shown while the 18+ gate is open, JUH-280). It stays between 0.05 and 0.95.
 - **If she comes**, she finishes up first (2–5 s if she was doing something, 0.5–1.5 s if not), then walks over and sits beside him until he gets up.
 - **If she stays**, that's the decision for this moment. There's no new roll while he stays seated, even if her mood changes.
 - **If he gets up** before she sits down, the approach is cancelled: she stops where she is. If he gets up after she sat down, she lingers 4–8 s and then gets up.
@@ -310,7 +310,7 @@ The first playable test of the Her Room vision: open the room, sit on the rug, a
 
 The chat model can choose one room action, `sit_near_you`: the user says "come sit with me" and she walks over. Code drives the room. The model only picks from this menu, and code checks the choice and carries it out (`RoomModelActions`, Core).
 
-**When it's offered.** `RoomModelActions.Offered` offers the action only on a turn that carries the room snapshot, and only when it could work right now: he is sitting on the rug or the red hearth cushion, she isn't already beside him or on her way, and it isn't her bedtime. Because it needs the snapshot, it is never offered while the room is closed, on an 18+ turn, on a private send to the cloud, or on an interaction line (an avatar touch). The offer rides on the turn reminder after the snapshot, so it's never saved in history:
+**When it's offered.** `RoomModelActions.Offered` offers the action only on a turn that carries the room snapshot, and only when it could work right now: he is sitting on the rug or the red hearth cushion, she isn't already beside him or on her way, and it isn't her bedtime. Because it needs the snapshot, it is never offered while the room is closed, on a private or 18+ send to the cloud, or on an interaction line (an avatar touch). The offer rides on the turn reminder after the snapshot, so it's never saved in history:
 > (Room action: if the user asks you to come and sit with them and you want to, put room="sit_near_you" inside your cue tag, like <animation emotion="happy" room="sit_near_you" />, and the game walks you over. If you'd rather stay, leave it out and give a reason that fits what you are doing.)
 
 **How she chooses: one call, the action in the cue tag.** She writes `room="sit_near_you"` in the cue tag at the start of her reply. The chat reads it from the raw tag (`ChatExchange.LastCueTag`, `RoomModelActions.FromTag`); the tag never shows. An unknown attribute doesn't break the cue.
@@ -339,13 +339,13 @@ The chat model can choose one room action, `sit_near_you`: the user says "come s
 
 ## Sleeping together (JUH-250 / JUH-175)
 
-Cuddling and holding hands in her bed, the lights low. Nothing sexual: 18+ stays out of the room. The rules are in Core (`RoomBed.cs`, `RoomMorning.cs`); the room's buttons, the pillow-level view and its fades are in `HerRoomBed` (NewUI), which `HerRoomView` ticks with a few small hooks.
+Cuddling and holding hands in her bed, the lights low. Sharing a bed isn't 18+. With the 18+ gate open (private mode, local model), the chat in bed may go further, like any 18+ chat (JUH-280); 18+ bed art is a separate task. The rules are in Core (`RoomBed.cs`, `RoomMorning.cs`); the room's buttons, the pillow-level view and its fades are in `HerRoomBed` (NewUI), which `HerRoomView` ticks with a few small hooks.
 
 **Asking**
 - A left click on her bed takes him to its side (tile (3, 2) in the v2 room), where **Sleep together** shows. Walking away hides it.
 - Code decides (`SleepTogether.Ask`), so it works on every model:
   - She has to be in love with him: affection 80 or more (the in-love band, JUH-190).
-  - She can still say no when she's annoyed or anxious. Intimate counts as Content.
+  - She can still say no when she's annoyed or anxious. Intimate is a yes too.
   - A no shows in her bubble for a few seconds ("Not yet... we're not that close." / "Not tonight. I'm not in the mood."), and the next chat turn's snapshot says why, so she can say more.
 - It works by day (a nap together) and at night. At night she is usually asleep in bed already; she stirs and makes room.
 

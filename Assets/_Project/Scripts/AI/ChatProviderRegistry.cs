@@ -86,7 +86,7 @@ namespace AICompanion.AI
                     Model = localModel,
                     TimeoutSeconds = localTimeout,
                     Transport = transport,
-                    ContextTokens = 4096,
+                    ContextTokens = 8192,
                 })
                 : new OpenAiCompatibleChatProvider(new OpenAiProviderConfig
                 {

@@ -8,7 +8,8 @@ namespace AICompanion.Core
     /// walks to its slot, does it for a while and gets up. At night she sleeps in her bed until
     /// morning. The player can ask her to do something. Plain logic: the view ticks it every
     /// frame and walks her when it hands back a tile.
-    /// 18+ stays out of the room: the Intimate mood counts as Content here.
+    /// The Intimate mood (only shown while the 18+ gate is open, <see cref="CompanionMoodNow.Effective"/>)
+    /// keeps her close and lounging, like a stronger Affectionate (JUH-280: 18+ follows the gate).
     /// </summary>
     public sealed class RoomRoutine
     {
@@ -319,7 +320,12 @@ namespace AICompanion.Core
                     Scale(weights, RoomActivity.Hobby, 0.3f);
                     Scale(weights, RoomActivity.None, 0.5f);
                     break;
-                // Content, and Intimate: 18+ stays out of the room.
+                case CompanionMood.Intimate:
+                    Scale(weights, RoomActivity.Sit, 2.5f);
+                    Scale(weights, RoomActivity.UsePc, 0.5f);
+                    Scale(weights, RoomActivity.Hobby, 0.5f);
+                    break;
+                // Content: the hour decides.
             }
 
             if (last != RoomActivity.None)

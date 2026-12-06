@@ -122,7 +122,7 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
-        public void Snapshot_ForTurn_OnlyWhileTheRoomIsOpen_FollowsTheRoute_AndStaysOutOf18Plus()
+        public void Snapshot_ForTurn_OnlyWhileTheRoomIsOpen_FollowsTheRoute_AndGoesWith18PlusLocally()
         {
             var scene = Scene(RoomActivity.Read, RoomActivity.None, new RoomTile(8, 4), new RoomTile(5, 7));
 
@@ -134,8 +134,10 @@ namespace AICompanion.Tests.EditMode
             Assert.IsEmpty(RoomSnapshot.ForTurn(true, scene, 0f, true, true, false), "a private send never carries it to the cloud");
             // Closed: none.
             Assert.IsEmpty(RoomSnapshot.ForTurn(false, scene, 0f, false, true, false), "the room is closed");
-            // 18+: none.
-            Assert.IsEmpty(RoomSnapshot.ForTurn(true, scene, 0f, true, false, true), "an 18+ turn");
+            // 18+ (JUH-280): the room is part of her world there too, on the local route only.
+            Assert.IsNotEmpty(RoomSnapshot.ForTurn(true, scene, 0f, true, false, true), "an 18+ turn, local");
+            Assert.IsEmpty(RoomSnapshot.ForTurn(true, scene, 0f, true, true, true), "an 18+ turn never carries it to the cloud");
+            Assert.IsEmpty(RoomSnapshot.ForTurn(true, scene, 0f, false, true, true), "even with a stale private flag");
         }
 
         [Test]
@@ -262,7 +264,7 @@ namespace AICompanion.Tests.EditMode
             Assert.AreEqual(RoomNotice.MinChance, RoomNotice.Chance(-100f, CompanionMood.Annoyed), 1e-5f);
             Assert.Greater(RoomNotice.Chance(20f, CompanionMood.Affectionate), RoomNotice.Chance(20f, CompanionMood.Content));
             Assert.Less(RoomNotice.Chance(20f, CompanionMood.Annoyed), RoomNotice.Chance(20f, CompanionMood.Content));
-            Assert.AreEqual(RoomNotice.Chance(20f, CompanionMood.Content), RoomNotice.Chance(20f, CompanionMood.Intimate), "18+ stays out");
+            Assert.Greater(RoomNotice.Chance(20f, CompanionMood.Intimate), RoomNotice.Chance(20f, CompanionMood.Affectionate), "JUH-280: intimate draws her most");
             Assert.AreEqual(RoomNotice.Chance(0f, CompanionMood.Content), RoomNotice.Chance(float.NaN, CompanionMood.Content));
             for (var a = -100f; a < 100f; a += 10f)
                 Assert.LessOrEqual(RoomNotice.Chance(a, CompanionMood.Content), RoomNotice.Chance(a + 10f, CompanionMood.Content));
