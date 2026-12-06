@@ -603,7 +603,7 @@ namespace AICompanion.UI
                 suffix = director.SystemPromptSuffixFor(localRoute);
             }
             // JUH-118: her mood line, then her own life: the first scene on the first message, the away line once.
-            var personaPrompt = PersonaPrompt(true, interactionLine, profile.CondensedPersona);
+            var personaPrompt = PersonaPromptWith(true, interactionLine, profile.CondensedPersona);
             var prompt = DirectorPrompt.Append(personaPrompt, suffix);
             // JUH-288: if the full situation set alone is too large, drop its mood and location extras.
             if (localRoute && director != null &&

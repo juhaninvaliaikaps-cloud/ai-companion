@@ -52,7 +52,13 @@ namespace AICompanion.UI
         /// <paramref name="chatMessage"/> is true for a typed or spoken message; the first scene
         /// is only added there, and only when the conversation has no earlier lines.
         /// </summary>
-        string PersonaPrompt(bool chatMessage, bool interaction = false, bool condensedPersona = false)
+        string PersonaPrompt(bool chatMessage, bool interaction = false)
+        {
+            return PersonaPromptWith(chatMessage, interaction, false);
+        }
+
+        /// <summary>JUH-291: the same prompt, with the condensed persona when a Light local chat message asks for it.</summary>
+        string PersonaPromptWith(bool chatMessage, bool interaction, bool condensedPersona)
         {
             var basePrompt = settings != null ? settings.systemPrompt : string.Empty;
             // JUH-291: only a Light local chat message asks for the condensed persona; every other
