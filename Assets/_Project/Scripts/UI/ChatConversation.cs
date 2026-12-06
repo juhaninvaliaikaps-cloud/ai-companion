@@ -820,6 +820,8 @@ namespace AICompanion.UI
                 {
                     var spans = new List<MemoryCiteSpan>();
                     var visible = MemoryCiteMarkup.Strip(TemperamentClashMarkup.Strip(_filter.Text, out var clash), spans);
+                    // JUH-170: a bare trailing heat="hot" line is model drift, not chat text.
+                    var looseHeat = AnimationCueParser.StripLooseHeat(ref visible);
                     if (clash != null && !string.Equals(clash.clashId, ClashAllowedId, StringComparison.Ordinal))
                         clash = null;
                     // A memory marker nested inside the clash span is not part of its phrase.
@@ -837,6 +839,12 @@ namespace AICompanion.UI
                     }
 
                     LastCue = _filter.Cue;
+                    if (looseHeat != DesireHeat.None && LastCue.Heat == DesireHeat.None)
+                    {
+                        var cue = LastCue;
+                        LastCue = new AnimationCue(cue.Emotion, cue.Intensity, cue.Gesture, cue.Direction,
+                            cue.EmotionField, cue.Reaction, cue.Landed, cue.Secret, looseHeat, cue.Memory, cue.Memory2);
+                    }
                     LastCueTag = _filter.RawTag;
                     LastCueStatus = _filter.Status;
                     CueSerial++;

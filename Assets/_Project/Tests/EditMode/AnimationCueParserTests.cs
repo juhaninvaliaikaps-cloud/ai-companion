@@ -302,6 +302,24 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void StripLooseHeat_RemovesABareLineAndReturnsTheHeat()
+        {
+            var text = "She looks away.\n\nheat=\"hot\"\n";
+            var heat = AnimationCueParser.StripLooseHeat(ref text);
+            Assert.AreEqual(DesireHeat.Hot, heat);
+            StringAssert.DoesNotContain("heat=", text);
+            StringAssert.Contains("She looks away.", text);
+        }
+
+        [Test]
+        public void StripLooseHeat_LeavesOrdinaryProseAlone()
+        {
+            var text = "The heat=\"hot\" radiator clicked.";
+            Assert.AreEqual(DesireHeat.None, AnimationCueParser.StripLooseHeat(ref text));
+            Assert.AreEqual("The heat=\"hot\" radiator clicked.", text);
+        }
+
+        [Test]
         public void Parse_WalkingAndStopAliases_BecomeTheDirectorTokens()
         {
             var walking = AnimationCueParser.Parse("Going.\n<animation emotion=\"neutral\" gesture=\"walking\" />");

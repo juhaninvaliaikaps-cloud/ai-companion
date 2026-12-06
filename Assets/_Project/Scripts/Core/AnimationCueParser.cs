@@ -161,6 +161,29 @@ namespace AICompanion.Core
             return Scan(reply ?? string.Empty, true).Text;
         }
 
+        static readonly Regex LooseHeatLine = new Regex(
+            @"^[ \t]*heat[ \t]*=[ \t]*[""']?(?<value>[a-z0-9]+)[""']?[ \t]*\r?\n?",
+            RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.Compiled);
+
+        /// <summary>
+        /// JUH-170: small models sometimes write a bare heat="hot" line after the reply instead
+        /// of putting it in the animation tag. Strip that whole line and return its heat, so it
+        /// cannot show in chat or silently skip the desire update. Ordinary prose is untouched.
+        /// </summary>
+        public static DesireHeat StripLooseHeat(ref string text)
+        {
+            var heat = DesireHeat.None;
+            if (string.IsNullOrEmpty(text))
+                return heat;
+            text = LooseHeatLine.Replace(text, match =>
+            {
+                if (heat == DesireHeat.None)
+                    heat = DesireHeats.Parse(match.Groups["value"].Value);
+                return string.Empty;
+            });
+            return heat;
+        }
+
         /// <summary>
         /// Lowercase letters, digits, and underscores only. Anything else is dropped,
         /// so a gesture value can never carry markup into a lookup.
