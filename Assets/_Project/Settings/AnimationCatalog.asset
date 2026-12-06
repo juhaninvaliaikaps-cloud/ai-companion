@@ -598,3 +598,149 @@ MonoBehaviour:
     clip: {fileID: 0}
     durationSeconds: 2
     priority: 0
+  - id: sit
+    description: sit down where she is
+    tags:
+    - room
+    - sit
+    emotion: 0
+    intensity: 0.4
+    portrait: 
+    gesture: sit
+    animatorState: 
+    clip: {fileID: 0}
+    durationSeconds: 2
+    priority: 0
+  - id: read
+    description: sit and read a book
+    tags:
+    - room
+    - read
+    emotion: 0
+    intensity: 0.3
+    portrait: 
+    gesture: read
+    animatorState: 
+    clip: {fileID: 0}
+    durationSeconds: 2
+    priority: 0
+  - id: fireplace
+    description: sit by the fireplace and watch the fire
+    tags:
+    - room
+    - fireplace
+    emotion: 0
+    intensity: 0.5
+    portrait: 
+    gesture: fireplace
+    animatorState: 
+    clip: {fileID: 0}
+    durationSeconds: 2
+    priority: 0
+  - id: bed
+    description: lie down in bed
+    tags:
+    - room
+    - bed
+    emotion: 0
+    intensity: 0.3
+    portrait: 
+    gesture: bed
+    animatorState: 
+    clip: {fileID: 0}
+    durationSeconds: 2
+    priority: 0
+  situationSets:
+  - name: core
+    ids:
+    - idle
+    - happy
+    - laugh
+    - shy
+    - pouty
+    - surprised
+    - sad
+    - thinking
+    - nod_yes
+    - wave_hello
+  - name: location_desktop
+    ids:
+    - walk
+    - turn_around
+    - wave_bye
+    - stop
+    - shrug
+    - nod_no
+  - name: location_her_room
+    ids:
+    - sit
+    - read
+    - fireplace
+    - bed
+  - name: location_game_in_front
+    ids:
+    - nod_yes
+    - nod_no
+    - shrug
+    - happy
+    - concerned
+    - laugh
+  - name: scene_bed_or_asleep
+    ids:
+    - sleepy
+    - loving
+    - shy
+    - happy
+    - idle
+    - teary_happy
+  - name: scene_intimate
+    ids:
+    - seductive
+    - finger_suck
+    - finger_suck_deep
+    - finger_suck_hold
+    - finger_pull
+    - finger_pull_start
+    - kiss
+  - name: mood_happy
+    ids:
+    - excited
+    - laughing
+    - smug
+  - name: mood_affectionate
+    ids:
+    - loving
+    - teary_happy
+    - shy
+  - name: mood_flustered
+    ids:
+    - flustered
+    - flustered_heavy
+    - shy
+  - name: mood_annoyed
+    ids:
+    - angry
+    - tsundere
+    - pouty
+  - name: mood_sad
+    ids:
+    - crying
+    - teary_happy
+    - concerned
+  - name: mood_anxious
+    ids:
+    - scared
+    - confused
+    - concerned
+  - name: mood_sleepy
+    ids:
+    - sleepy
+    - bored
+    - teary_happy
+  - name: mood_intimate
+    ids:
+    - seductive
+    - loving
+    - kiss
+  - name: mood_content
+    ids: []

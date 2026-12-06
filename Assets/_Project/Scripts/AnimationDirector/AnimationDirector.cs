@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using System.Collections.Generic;
 using AICompanion.Core;
 using UnityEngine;
 
@@ -48,55 +49,89 @@ namespace AICompanion.AnimationDirector
 
         public DirectorDecision LastDecision { get; private set; }
 
+        AnimationSituation _situation = AnimationSituation.Full;
+
+        /// <summary>JUH-288: filled by the view when the avatar, place, scene, mood or gate changes.</summary>
+        public AnimationSituation Situation
+        {
+            get { return _situation; }
+            set { _situation = value; }
+        }
+
         public AnimationClipCatalog Catalog
         {
             get { return catalog; }
         }
 
-        /// <summary>
-        /// Appended to the chat system prompt: the catalog as prompt lines plus the
-        /// cue format. Empty when no catalog is assigned.
-        /// </summary>
+        /// <summary>The unchanged cloud/legacy suffix: the full catalogue.</summary>
         public string SystemPromptSuffix
         {
-            get
+            get { return BuildSuffix(_situation, false, true, true); }
+        }
+
+        /// <summary>The local suffix: compact format and only this situation's rows.</summary>
+        public string SystemPromptSuffixFor(bool local, bool includeMood = true, bool includeLocation = true)
+        {
+            return BuildSuffix(_situation, local, includeMood, includeLocation);
+        }
+
+        /// <summary>
+        /// Appended to the chat system prompt: the selected catalog rows plus the cue
+        /// format. Empty when no catalog is assigned.
+        /// </summary>
+        string BuildSuffix(AnimationSituation situation, bool local, bool includeMood, bool includeLocation)
+        {
+            // The cue instruction is always sent. It used to be dropped with an empty
+            // gesture catalog, and then the model was never told to write a cue at all.
+            var list = catalog == null
+                ? string.Empty
+                : (local
+                    ? catalog.BuildPromptList(situation, true, includeMood, includeLocation)
+                    : catalog.BuildPromptList());
+            var text = new System.Text.StringBuilder();
+            if (list.Length > 0)
             {
-                // The cue instruction is always sent. It used to be dropped with an empty
-                // gesture catalog, and then the model was never told to write a cue at all.
-                var list = catalog == null ? string.Empty : catalog.BuildPromptList();
-                var text = new System.Text.StringBuilder();
-                if (list.Length > 0)
-                {
-                    text.Append("\n\nAnimations you can use. Name the gesture id in the cue tag.\n")
-                        .Append(list)
-                        .Append('\n');
-                }
-                else
-                {
-                    text.Append("\n\n");
-                }
-
-                var reactions = AvatarReactionCatalog.PromptLine();
-                if (reactions.Length > 0)
-                    text.Append(reactions).Append('\n');
-                var adultClips = AdultSceneCatalog.PromptLine();
-                if (adultClips.Length > 0)
-                    text.Append(adultClips).Append('\n');
-
-                text.Append(AnimationCueParser.Instruction);
-                // JUH-118 section 4: how the user's message landed, for the relationship.
-                if (PisaraSwitches.Relationship)
-                {
-                    text.Append(' ').Append(LandingEvents.Instruction);
-                    // JUH-123: name the secret a message hit, and react to it being found.
-                    text.Append(' ').Append(HerSecrets.Instruction);
-                }
-                text.Append('\n')
-                    .Append(EmotionNames.CatalogLine);
-                if (IntimateExpressions.Active)
-                    text.Append('\n').Append(EmotionNames.IntimateCatalogLine);
-                return text.ToString();
+                text.Append("\n\nAnimations you can use. Name the gesture id in the cue tag.\n")
+                    .Append(list)
+                    .Append('\n');
             }
+            else
+            {
+                text.Append("\n\n");
+            }
+
+            string reactions;
+            if (local && catalog != null)
+            {
+                var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var selected = catalog.SelectEntries(situation, includeMood, includeLocation);
+                for (var i = 0; i < selected.Count; i++)
+                    ids.Add(selected[i].id);
+                reactions = AvatarReactionCatalog.PromptLine(situation, true, ids);
+            }
+            else
+            {
+                reactions = AvatarReactionCatalog.PromptLine();
+            }
+            if (reactions.Length > 0)
+                text.Append(reactions).Append('\n');
+            var adultClips = AdultSceneCatalog.PromptLine();
+            if (adultClips.Length > 0)
+                text.Append(adultClips).Append('\n');
+
+            text.Append(AnimationCueParser.Instruction);
+            // JUH-118 section 4: how the user's message landed, for the relationship.
+            if (PisaraSwitches.Relationship)
+            {
+                text.Append(' ').Append(LandingEvents.Instruction);
+                // JUH-123: name the secret a message hit, and react to it being found.
+                text.Append(' ').Append(HerSecrets.Instruction);
+            }
+            text.Append('\n')
+                .Append(EmotionNames.CatalogLine);
+            if (IntimateExpressions.Active)
+                text.Append('\n').Append(EmotionNames.IntimateCatalogLine);
+            return text.ToString();
         }
 
         void Awake()
@@ -393,3 +428,4 @@ namespace AICompanion.AnimationDirector
         }
     }
 }
+

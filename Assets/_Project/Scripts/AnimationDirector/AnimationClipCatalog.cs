@@ -16,9 +16,25 @@ namespace AICompanion.AnimationDirector
     {
         [SerializeField] private List<AnimationEntry> entries = new List<AnimationEntry>();
 
+        // JUH-288: situation sets live in the catalogue, not in code. Each set is a list of ids:
+        // core, location_*, scene_*, mood_*. A row can be in more than one set.
+        [Serializable]
+        public sealed class AnimationSet
+        {
+            public string name = string.Empty;
+            public string[] ids = Array.Empty<string>();
+        }
+
+        [SerializeField] private List<AnimationSet> situationSets = new List<AnimationSet>();
+
         public IReadOnlyList<AnimationEntry> Entries
         {
             get { return entries; }
+        }
+
+        public IReadOnlyList<AnimationSet> SituationSets
+        {
+            get { return situationSets; }
         }
 
         public bool TryGetById(string id, out AnimationEntry entry)
@@ -124,40 +140,174 @@ namespace AICompanion.AnimationDirector
         /// </summary>
         public string BuildPromptList()
         {
-            StringBuilder builder = new StringBuilder();
+            var builder = new StringBuilder();
             for (int i = 0; i < entries.Count; i++)
+                AppendFullLine(builder, entries[i]);
+            return builder.ToString();
+        }
+
+        /// <summary>
+        /// JUH-288: the rows for this situation. The local route gets a compact one-line
+        /// format; the cloud route keeps the full lines. Core is always included. A scene
+        /// set replaces the location/mood extras; the situation extras are optional so a
+        /// budget pass can drop them in the required order.
+        /// </summary>
+        public string BuildPromptList(AnimationSituation situation, bool localFormat)
+        {
+            return BuildPromptList(situation, localFormat, true, true);
+        }
+
+        public string BuildPromptList(AnimationSituation situation, bool localFormat,
+            bool includeMood, bool includeLocation)
+        {
+            var selected = SelectEntries(situation, includeMood, includeLocation);
+            var builder = new StringBuilder();
+            for (var i = 0; i < selected.Count; i++)
             {
-                AnimationEntry entry = entries[i];
-                if (entry == null || string.IsNullOrWhiteSpace(entry.id) || GatedOut(entry))
-                {
-                    continue;
-                }
+                if (localFormat)
+                    AppendCompactLine(builder, selected[i]);
+                else
+                    AppendFullLine(builder, selected[i]);
+            }
+            return builder.ToString();
+        }
 
-                if (builder.Length > 0)
-                {
-                    builder.Append('\n');
-                }
-
-                builder.Append("- ").Append(entry.id.Trim()).Append(": ").Append(entry.description);
-                if (entry.HasGesture)
-                {
-                    builder.Append("; gesture: ").Append(entry.gesture.Trim());
-                }
-
-                builder.Append("; emotion: ").Append(entry.emotion.ToString().ToLowerInvariant());
-                if (!string.IsNullOrWhiteSpace(entry.portrait))
-                {
-                    builder.Append("; face: ").Append(entry.portrait.Trim());
-                }
-
-                string tags = JoinTags(entry.tags);
-                if (tags.Length > 0)
-                {
-                    builder.Append("; tags: ").Append(tags);
-                }
+        /// <summary>The selected rows in catalogue order, without duplicates.</summary>
+        public List<AnimationEntry> SelectEntries(AnimationSituation situation, bool includeMood, bool includeLocation)
+        {
+            var selected = new List<AnimationEntry>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            AddSet("core", situation, selected, seen);
+            if (situation.Scene == AnimationScene.BedOrAsleep)
+            {
+                AddSet("scene_bed_or_asleep", situation, selected, seen);
+            }
+            else if (situation.Scene == AnimationScene.Intimate)
+            {
+                if (situation.GateOpen)
+                    AddSet("scene_intimate", situation, selected, seen);
+            }
+            else
+            {
+                if (includeLocation)
+                    AddSet("location_" + LocationName(situation.Location), situation, selected, seen);
+                if (includeMood)
+                    AddMood(situation, selected, seen);
             }
 
-            return builder.ToString();
+            // The catalogue may lose its sets in a data migration; never send an empty local list.
+            if (selected.Count == 0)
+            {
+                for (var i = 0; i < entries.Count; i++)
+                {
+                    var entry = entries[i];
+                    if (entry != null && !string.IsNullOrWhiteSpace(entry.id) &&
+                        (!IntimateExpressions.IsIntimateId(entry.id) || situation.GateOpen))
+                        selected.Add(entry);
+                }
+            }
+            return selected;
+        }
+
+        void AddMood(AnimationSituation situation, List<AnimationEntry> selected, HashSet<string> seen)
+        {
+            var set = FindSet("mood_" + CompanionMoodNames.Name(situation.Mood));
+            if (set == null)
+                return;
+            var added = 0;
+            for (var i = 0; i < set.ids.Length && added < 3; i++)
+            {
+                var entry = FindSelectable(set.ids[i], situation);
+                if (entry == null || seen.Contains(entry.id))
+                    continue;
+                selected.Add(entry);
+                seen.Add(entry.id);
+                added++;
+            }
+        }
+
+        void AddSet(string name, AnimationSituation situation, List<AnimationEntry> selected, HashSet<string> seen)
+        {
+            var set = FindSet(name);
+            if (set == null)
+                return;
+            for (var i = 0; i < set.ids.Length; i++)
+            {
+                var entry = FindSelectable(set.ids[i], situation);
+                if (entry == null || !seen.Add(entry.id))
+                    continue;
+                selected.Add(entry);
+            }
+        }
+
+        AnimationSet FindSet(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+                return null;
+            for (var i = 0; i < situationSets.Count; i++)
+            {
+                if (situationSets[i] != null &&
+                    string.Equals(situationSets[i].name, name, StringComparison.OrdinalIgnoreCase))
+                    return situationSets[i];
+            }
+            return null;
+        }
+
+        AnimationEntry FindSelectable(string id, AnimationSituation situation)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+                return null;
+            for (var i = 0; i < entries.Count; i++)
+            {
+                var entry = entries[i];
+                if (entry == null || string.IsNullOrWhiteSpace(entry.id) ||
+                    (IntimateExpressions.IsIntimateId(entry.id) && !situation.GateOpen))
+                    continue;
+                if (!string.Equals(entry.id.Trim(), id.Trim(), StringComparison.OrdinalIgnoreCase))
+                    continue;
+                // 2D portraits and the video avatar have no 3D gesture rows.
+                if (situation.AvatarMode != AnimationAvatarMode.Model3D && entry.HasGesture)
+                    return null;
+                return entry;
+            }
+            return null;
+        }
+
+        static string LocationName(AnimationLocation location)
+        {
+            switch (location)
+            {
+                case AnimationLocation.HerRoom: return "her_room";
+                case AnimationLocation.GameInFront: return "game_in_front";
+                default: return "desktop";
+            }
+        }
+
+        void AppendFullLine(StringBuilder builder, AnimationEntry entry)
+        {
+            if (entry == null || string.IsNullOrWhiteSpace(entry.id) || GatedOut(entry))
+                return;
+            if (builder.Length > 0)
+                builder.Append('\n');
+            builder.Append("- ").Append(entry.id.Trim()).Append(": ").Append(entry.description);
+            if (entry.HasGesture)
+                builder.Append("; gesture: ").Append(entry.gesture.Trim());
+            builder.Append("; emotion: ").Append(entry.emotion.ToString().ToLowerInvariant());
+            if (!string.IsNullOrWhiteSpace(entry.portrait))
+                builder.Append("; face: ").Append(entry.portrait.Trim());
+            var tags = JoinTags(entry.tags);
+            if (tags.Length > 0)
+                builder.Append("; tags: ").Append(tags);
+        }
+
+        static void AppendCompactLine(StringBuilder builder, AnimationEntry entry)
+        {
+            if (builder.Length > 0)
+                builder.Append('\n');
+            var face = string.IsNullOrWhiteSpace(entry.portrait)
+                ? entry.emotion.ToString().ToLowerInvariant()
+                : entry.portrait.Trim();
+            builder.Append("- ").Append(entry.id.Trim()).Append(" (").Append(face).Append(')');
         }
 
         /// <summary>
