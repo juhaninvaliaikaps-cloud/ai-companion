@@ -222,5 +222,104 @@ namespace AICompanion.Tests.EditMode
             string reason;
             Assert.AreEqual(GiftFeeling.Loves, GiftLikes.Judge(Sheet(winsHerOver: "Fresh flowers"), null, GiftKinds.WordsFor(bouquet), out reason));
         }
+
+        // ---- the bouquet (Jussi's Meshy art, 2026-12-05): a catalogue entry and a sprite, no code ----
+
+        const string Bouquet = "gift_bouquet";
+
+        [Test]
+        public void Bouquet_IsAGift_OnThePlantsSurfaceSpots()
+        {
+            var catalog = Catalog();
+            var bouquet = catalog.Find(Bouquet);
+            Assert.IsNotNull(bouquet, "the bouquet is in the catalogue");
+            Assert.IsTrue(bouquet.gift);
+            Assert.IsTrue(bouquet.OnSurface);
+            Assert.AreEqual("Flowers", bouquet.label);
+            Assert.AreEqual("furniture/room_gift_bouquet.png", bouquet.file);
+            Assert.AreEqual("the flowers", bouquet.giftName);
+            Assert.AreEqual("a bouquet of tulips and daisies", bouquet.giftPhrase);
+            Assert.IsTrue(bouquet.giftPlural, "they, them");
+            foreach (var word in new[] { "flowers", "tulips", "daisies", "bouquet", "florist" })
+                CollectionAssert.Contains(bouquet.giftWords, word);
+
+            // The same two spots as the plant, on the same pieces at the same anchors.
+            Assert.AreEqual(2, bouquet.spots.Length);
+            foreach (var spot in new[] { "bench", "desk" })
+            {
+                var mine = catalog.FindSpot(Bouquet, spot);
+                var plant = catalog.FindSpot(GiftKinds.PottedPlant, spot);
+                Assert.IsNotNull(mine, spot);
+                Assert.AreEqual(plant.on, mine.on, spot);
+                CollectionAssert.AreEqual(plant.anchorRoomPx, mine.anchorRoomPx, spot);
+                Assert.AreEqual(plant.label, mine.label, spot);
+                Assert.IsNotNull(catalog.PlaceAt(Bouquet, spot), spot);
+            }
+
+            Assert.IsNull(catalog.PlaceAt(Bouquet, "floor"), "only its allowed spots");
+            foreach (var piece in catalog.RoomFor(RoomHobby.Piano))
+                Assert.AreNotEqual(Bouquet, piece.id, "not in the room until it's given");
+        }
+
+        [Test]
+        public void Bouquet_Sprite_HasThePlantsPixelDensity_AndStandsALittleTaller()
+        {
+            var catalog = Catalog();
+            var plant = catalog.Find(GiftKinds.PottedPlant);
+            var bouquet = catalog.Find(Bouquet);
+            var plantPng = LoadSprite(plant.file);
+            var bouquetPng = LoadSprite(bouquet.file);
+            try
+            {
+                // The plant: 81 x 98 px drawn at 52 x 63. The bouquet uses the same px per drawn px.
+                var plantDensity = plantPng.height / (float)plant.sizePx[1];
+                var density = bouquetPng.height / (float)bouquet.sizePx[1];
+                Assert.AreEqual(plantDensity, density, plantDensity * 0.02f, "same pixel density as the plant");
+                Assert.AreEqual(bouquetPng.width / density, bouquet.sizePx[0], 1f, "width drawn at the same density");
+
+                // About 10-20% taller than the plant.
+                var taller = bouquet.sizePx[1] / (float)plant.sizePx[1];
+                Assert.That(taller, Is.InRange(1.10f, 1.20f));
+
+                // The anchor is the middle of the jar's bottom: inside, and at the bottom of the drawing.
+                Assert.That(bouquet.anchorPx[0], Is.InRange(bouquet.sizePx[0] * 0.35f, bouquet.sizePx[0] * 0.65f));
+                Assert.That(bouquet.anchorPx[1], Is.InRange(bouquet.sizePx[1] - 3, bouquet.sizePx[1]));
+
+                // Cut out: transparent corners, and opaque under the anchor (the jar's base).
+                Assert.AreEqual(0f, bouquetPng.GetPixel(0, 0).a, 1e-3f);
+                Assert.AreEqual(0f, bouquetPng.GetPixel(bouquetPng.width - 1, bouquetPng.height - 1).a, 1e-3f);
+                var baseX = Mathf.RoundToInt(bouquet.anchorPx[0] * density);
+                var baseY = bouquetPng.height - 1 - Mathf.RoundToInt((bouquet.anchorPx[1] - 1) * density);
+                Assert.Greater(bouquetPng.GetPixel(baseX, baseY).a, 0.9f, "the jar's base is opaque");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(plantPng);
+                UnityEngine.Object.DestroyImmediate(bouquetPng);
+            }
+        }
+
+        [Test]
+        public void Bouquet_IsSpokenOfAsThey_AndHerSheetCanNameIt()
+        {
+            var bouquet = Catalog().Find(Bouquet);
+            var gift = new GiftBook().Give(Bouquet, DateTime.UtcNow, GiftFeeling.Loves, string.Empty);
+            Assert.AreEqual("The flowers the user gave you today stand on the bench; you love them.",
+                GiftKinds.Line(gift, bouquet, "on the bench", DateTime.UtcNow));
+            Assert.AreEqual("The user just gave you a bouquet of tulips and daisies, and you love them.", GiftKinds.Event(RoomEvent.GiftLoved, bouquet));
+            Assert.AreEqual("*User gives you a bouquet of tulips and daisies and puts them on your desk.*", GiftKinds.ChatLine(bouquet, "on your desk"));
+            string reason;
+            Assert.AreEqual(GiftFeeling.Loves, GiftLikes.Judge(Sheet(winsHerOver: "Pink tulips"), null, GiftKinds.WordsFor(bouquet), out reason));
+        }
+
+        static Texture2D LoadSprite(string file)
+        {
+            var path = Path.Combine(Application.dataPath, "_Project/Resources/HerRoom", file);
+            Assert.IsTrue(File.Exists(path), path);
+            Assert.IsTrue(File.Exists(path + ".meta"), path + ".meta");
+            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            Assert.IsTrue(texture.LoadImage(File.ReadAllBytes(path)), path);
+            return texture;
+        }
     }
 }

@@ -1125,6 +1125,55 @@
           "label": "on your desk"
         }
       ]
+    },
+    {
+      "id": "gift_bouquet",
+      "label": "Flowers",
+      "gift": true,
+      "giftName": "the flowers",
+      "giftPhrase": "a bouquet of tulips and daisies",
+      "giftPlural": true,
+      "giftWords": [
+        "flowers",
+        "flower",
+        "tulips",
+        "tulip",
+        "daisies",
+        "daisy",
+        "bouquet",
+        "florist"
+      ],
+      "file": "furniture/room_gift_bouquet.png",
+      "sizePx": [
+        47,
+        72
+      ],
+      "anchorPx": [
+        23,
+        71
+      ],
+      "placement": "surface",
+      "walkable": false,
+      "spots": [
+        {
+          "id": "bench",
+          "anchorRoomPx": [
+            921,
+            900
+          ],
+          "on": "room_book_plant_bench",
+          "label": "on the bench"
+        },
+        {
+          "id": "desk",
+          "anchorRoomPx": [
+            690,
+            285
+          ],
+          "on": "room_desk_pc",
+          "label": "on your desk"
+        }
+      ]
     }
   ]
 }
