@@ -417,7 +417,7 @@ namespace AICompanion.NewUI.Wheel
             field.lineType = TMP_InputField.LineType.MultiLineSubmit;
             field.characterLimit = story ? HomeReading.MaxStoryLength : HomeReading.MaxLineLength;
             if (field.textComponent != null)
-                field.textComponent.enableWordWrapping = true;
+                field.textComponent.textWrappingMode = TextWrappingModes.Normal;
             field.SetTextWithoutNotify(text ?? string.Empty);
             field.onEndEdit.AddListener(value => onEdit(value));
             HappiUiKit.Place((RectTransform)field.transform, x, _y, width, height);

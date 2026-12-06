@@ -602,3 +602,29 @@ This used the QA build, `--data-folder=E:\qa\juh279\data-home` and two synthetic
 **Small things seen.**
 - Once she said "the bedroom", although the cabin is one room.
 - The prompt says what the room has, but not that there are no other rooms. Phase 4, which adds more places, settles this.
+
+## The move-in reading (JUH-279 phase 2)
+
+When the user moves her in, a reading rewrites the world part of her character sheet for that home. Her persona, temperament and voice stay as they are: the reading only says where her life is now.
+
+- **What it writes** (`HomeReading`, Core):
+  - her past, kept as past (up to 4 lines);
+  - her life here: her days, routines and place in the home (up to 5);
+  - what she brought with her (up to 3);
+  - her ties to her old world (up to 3);
+  - what's going on here: open threads at the home (up to 2);
+  - a short move-in story, saved as her first memory there.
+- **How it reads** (`HomeReader`, AI): one request with her name, her description, up to 8 backstory facts from her Pisara sheet, the home's name, where lines and rhythm, and the chosen framing's label and description. All the words about the home come from the pack (`HomeReadingPrompt.Input`); the engine never names a home. The model answers in JSON, and `HomeReading.Parse` reads it, cuts each line to 200 characters and each section to its cap, and refuses an answer with nothing in it.
+- **Preview and corrections** (`ProfilePanel.Home.cs`): after the user picks a framing and presses "Move in...", the card shows "Reading her new life here…" with **Cancel**. Then it shows each section, one editable line per entry plus "Add a line…" under the cap, and the story.
+  - Emptying a line removes it (`HomeReadingCorrections`).
+  - **Save and move in** saves the corrected reading and moves her in.
+  - **Read again** reads a new draft. **Cancel** drops the draft: nothing was saved, so she stays as she was.
+  - If the reading fails, the card offers **Try again**, **Move in without the reading** (the phase 1 block only) and **Cancel**.
+- **Storage:** the reading is part of the home's chapter (`HomeChapter.reading`) in her encrypted `home-<persona>.json`, so wipe and export already cover it. Moving back to her own world keeps it with the chapter as her past. Moving in again with the same framing reuses it without a new read ("Her move-in reading from before is kept…"); a different framing gets a new reading. A reading saved for another persona's description is refused.
+- **In chat:** the reading's sections go into the "where you live" block, after the framing line and before the closing rule (`HomePrompt.Block(pack, framing, reading)`). The cabin's block with a full reading stays under 3600 characters. The story isn't in the block: it's a room memory (`room-home-<pack>-story`), recalled like any memory.
+- **Privacy:**
+  - The reading follows the chat provider (`PisaraReadingKeeper.HomeReadingProvider`), never the Pisara cloud service. In private mode or with the 18+ gate open it runs on the local model only, and the request carries `BlockCloud`. The JUH-126 cloud exception covers only the Pisara character-sheet reading, not this one.
+  - The request is built gate-closed (`IntimateBoundaries.PromptLine(false)`) and with `NoMemory`.
+  - A reading read or corrected in private mode, or saved in a private session, is marked `keepsLocal`. Its lines then go only into the local route's block (`HomeNow.ForRoute`), and its story is a private memory (`room-home-<pack>-story-private`). The cloud route gets the phase 1 block without it.
+- **Logs:** counts and flags only, for example `Home: move-in reading ready (framing moved-in, past 3, present 4, brought 2, ties 2, threads 1, story 412 characters, local only)`. Never her text.
+- **Tests:** `HomeReadingTests` covers parsing, caps, corrections, the block, routing, storage, the story memory, the request and the privacy routing.
