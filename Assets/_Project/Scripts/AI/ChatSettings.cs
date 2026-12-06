@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace AICompanion.AI
 {
@@ -13,6 +13,7 @@ namespace AICompanion.AI
         public string baseUrl = ChatDefaults.BaseUrl;
         public string localModel = ChatDefaults.LocalModel;
         public string localBaseUrl = ChatDefaults.LocalBaseUrl;
+        public int localContext = 8192;
         public string privateEndpointType = PrivateEndpointTypes.Local;
         public string privateBaseUrl = string.Empty;
         public string privateModel = string.Empty;
@@ -30,6 +31,7 @@ namespace AICompanion.AI
             copy.baseUrl = baseUrl;
             copy.localModel = localModel;
             copy.localBaseUrl = localBaseUrl;
+            copy.localContext = localContext;
             copy.privateEndpointType = privateEndpointType;
             copy.privateBaseUrl = privateBaseUrl;
             copy.privateModel = privateModel;
@@ -41,3 +43,4 @@ namespace AICompanion.AI
         }
     }
 }
+

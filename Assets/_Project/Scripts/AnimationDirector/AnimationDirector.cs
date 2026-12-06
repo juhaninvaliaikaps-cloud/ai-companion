@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using AICompanion.Core;
 using UnityEngine;
@@ -50,6 +50,9 @@ namespace AICompanion.AnimationDirector
         public DirectorDecision LastDecision { get; private set; }
 
         AnimationSituation _situation = AnimationSituation.Full;
+
+        /// <summary>JUH-291: Light uses the short local rules; Normal is today's prompt.</summary>
+        public LocalPromptProfile Profile { get; set; } = LocalPromptProfile.Normal;
 
         /// <summary>JUH-288: filled by the view when the avatar, place, scene, mood or gate changes.</summary>
         public AnimationSituation Situation
@@ -118,6 +121,12 @@ namespace AICompanion.AnimationDirector
             var adultClips = AdultSceneCatalog.PromptLine();
             if (adultClips.Length > 0)
                 text.Append(adultClips).Append('\n');
+
+            if (local && Profile.ShortRules)
+            {
+                text.Append('\n').Append(LocalPromptRules.Short);
+                return text.ToString();
+            }
 
             text.Append(AnimationCueParser.Instruction);
             // JUH-118 section 4: how the user's message landed, for the relationship.

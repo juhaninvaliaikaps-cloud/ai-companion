@@ -1,5 +1,6 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
+using AICompanion.Core;
 
 namespace AICompanion.AI
 {
@@ -87,6 +88,7 @@ namespace AICompanion.AI
                     TimeoutSeconds = localTimeout,
                     Transport = transport,
                     ContextTokens = 8192,
+                    ContextSize = () => settings != null ? LocalPromptProfile.Normalize(settings.localContext) : 8192,
                 })
                 : new OpenAiCompatibleChatProvider(new OpenAiProviderConfig
                 {
@@ -147,3 +149,5 @@ namespace AICompanion.AI
         }
     }
 }
+
+

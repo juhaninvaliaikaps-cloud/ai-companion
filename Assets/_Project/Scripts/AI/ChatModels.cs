@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
 namespace AICompanion.AI
 {
@@ -116,6 +116,9 @@ namespace AICompanion.AI
 
         /// <summary>JUH-288: trim older history to this many characters; -1 keeps the conversation default.</summary>
         public int MaxHistoryCharacters = -1;
+
+        /// <summary>JUH-291: keep at least this many messages when a budgeted profile trims history.</summary>
+        public int MinHistoryMessages = -1;
     }
 
     public enum ChatErrorKind

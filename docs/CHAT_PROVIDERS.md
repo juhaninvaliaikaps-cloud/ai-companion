@@ -103,3 +103,13 @@ Error messages name the slot "Cloud AI" ("Cloud AI took too long to answer").
 ## Tests
 
 `ChatProviderTests` feeds a fake transport. It does not open a socket and does not need `XAI_API_KEY`. `ChatConversationTests` does the same for the transcript. CI stays green without a key. Speech uses the same key and is described in [VOICE.md](VOICE.md).
+
+## Local model size (JUH-291)
+
+The private Ollama route has a **Local model size** setting next to the local model choice:
+
+- **Light (4096)**: short local rules, a condensed persona cache, 5 memories and at least 3 exchanges of history.
+- **Normal (8192)**: the default and the existing prompt.
+- **Large (16384)**: the full persona, more memories and longer history.
+
+The setting is saved in `CompanionSettings`, passed through `SettingsApplicator` and `ChatProviderRegistry` to `OllamaProviderConfig.ContextTokens`, and sent as `num_ctx` on every local request. The prompt budget uses the same context. The first reply after a change is slower while Ollama reloads the model. Privacy routing is unchanged.

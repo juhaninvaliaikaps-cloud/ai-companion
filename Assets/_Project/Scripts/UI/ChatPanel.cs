@@ -28,6 +28,7 @@ namespace AICompanion.UI
 
         ChatConversation _conversation;
         ChatExchange _exchange;
+        LocalPromptProfile _promptProfile = LocalPromptProfile.Normal;
         ChatProviderRegistry _registry;
         CancellationTokenSource _cancel;
         Canvas _canvas;
@@ -592,10 +593,15 @@ namespace AICompanion.UI
             }
 
             var localRoute = !PrivateChatRouting.IsCloud(providerId);
+            var profile = LocalPromptProfile.For(ProviderContextTokens(provider));
+            _promptProfile = profile;
             var suffix = string.Empty;
             var director = GetComponent<Director>();
             if (director != null)
+            {
+                director.Profile = profile;
                 suffix = director.SystemPromptSuffixFor(localRoute);
+            }
             // JUH-118: her mood line, then her own life: the first scene on the first message, the away line once.
             var personaPrompt = PersonaPrompt(true, interactionLine);
             var prompt = DirectorPrompt.Append(personaPrompt, suffix);
@@ -709,6 +715,7 @@ namespace AICompanion.UI
                 var historyRoom = AnimationPromptBudget.MaxCharacters(ProviderContextTokens(provider),
                     maxTokens) - prompt.Length;
                 options.MaxHistoryCharacters = Math.Max(0, historyRoom);
+                options.MinHistoryMessages = profile.MinHistoryMessages;
             }
 
             Dispatch(provider, text, prompt, temperature, maxTokens, _cancel.Token, options, true, privateMode);
@@ -1882,5 +1889,6 @@ namespace AICompanion.UI
         }
     }
 }
+
 
 

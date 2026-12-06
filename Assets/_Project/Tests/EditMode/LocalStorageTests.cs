@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text;
 using AICompanion.AI;
@@ -168,7 +168,7 @@ namespace AICompanion.Tests.EditMode
         {
             var root = NewRoot();
             var path = Path.Combine(root, "chat-history.json");
-            const string text = "hello \"there\"\nhéllo";
+            const string text = "hello \"there\"\nhÃ©llo";
             Assert.IsTrue(ProtectedLocalFile.Write(path, text));
             var raw = File.ReadAllBytes(path);
             Assert.IsTrue(LocalAesGcm.IsMagic(raw));
@@ -437,6 +437,7 @@ namespace AICompanion.Tests.EditMode
             Assert.IsTrue(LocalDataInventory.IsEncryptedFile("personas/friend.json"));
             Assert.IsTrue(LocalDataInventory.IsEncryptedFile("personas/friend.picture"));
             Assert.IsTrue(LocalDataInventory.IsEncryptedFile("personas/friend.lorebook"));
+            Assert.IsTrue(LocalDataInventory.IsEncryptedFile("personas/friend.condensed"));
             Assert.IsTrue(LocalDataInventory.IsEncryptedFile("personas/history/friend.json.20261205T120000000.bak"));
             Assert.IsTrue(LocalDataInventory.IsEncryptedFile("personas/history/friend.json.20261205T120000000-2.bak"));
             Assert.IsFalse(LocalDataInventory.IsEncryptedFile("personas/friend.txt"));
@@ -513,6 +514,7 @@ namespace AICompanion.Tests.EditMode
             { "DesktopToolPermissions.cs", new[] { "desktop-tool-actions.json" } },
             { "LorebookFiles.cs", new[] { "personas/friend.lorebook" } },
             { "PersonaCatalog.cs", new[] { "personas/friend.json" } },
+            { "PersonaCondensedCache.cs", new[] { "personas/friend.condensed" } },
             { "PersonaDefinition.cs", new[] { "personas/friend.picture" } },
             { "PersonaHistory.cs", new[] { "personas/history/friend.json.20261205T120000000.bak" } },
             { "SettingsPanel.cs", null },
@@ -652,3 +654,4 @@ namespace AICompanion.Tests.EditMode
         }
     }
 }
+

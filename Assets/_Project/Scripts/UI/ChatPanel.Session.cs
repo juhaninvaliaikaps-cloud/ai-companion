@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading;
 using AICompanion.AI;
@@ -54,7 +54,17 @@ namespace AICompanion.UI
         /// </summary>
         string PersonaPrompt(bool chatMessage, bool interaction = false)
         {
-            var prompt = CompanionMoodPrompt.AppendCurrent(settings != null ? settings.systemPrompt : string.Empty);
+            var basePrompt = settings != null ? settings.systemPrompt : string.Empty;
+            if (_promptProfile.CondensedPersona)
+            {
+                var personas = string.IsNullOrEmpty(UserDataFolder.ApplicationData)
+                    ? null
+                    : System.IO.Path.Combine(UserDataFolder.ApplicationData, "ProjectLeia", "personas");
+                string condensed;
+                if (PersonaCondensedCache.TryRead(personas, MemoryRuntime.PersonaId, basePrompt, out condensed))
+                    basePrompt = condensed;
+            }
+            var prompt = CompanionMoodPrompt.AppendCurrent(basePrompt);
             // JUH-171: how she carries herself, from her temperament sliders, so a mood or the
             // relationship line colours her manner instead of replacing it. Only until the voice
             // reading exists: its block (at the end) says it in full.
@@ -687,3 +697,5 @@ namespace AICompanion.UI
         }
     }
 }
+
+
