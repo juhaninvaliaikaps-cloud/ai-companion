@@ -82,6 +82,37 @@ namespace AICompanion.Tests.EditMode
             Assert.AreEqual("http://127.0.0.1:11434/api/chat", OllamaChatJson.ChatUrl("http://127.0.0.1:11434/v1"));
         }
 
+        [Test]
+        public void StreamChat_SendsTheLiveContextSizeAsNumCtx()
+        {
+            // JUH-291 review (Bugbot): the request must carry the size chosen now, not the
+            // fixed config value, so a change in settings applies on the next message.
+            var transport = new FakeTransport();
+            var size = 4096;
+            var provider = new OllamaChatProvider(new OllamaProviderConfig
+            {
+                BaseUrl = () => "http://127.0.0.1:11434",
+                Model = () => "demo",
+                TimeoutSeconds = () => 30f,
+                Transport = transport,
+                ContextTokens = 8192,
+                ContextSize = () => size,
+            });
+            var request = new ChatRequest
+            {
+                SystemPrompt = "persona",
+                Messages = new List<ChatMessage> { new ChatMessage(ChatRole.User, "hi") },
+                MaxTokens = 64,
+            };
+
+            provider.StreamChat(request, _ => { }, CancellationToken.None).GetAwaiter().GetResult();
+            StringAssert.Contains("\"num_ctx\":4096", transport.Last.Body);
+
+            size = 16384;
+            provider.StreamChat(request, _ => { }, CancellationToken.None).GetAwaiter().GetResult();
+            StringAssert.Contains("\"num_ctx\":16384", transport.Last.Body);
+        }
+
         sealed class FakeTransport : IChatTransport
         {
             public ChatHttpRequest Last;

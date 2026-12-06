@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using AICompanion.AI;
@@ -52,18 +52,16 @@ namespace AICompanion.UI
         /// <paramref name="chatMessage"/> is true for a typed or spoken message; the first scene
         /// is only added there, and only when the conversation has no earlier lines.
         /// </summary>
-        string PersonaPrompt(bool chatMessage, bool interaction = false)
+        string PersonaPrompt(bool chatMessage, bool interaction = false, bool condensedPersona = false)
         {
             var basePrompt = settings != null ? settings.systemPrompt : string.Empty;
-            if (_promptProfile.CondensedPersona)
-            {
-                var personas = string.IsNullOrEmpty(UserDataFolder.ApplicationData)
-                    ? null
-                    : System.IO.Path.Combine(UserDataFolder.ApplicationData, "ProjectLeia", "personas");
-                string condensed;
-                if (PersonaCondensedCache.TryRead(personas, MemoryRuntime.PersonaId, basePrompt, out condensed))
-                    basePrompt = condensed;
-            }
+            // JUH-291: only a Light local chat message asks for the condensed persona; every other
+            // prompt (vision, games, cloud) keeps the full one. Without a cache yet, the full one.
+            string condensed;
+            if (condensedPersona && PersonaCondensedCache.TryRead(
+                    PersonaCondensedCache.PersonasFolder(UserDataFolder.ApplicationData), MemoryRuntime.PersonaId,
+                    basePrompt, out condensed))
+                basePrompt = condensed;
             var prompt = CompanionMoodPrompt.AppendCurrent(basePrompt);
             // JUH-171: how she carries herself, from her temperament sliders, so a mood or the
             // relationship line colours her manner instead of replacing it. Only until the voice
@@ -703,5 +701,3 @@ namespace AICompanion.UI
         }
     }
 }
-
-

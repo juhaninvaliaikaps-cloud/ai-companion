@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using AICompanion.AI;
@@ -164,11 +164,46 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void CondensedPersona_RoundTripsAnyTextAndIsMissedAfterAnEdit()
+        {
+            // JUH-291 review: quotes, backslashes, tabs and other control characters must
+            // survive, and an edited persona must be condensed again.
+            var folder = Path.Combine(NewRoot(), "personas");
+            const string text = "She says \"hi\"\tand C:\\path\u0001\nNext line, p\u00e4iv\u00e4 \u2028end";
+            Assert.IsTrue(PersonaCondensedCache.Save(folder, "Friend", "full persona", text));
+
+            var path = PersonaCondensedCache.PathFor(folder, "Friend");
+            Assert.IsTrue(File.Exists(path));
+            Assert.IsFalse(Encoding.UTF8.GetString(File.ReadAllBytes(path)).Contains("She says"), "stored encrypted");
+
+            string read;
+            Assert.IsTrue(PersonaCondensedCache.TryRead(folder, "Friend", "full persona", out read));
+            Assert.AreEqual(text, read);
+            Assert.IsFalse(PersonaCondensedCache.TryRead(folder, "Friend", "full persona, edited", out read));
+
+            Assert.IsTrue(PersonaCondensedCache.Clear(folder, "Friend"));
+            Assert.IsFalse(File.Exists(path));
+            Assert.IsFalse(PersonaCondensedCache.TryRead(folder, "Friend", "full persona", out read));
+            Assert.IsTrue(PersonaCondensedCache.Clear(folder, "Friend"), "clearing a missing cache is fine");
+        }
+
+        [Test]
+        public void CondensedPersona_FileNameIsTheCleanedPersonaId()
+        {
+            var folder = Path.Combine(NewRoot(), "personas");
+            var path = PersonaCondensedCache.PathFor(folder, "../My Friend");
+            Assert.AreEqual(folder, Path.GetDirectoryName(path));
+            StringAssert.EndsWith(".condensed", path);
+            Assert.IsNull(PersonaCondensedCache.PathFor(folder, "  "));
+            Assert.IsNull(PersonaCondensedCache.PathFor(null, "friend"));
+        }
+
+        [Test]
         public void RoundTrip_EncryptsTextAndKeepsTheKeyLabelOffTheDataFile()
         {
             var root = NewRoot();
             var path = Path.Combine(root, "chat-history.json");
-            const string text = "hello \"there\"\nhÃ©llo";
+            const string text = "hello \"there\"\nhéllo";
             Assert.IsTrue(ProtectedLocalFile.Write(path, text));
             var raw = File.ReadAllBytes(path);
             Assert.IsTrue(LocalAesGcm.IsMagic(raw));
@@ -655,4 +690,3 @@ namespace AICompanion.Tests.EditMode
         }
     }
 }
-

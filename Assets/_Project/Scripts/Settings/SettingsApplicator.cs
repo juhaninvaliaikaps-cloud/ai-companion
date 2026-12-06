@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using AICompanion.Avatar;
 using AICompanion.Core;
@@ -222,4 +222,3 @@ namespace AICompanion.Settings
         }
     }
 }
-

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Threading;
@@ -67,7 +67,7 @@ namespace AICompanion.AI
                 request.MaxTokens,
                 request.SystemPrompt,
                 request.Messages,
-                _config.ContextTokens > 0 ? _config.ContextTokens : DefaultContextTokens,
+                ContextTokens,
                 request.Roleplay);
 
             var http = new ChatHttpRequest
@@ -329,4 +329,3 @@ namespace AICompanion.AI
         public string content;
     }
 }
-

@@ -206,6 +206,7 @@ namespace AICompanion.UI
             {
                 request.Image = options.Image;
                 request.BlockCloud = options.BlockCloud;
+                request.MemoryCount = options.MemoryCount;
             }
 
             var assistant = new ChatLine(ChatLineKind.Assistant, string.Empty, true);
@@ -939,6 +940,5 @@ namespace AICompanion.UI
         }
     }
 }
-
 
 

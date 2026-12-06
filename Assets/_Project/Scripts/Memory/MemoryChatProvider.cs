@@ -106,6 +106,12 @@ namespace AICompanion.Memory
         /// prompt, or the original request when there is nothing to add. Public so a
         /// test can check the prompt without a transport.
         /// </summary>
+        /// <summary>JUH-291: the request's memory count when it sets one, else the store's default.</summary>
+        public static int MemoryLimit(ChatRequest request)
+        {
+            return request != null && request.MemoryCount > 0 ? request.MemoryCount : MemoryStore.MaxSearchResults;
+        }
+
         public ChatRequest Enrich(ChatRequest request)
         {
             return Enrich(request, null);
@@ -124,7 +130,7 @@ namespace AICompanion.Memory
             var query = LastUserMessage(request);
             var memories = store == null
                 ? null
-                : store.SearchFor(query, MemoryStore.MaxSearchResults, IsLocal);
+                : store.SearchFor(query, MemoryLimit(request), IsLocal);
 
             // JUH-134 review, bug 1: the fact-extraction request is not her talking. Its "user"
             // message is the whole exchange, so a timeline search would find what she just said,
@@ -209,6 +215,7 @@ namespace AICompanion.Memory
                 BlockCloud = request.BlockCloud,
                 NoMemory = request.NoMemory,
                 Roleplay = request.Roleplay,
+                MemoryCount = request.MemoryCount,
                 MemoryQuery = request.MemoryQuery,
                 HistoryMemoryLinks = request.HistoryMemoryLinks,
             };

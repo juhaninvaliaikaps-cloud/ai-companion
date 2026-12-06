@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace AICompanion.AI
 {
@@ -43,4 +43,3 @@ namespace AICompanion.AI
         }
     }
 }
-

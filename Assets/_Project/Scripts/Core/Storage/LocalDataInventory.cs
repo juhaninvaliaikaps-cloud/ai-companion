@@ -195,7 +195,7 @@ namespace AICompanion.Core
             return name.StartsWith("relationship-", StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.Ordinal);
         }
 
-        /// <summary>Her Innocentâ€“Perverted state per persona (JUH-116): innocence.json and innocence-&lt;persona&gt;.json.</summary>
+        /// <summary>Her Innocent–Perverted state per persona (JUH-116): innocence.json and innocence-&lt;persona&gt;.json.</summary>
         public static bool IsInnocenceName(string fileName)
         {
             var name = Normalize(fileName);
@@ -252,4 +252,3 @@ namespace AICompanion.Core
         }
     }
 }
-

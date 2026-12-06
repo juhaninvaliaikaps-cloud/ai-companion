@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Globalization;
 using System.Threading;
-using System.Threading.Tasks;
 using AICompanion.AI;
 using AICompanion.AnimationDirector;
 using AICompanion.Core;
@@ -29,7 +28,7 @@ namespace AICompanion.UI
 
         ChatConversation _conversation;
         ChatExchange _exchange;
-        LocalPromptProfile _promptProfile = LocalPromptProfile.Normal;
+        bool _condensingPersona;
         ChatProviderRegistry _registry;
         CancellationTokenSource _cancel;
         Canvas _canvas;
@@ -594,10 +593,8 @@ namespace AICompanion.UI
             }
 
             var localRoute = !PrivateChatRouting.IsCloud(providerId);
-            var profile = LocalPromptProfile.For(ProviderContextTokens(provider));
-            _promptProfile = profile;
-            if (localRoute && profile.CondensedPersona)
-                EnsureCondensedPersona(provider, privateMode);
+            // JUH-291: the size profile only shapes a local request; the cloud keeps today's prompt.
+            var profile = localRoute ? LocalPromptProfile.For(ProviderContextTokens(provider)) : LocalPromptProfile.Normal;
             var suffix = string.Empty;
             var director = GetComponent<Director>();
             if (director != null)
@@ -606,7 +603,7 @@ namespace AICompanion.UI
                 suffix = director.SystemPromptSuffixFor(localRoute);
             }
             // JUH-118: her mood line, then her own life: the first scene on the first message, the away line once.
-            var personaPrompt = PersonaPrompt(true, interactionLine);
+            var personaPrompt = PersonaPrompt(true, interactionLine, profile.CondensedPersona);
             var prompt = DirectorPrompt.Append(personaPrompt, suffix);
             // JUH-288: if the full situation set alone is too large, drop its mood and location extras.
             if (localRoute && director != null &&
@@ -719,9 +716,13 @@ namespace AICompanion.UI
                     maxTokens) - prompt.Length;
                 options.MaxHistoryCharacters = Math.Max(0, historyRoom);
                 options.MinHistoryMessages = profile.MinHistoryMessages;
+                options.MemoryCount = profile.MemoryCount;
             }
 
             Dispatch(provider, text, prompt, temperature, maxTokens, _cancel.Token, options, true, privateMode);
+            // After the chat request, so the first Light reply is not queued behind the condensing.
+            if (profile.CondensedPersona)
+                EnsureCondensedPersona(provider);
             return true;
         }
 
@@ -815,31 +816,43 @@ namespace AICompanion.UI
             };
         }
 
-        /// <summary>JUH-291: build the Light persona cache once, in the background, on the local route.</summary>
-        void EnsureCondensedPersona(IChatProvider provider, bool privateMode)
+        /// <summary>
+        /// JUH-291: build the Light persona cache once, on the local route. It runs on the main
+        /// thread like every other chat call (the transport needs it); awaiting the reply does not
+        /// block the chat. The request is gate-closed and stays on this PC. A failure logs one line
+        /// without any persona text, and the next Light message tries again.
+        /// </summary>
+        async void EnsureCondensedPersona(IChatProvider provider)
         {
-            var root = UserDataFolder.ApplicationData;
-            var folder = string.IsNullOrEmpty(root) ? null : System.IO.Path.Combine(root, "ProjectLeia", "personas");
+            if (_condensingPersona)
+                return;
+            var folder = PersonaCondensedCache.PersonasFolder(UserDataFolder.ApplicationData);
             var id = MemoryRuntime.PersonaId;
             var description = settings != null ? settings.systemPrompt : string.Empty;
-            if (folder == null || string.IsNullOrEmpty(id) || string.IsNullOrEmpty(description) ||
+
+            if (folder == null || string.IsNullOrEmpty(id) || string.IsNullOrWhiteSpace(description) ||
                 PersonaCondensedCache.TryRead(folder, id, description, out _))
                 return;
-            Task.Run(async () =>
+            _condensingPersona = true;
+            try
             {
-                try
-                {
-                    var result = await PersonaCondenser.CondenseAsync(provider, id, description,
-                        PersonaCondensedCache.Budget, privateMode || IntimateExpressions.Active,
-                        IntimateExpressions.Active, CancellationToken.None);
-                    if (result.Ok)
-                        PersonaCondensedCache.Save(folder, id, description, result.Text);
-                }
-                catch (Exception)
-                {
-                }
-            });
+                var result = await PersonaCondenser.CondenseAsync(provider, id, description,
+                    PersonaCondensedCache.Budget, true, false, CancellationToken.None);
+                if (!result.Ok)
+                    Debug.LogWarning("Light persona: condensing failed (" + result.Failure + ")");
+                else if (!PersonaCondensedCache.Save(folder, id, description, result.Text))
+                    Debug.LogWarning("Light persona: the condensed persona could not be saved.");
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Light persona: condensing failed (" + e.GetType().Name + ")");
+            }
+            finally
+            {
+                _condensingPersona = false;
+            }
         }
+
         /// <summary>JUH-288: the real context of the provider that will answer, or the default.</summary>
         static int ProviderContextTokens(IChatProvider provider)
         {
@@ -1917,7 +1930,5 @@ namespace AICompanion.UI
         }
     }
 }
-
-
 
 
