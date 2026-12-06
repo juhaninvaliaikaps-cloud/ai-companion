@@ -136,7 +136,7 @@ namespace AICompanion.Core
                     case '\f': sb.Append("\\f"); break;
                     default:
                         // Other control characters and the line separators JSON readers trip on.
-                        if (c < ' ' || c == ' ' || c == ' ')
+                        if (c < ' ' || c == (char)0x2028 || c == (char)0x2029)
                             sb.Append("\\u").Append(((int)c).ToString("x4"));
                         else
                             sb.Append(c);
