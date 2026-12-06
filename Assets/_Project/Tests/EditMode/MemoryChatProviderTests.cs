@@ -103,8 +103,8 @@ namespace AICompanion.Tests.EditMode
             Assert.IsTrue(result.Ok);
             StringAssert.Contains("[r1] Likes coffee with oat milk", inner.LastRequest.SystemPrompt);
             StringAssert.Contains(MemoryChatProvider.InlineCiteInstruction, inner.LastRequest.SystemPrompt);
-            // The one-line turn reminder is for the local route only.
-            StringAssert.DoesNotContain(MemoryChatProvider.InlineCiteReminder, inner.LastRequest.Messages[0].Content);
+            // The cloud route gets the same newest-turn reminder as local.
+            StringAssert.Contains(MemoryChatProvider.InlineCiteReminder, inner.LastRequest.Messages[0].Content);
             Assert.AreEqual("coffee?", conversation.Lines[0].Text);
             StringAssert.DoesNotContain("private almond milk", inner.LastRequest.SystemPrompt);
             Assert.AreEqual("I picked up oat milk. private almond milk?", result.Text);
