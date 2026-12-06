@@ -73,6 +73,12 @@ namespace AICompanion.Settings
 
         async void Start()
         {
+            if (!QaGuard.Require("Pisara tool"))
+            {
+                Application.Quit(QaGuard.RefusedExitCode);
+                return;
+            }
+
             var args = Environment.GetCommandLineArgs();
             var folder = Value(args, Flag);
             var code = 1;

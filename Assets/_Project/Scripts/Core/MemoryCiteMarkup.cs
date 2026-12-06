@@ -15,6 +15,9 @@ namespace AICompanion.Core
     /// JUH-221: inline memory citations, <c>[[mem:r1]]your sister's Vespa[[/mem]]</c>. The model
     /// marks the words as it writes them, so it never has to predict a phrase in the opening tag.
     /// Markers never reach the transcript, speech or later prompts.
+    /// JUH-287: local models drift to single brackets (<c>[mem:r5]significant</c>, <c>[/mem]</c>) or
+    /// lose one bracket. Those slips are stripped too, and a slipped opening with a closing marker
+    /// after it still makes a span; an opening that is never closed is only removed.
     /// </summary>
     public static class MemoryCiteMarkup
     {
@@ -24,15 +27,20 @@ namespace AICompanion.Core
         /// <summary>The longest header body accepted between <see cref="Open"/> and "]]".</summary>
         public const int MaxHeader = 8;
 
+        /// <summary>The marker words after the brackets: <c>mem:</c> opens, <c>/mem</c> closes.</summary>
+        const string OpenWord = "mem:";
+        const string CloseWord = "/mem";
+
         /// <summary>
-        /// Removes every marker and returns the visible text. Well-formed spans are added to
+        /// Removes every marker and returns the visible text. Spans are added to
         /// <paramref name="spans"/> when it is not null. A header that is not closed within
-        /// <see cref="MaxHeader"/> characters stays as text.
+        /// <see cref="MaxHeader"/> characters stays as text. One or two brackets on either side are
+        /// accepted (JUH-287).
         /// </summary>
         public static string Strip(string text, List<MemoryCiteSpan> spans)
         {
             var body = text ?? string.Empty;
-            if (body.IndexOf(Open, StringComparison.Ordinal) < 0 && body.IndexOf(Close, StringComparison.Ordinal) < 0)
+            if (body.IndexOf("[" + OpenWord, StringComparison.Ordinal) < 0 && body.IndexOf("[" + CloseWord, StringComparison.Ordinal) < 0)
                 return body;
 
             var visible = new StringBuilder(body.Length);
@@ -41,26 +49,25 @@ namespace AICompanion.Core
             var i = 0;
             while (i < body.Length)
             {
-                if (Starts(body, i, Open))
+                if (body[i] == '[')
                 {
-                    var headerEnd = HeaderEnd(body, i);
-                    if (headerEnd >= 0)
+                    if (TryOpen(body, i, out var header, out var next))
                     {
-                        var header = body.Substring(i + Open.Length, headerEnd - i - Open.Length).Trim();
                         // A second opening before a close drops the first span.
                         openAt = visible.Length;
                         openAlias = ParseAlias(header);
-                        i = headerEnd + 2;
+                        i = next;
                         continue;
                     }
-                }
-                else if (Starts(body, i, Close))
-                {
-                    if (openAt >= 0 && spans != null && openAlias > 0)
-                        spans.Add(new MemoryCiteSpan { Alias = openAlias, Phrase = visible.ToString(openAt, visible.Length - openAt).Trim() });
-                    openAt = -1;
-                    i += Close.Length;
-                    continue;
+
+                    if (TryClose(body, i, out next))
+                    {
+                        if (openAt >= 0 && spans != null && openAlias > 0)
+                            spans.Add(new MemoryCiteSpan { Alias = openAlias, Phrase = visible.ToString(openAt, visible.Length - openAt).Trim() });
+                        openAt = -1;
+                        i = next;
+                        continue;
+                    }
                 }
 
                 visible.Append(body[i]);
@@ -68,6 +75,78 @@ namespace AICompanion.Core
             }
 
             return visible.ToString();
+        }
+
+        /// <summary>
+        /// An opening marker at <paramref name="start"/>: one or two '[', "mem:", a header of at most
+        /// <see cref="MaxHeader"/> characters, then one or two ']'.
+        /// </summary>
+        internal static bool TryOpen(string text, int start, out string header, out int next)
+        {
+            header = null;
+            next = start;
+            var i = SkipBrackets(text, start, '[');
+            if (i == start || !Starts(text, i, OpenWord))
+                return false;
+            var from = i + OpenWord.Length;
+            var end = text.IndexOf(']', from);
+            if (end < 0 || end - from > MaxHeader || text.IndexOf('[', from, end - from) >= 0)
+                return false;
+            header = text.Substring(from, end - from).Trim();
+            next = end + 1 < text.Length && text[end + 1] == ']' ? end + 2 : end + 1;
+            return true;
+        }
+
+        /// <summary>A closing marker at <paramref name="start"/>: one or two '[', "/mem", then one or two ']'.</summary>
+        internal static bool TryClose(string text, int start, out int next)
+        {
+            next = start;
+            var i = SkipBrackets(text, start, '[');
+            if (i == start || !Starts(text, i, CloseWord))
+                return false;
+            var after = i + CloseWord.Length;
+            var end = SkipBrackets(text, after, ']');
+            if (end == after)
+                return false;
+            next = end;
+            return true;
+        }
+
+        /// <summary>Index after at most two <paramref name="bracket"/> characters from <paramref name="start"/>.</summary>
+        static int SkipBrackets(string text, int start, char bracket)
+        {
+            var i = start;
+            while (i < text.Length && i - start < 2 && text[i] == bracket)
+                i++;
+            return i;
+        }
+
+        /// <summary>
+        /// The start of a suffix of a streaming reply that can still grow into a marker, or -1.
+        /// Single-bracket slips count, and a marker ending in one ']' is held for its possible pair.
+        /// </summary>
+        internal static int PendingStart(string text)
+        {
+            var start = text.LastIndexOf('[');
+            if (start < 0)
+                return -1;
+            if (start > 0 && text[start - 1] == '[')
+                start--;
+            var at = SkipBrackets(text, start, '[');
+            var core = text.Substring(at);
+            if (OpenWord.StartsWith(core, StringComparison.Ordinal) || CloseWord.StartsWith(core, StringComparison.Ordinal))
+                return start;
+            if (core.StartsWith(OpenWord, StringComparison.Ordinal))
+            {
+                var close = core.IndexOf(']');
+                if (close < 0)
+                    return core.Length - OpenWord.Length <= MaxHeader ? start : -1;
+                return close == core.Length - 1 ? start : -1;
+            }
+
+            if (core.StartsWith(CloseWord, StringComparison.Ordinal))
+                return core.Length == CloseWord.Length + 1 && core[core.Length - 1] == ']' ? start : -1;
+            return -1;
         }
 
         /// <summary>"r3" is 3; anything else is 0.</summary>
@@ -116,7 +195,7 @@ namespace AICompanion.Core
             if (!string.IsNullOrEmpty(piece))
                 _raw.Append(piece);
             var raw = _raw.ToString();
-            var hold = PendingStart(raw);
+            var hold = MemoryCiteMarkup.PendingStart(raw);
             return TakeNew(MemoryCiteMarkup.Strip(hold >= 0 ? raw.Substring(0, hold) : raw, null));
         }
 
@@ -135,24 +214,6 @@ namespace AICompanion.Core
             var delta = visible.Substring(_shown.Length);
             _shown = visible;
             return delta;
-        }
-
-        static int PendingStart(string text)
-        {
-            var start = text.LastIndexOf("[", StringComparison.Ordinal);
-            if (start < 0)
-                return -1;
-            if (start > 0 && text[start - 1] == '[')
-                start--;
-            var tail = text.Substring(start);
-            if (tail.Length < MemoryCiteMarkup.Open.Length && MemoryCiteMarkup.Open.StartsWith(tail, StringComparison.Ordinal))
-                return start;
-            if (tail.Length < MemoryCiteMarkup.Close.Length && MemoryCiteMarkup.Close.StartsWith(tail, StringComparison.Ordinal))
-                return start;
-            if (MemoryCiteMarkup.Starts(tail, 0, MemoryCiteMarkup.Open) && MemoryCiteMarkup.HeaderEnd(tail, 0) < 0
-                && tail.Length <= MemoryCiteMarkup.Open.Length + MemoryCiteMarkup.MaxHeader + 1)
-                return start;
-            return -1;
         }
     }
 }

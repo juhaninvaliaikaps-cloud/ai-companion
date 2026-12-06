@@ -90,6 +90,8 @@ namespace AICompanion.NewUI
 
         ChatPanel _chat;
         SettingsPanel _settings;
+        AnimationSituation _situation = AnimationSituation.Full;
+        bool _situationKnown;
         HappiTheme _theme;
         VnPlayer _player;
         VnVoice _voice;
@@ -263,6 +265,7 @@ namespace AICompanion.NewUI
                 return;
             _chat = chat;
             _settings = settings;
+            SyncAnimationSituation();
             _theme = RibbonMenu.Enabled ? new HappiTheme
             {
                 ChatBoxWidth = ChatBoxResize.RibbonWidth,
@@ -364,6 +367,35 @@ namespace AICompanion.NewUI
                 portrait.SetDialogueExpression(expression);
         }
 
+        /// <summary>
+        /// JUH-288: fill the animation situation only when it changes. The prompt is built
+        /// once per send, never per frame; this check only compares five values.
+        /// </summary>
+        void SyncAnimationSituation()
+        {
+            var director = GetComponent<Director>();
+            var settings = _settings != null ? _settings.CurrentSettings : null;
+            if (director == null || settings == null)
+                return;
+            var avatar = AvatarModeNames.IsVideo(settings.AvatarMode)
+                ? AnimationAvatarMode.VideoAvatar
+                : (settings.ShowExpressionPortrait ? AnimationAvatarMode.Portrait2D : AnimationAvatarMode.Model3D);
+            var location = HerRoomNow.IsOpen
+                ? AnimationLocation.HerRoom
+                : (GameContextNow.Active ? AnimationLocation.GameInFront : AnimationLocation.Desktop);
+            var room = GetComponent<HerRoomView>();
+            var scene = room != null && (room.InBed || room.Asleep)
+                ? AnimationScene.BedOrAsleep
+                : (AdultSceneNow.Active || IntimateExpressions.Active ? AnimationScene.Intimate : AnimationScene.Normal);
+            var next = new AnimationSituation(avatar, location, scene, CompanionMoodNow.Effective,
+                IntimateExpressions.Active);
+            if (_situationKnown && next == _situation)
+                return;
+            _situation = next;
+            _situationKnown = true;
+            director.Situation = next;
+            Debug.Log("Animation set: " + next.SetName);
+        }
         void Update()
         {
             if (!_attached || _chat == null || _canvasObject == null)
@@ -371,6 +403,7 @@ namespace AICompanion.NewUI
 
             SyncPersonaDraft();
             var settings = _settings != null ? _settings.CurrentSettings : null;
+            SyncAnimationSituation();
             _player.VoiceNarration = settings != null && settings.VoiceNarration;
             _player.Tick(Time.unscaledDeltaTime);
 
@@ -2868,3 +2901,4 @@ namespace AICompanion.NewUI
         }
     }
 }
+

@@ -73,3 +73,17 @@ The director also receives a cue before the reply exists. When a message is sent
 - Gestures live on their own masked layers: upper-body gestures (Wave, Nod, Shrug, Laugh) on layer 3 with an avatar mask that leaves the legs and feet out, so a wave can play while she walks, and the locomotion states (Walk, Turn180, Fall) on layer 2. Both are override layers with `writeDefaultValues` off, so the base layer emotion transitions cannot interrupt them. The same layer carries Walk and Fall, driven by the `Walking` and `Falling` bools, and `GestureActivity` fades the procedural sway while either is active.
 - The cue is one tag for the whole reply. Per-sentence cues would need a different streaming contract.
 - `speech` and the cue are independent: a muted or failed utterance still changes the face, because the cue arrives with the text rather than with the audio.
+
+## Situational animation prompt (JUH-288)
+
+Local chat no longer sends the whole animation catalogue. The view fills an `AnimationSituation` in Core when the avatar mode, place, scene, mood or 18+ gate changes; `AnimationClipCatalog.BuildPromptList(situation, localFormat)` then selects rows from data in `AnimationCatalog.asset`:
+
+- `core`: everyday expressions always sent.
+- `location_desktop`, `location_her_room`, `location_game_in_front`: place-specific extras.
+- `scene_bed_or_asleep` and `scene_intimate`: scene sets; intimate rows only while the gate is open.
+- `mood_*`: at most three extra expressions.
+- `Portrait2D` and `VideoAvatar` never receive gesture rows; `Model3D` may.
+
+The local route uses `- id (face)` per row, without descriptions or tags. The cloud route keeps the full lines unchanged. The parser still accepts every known id, so a cue outside this turn's set still plays.
+
+The local prompt is checked with `AnimationPromptBudget` (characters ÷ 4, plus 10% margin) against 8192 minus the 512-token reply budget. If needed it drops mood extras, then location extras, then reduces older history while keeping at least the last four exchanges, then optional persona extras. Core, the persona's own description, privacy rules and 18+ gate rules are never trimmed. The default context stays 8192.

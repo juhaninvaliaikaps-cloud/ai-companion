@@ -300,7 +300,7 @@ The first playable test of the Her Room vision: open the room, sit on the rug, a
 - If bedtime starts while she is finishing up, walking over or sitting beside him, bedtime wins: she goes to bed (the routine's night branch).
 - Right-click requests stay refused at night, as before. Sleeping together and waking her are phase 3 (JUH-175).
 
-**Player check:** `--ribbon-ui --room-shots=<folder> --room-scene=sit` opens the room at 15:00 and seats the player on the rug the way a click does. It saves a frame every half second (`sit-NNN-<step>.png`) while she decides and walks over. He stays seated to show there's no new roll, gets up, and sits again, until she has come over once and one approach has been cancelled. Then at 23:00 he sits at her bedtime. Each step logs the snapshot the next chat turn would carry.
+**Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=sit` opens the room at 15:00 and seats the player on the rug the way a click does. It saves a frame every half second (`sit-NNN-<step>.png`) while she decides and walks over. He stays seated to show there's no new roll, gets up, and sits again, until she has come over once and one approach has been cancelled. Then at 23:00 he sits at her bedtime. Each step logs the snapshot the next chat turn would carry.
 
 **In the player (2026-11-29):** `docs/images/juh-250-she-comes-over.gif` (he sits on the rug, she leaves the piano, walks over and sits beside him) and `docs/images/juh-250-moments.png` (top left she came over; top right she stayed: she had just got up from the rug and stands where she is; bottom left he got up while she walked over, so she stopped; bottom right at 23:00 she stays asleep). At affection 79 (chance 0.81) she came over in three of four sit-downs, with one roll each.
 
@@ -328,7 +328,7 @@ The chat model can choose one room action, `sit_near_you`: the user says "come s
 
 **The live check** (`tools/temperament-live/run_room_live.py`, synthetic persona and chats only; results in `tools/temperament-live/results/juh250-*`). It runs the production snapshot and offer (PromptLines `room:<scene>`) on the cloud model and the local 12B. A blind judge reads each reply against the true room state and the real furniture list. The production parser reads her tag (PromptLines `--room-tags`). The numbers are in the PR and in Linear JUH-250.
 
-**Player check:** `--ribbon-ui --room-shots=<folder> --room-scene=invite`.
+**Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=invite`.
 - At 15:00 she reads on her pouf, and he sits on the rug until she decides to stay.
 - A recorded reply from the live check, which chose `sit_near_you`, then goes through the room's own path (tag, request, check, walk). The model call itself is measured by the live check, not here.
 - The same reply then arrives after he got up (dropped, and the snapshot says she missed him), and once more at her bedtime (dropped).
@@ -379,7 +379,7 @@ Cuddling and holding hands in her bed, the lights low. Sharing a bed isn't 18+. 
   - and the bonus: +2 familiarity (`RelationshipKeeper.AwardFamiliarity`) and a happy mood cue.
 - Reopening the same night, or again that morning, gives nothing.
 
-**Player check:** `--ribbon-ui --room-shots=<folder> --room-scene=bed`.
+**Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=bed`. Every `--room-scene` refuses to run without `--data-folder` (see docs/TESTING.md).
 - At 22:40 she goes to bed.
 - He asks at the bedside. If the profile is below 80 affection, the hook asks again as if it were 85, in memory only.
 - They settle; he holds her hand; she drifts off; "goodnight" and "OK" leave her asleep; "HAPPI, WAKE UP!" wakes her; she drifts off again; "Wake her gently" wakes her; he lets go and gets up.
@@ -430,9 +430,25 @@ Cuddling and holding hands in her bed, the lights low. Sharing a bed isn't 18+. 
 - **Moving:** the same card offers **Move**, which starts the same placing mode. Moving changes only where it stands, and notes "The user just moved the plant they gave you."
 - **She remembers it:** every in-room turn's snapshot carries one gift line, as long as it fits the 60-word limit: "The plant the user gave you 2 days ago stands on your desk; you love it." In the moment of giving, the event line already names the gift, and the standing line may give way to keep within 60 words. It's still there after the room closes and opens again.
 
+**The second gift: flowers** (Jussi's Meshy art, 2026-12-05, premium plan with full commercial rights)
+- It's the catalogue's `gift_bouquet`, labelled "Flowers": pink tulips and daisies in a glass jar. It's data only, with no code change, beside `gift_potted_plant`, and has the same `surface` placement and the same two spots (`bench`, `desk`).
+- It speaks of itself in the plural: `giftName` "the flowers", `giftPhrase` "a bouquet of tulips and daisies" and `giftPlural`. So the lines are "*User gives you a bouquet of tulips and daisies and puts them on your desk.*" and "The flowers the user gave you today stand on the bench; you love them." `giftWords` (flowers, tulips, daisies, bouquet, florist and the singulars) let her sheet name it.
+- **The sprite** is `furniture/room_gift_bouquet.png` (73 × 112 px, LFS, the plant's import settings), cut out of `bouquet-01-pink-tulips-sprite.png`:
+  - The white background and two small enclosed white gaps are transparent. The edge was unmixed from white, so there's no white fringe; it was checked on bright green and on the bench's wood.
+  - The flowers, leaves and outline are fully opaque. Only the jar's pale glass and water are slightly see-through, at most 32%, like painted glass.
+- **Size:** drawn at 47 × 72, with the plant's pixel density (98 px drawn at 63). That makes it 14% taller than the plant (72 against 63). Its anchor (23, 71) is the middle of the jar's bottom.
+- **Not in this change:** `bouquet-02-daisy-cluster-sprite.png`, kept for later.
+- **Tests:** `RoomGiftTests.Bouquet_*` check the entry and its spots against the plant's, the sprite's density, height, anchor and transparency, and the plural wording.
+- **Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=place --room-gift=gift_bouquet`, with `--room-scene-hour=21.5` for the night. The sheet is `docs/images/juh-250-bouquet-day-night.png`: the bench and the desk at 15:00 and at 21:30, in the lit look.
+  - The snapshot she's given reads "The user just gave you a bouquet of tulips and daisies. The flowers the user gave you today stand on the bench.", then "The user just moved the flowers they gave you."
+  - **Her own words** (`--room-scene=memory --room-gift=gift_bouquet`, local 12B at 8192, synthetic profile). The scene now also saves her first reaction (`transcript-given.json`) before it clears the transcript.
+    - Given the flowers, she answers "They're absolutely lovely, thank you so much for thinking of me!"
+    - Asked later, from memory only: "I still think about those tulips and daisies every once in a while."
+    - Her room memory reads "…you like them. They stand on the bench."
+
 **The catalogue panel** (`HerRoomGifts`, from Jussi's approved mockup)
 - A Ribbon panel with a HER ROOM tag and the title "Furniture catalogue".
-- Cards use the room's own furniture sprites. The potted plant comes first, with a GIFT badge (GIVEN once it's been given), then nine pieces of her furniture.
+- Cards use the room's own furniture sprites. The gifts come first (the potted plant, then the flowers), each with a GIFT badge (GIVEN once it's been given), then nine pieces of her furniture.
 - "Place in room" (or "Move") closes the panel and starts placing by hand. Her own furniture shows but can't be moved yet: each piece has only its default spot.
 
 **Placing by hand** (Jussi, 2026-12-05). `RoomPlacing` (Core) holds the logic and `HerRoomPlacer` (NewUI) draws it:
@@ -451,6 +467,7 @@ Cuddling and holding hands in her bed, the lights low. Sharing a bed isn't 18+. 
 - Move, glide toward the desk, Esc: back to the catalogue.
 - Move again, onto the desk, click.
 - The chat line isn't sent, since the hook has no model.
+- `--room-gift=<catalogue id>` picks the gift these scenes give (default `gift_potted_plant`; for example `gift_bouquet`). `--room-scene-hour=<h>` sets the place scene's clock (default 15:00), for checking it at night.
 
 **Tests:**
 - `RoomCatalogDataTests` covers the catalogue-built room against the old code, and allowed spots only.
