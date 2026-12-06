@@ -326,6 +326,9 @@ namespace AICompanion.Settings
         /// <summary>Shows the old debug text (topmost, fps, emotion, rotate/size/zoom) top-left. Off by default; the mood readout has its own switch.</summary>
         public bool ShowDebugInfo;
 
+        /// <summary>JUH-274: allow a paired phone on the home Wi-Fi. Off by default.</summary>
+        public bool PhoneLinkEnabled;
+
         /// <summary>JUH-108: the words she is saying light up in the new chat. On by default.</summary>
         public bool SpokenGlow = true;
 
@@ -978,6 +981,8 @@ namespace AICompanion.Settings
                 settings.ChatBoxY = (float)number;
             if (TryBool(json, "showDebugInfo", out flag))
                 settings.ShowDebugInfo = flag;
+            if (TryBool(json, "phoneLinkEnabled", out flag))
+                settings.PhoneLinkEnabled = flag;
             if (TryBool(json, "spokenGlow", out flag))
                 settings.SpokenGlow = flag;
             if (TryNumber(json, "spokenGlowIntensity", out number))
@@ -1144,6 +1149,7 @@ namespace AICompanion.Settings
             Number(sb, "chatBoxX", source.ChatBoxX, false);
             Number(sb, "chatBoxY", source.ChatBoxY, false);
             Bool(sb, "showDebugInfo", source.ShowDebugInfo);
+            Bool(sb, "phoneLinkEnabled", source.PhoneLinkEnabled);
             Bool(sb, "spokenGlow", source.SpokenGlow);
             Number(sb, "spokenGlowIntensity", source.SpokenGlowIntensity, false);
             String(sb, "chatFontFamily", source.ChatFontFamily);

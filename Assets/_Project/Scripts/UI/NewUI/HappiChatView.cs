@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using AICompanion.Core;
@@ -1256,7 +1256,7 @@ namespace AICompanion.NewUI
             if (RibbonMenu.Enabled)
                 _ribbonPrivacyBorder = HappiUiKit.Panel(_box, "Privacy outline", new Color32(160, 172, 187, 255), false).rectTransform;
             _privacy = HappiUiKit.Button(_box, "Privacy", "Public", _theme.FontSmall, OnPrivacy);
-            _close = HappiUiKit.Button(_box, "Close", "âš™", _theme.FontBody, ToggleChatMenu);
+            _close = HappiUiKit.Button(_box, "Close", "⚙", _theme.FontBody, ToggleChatMenu);
             if (RibbonMenu.Enabled)
             {
                 StyleRibbonHeaderIcon(_mute);
@@ -1344,7 +1344,7 @@ namespace AICompanion.NewUI
                 _ribbonScrollThumb = HappiUiKit.Panel(_historyRoot, "History scroll position",
                     new Color32(38, 230, 255, 180), false).rectTransform;
                 _ribbonScrollThumb.gameObject.SetActive(false);
-                _ribbonLatest = HappiUiKit.Button(_historyRoot, "Jump to latest", "Latest â†“", _theme.FontSmall, JumpToLatest);
+                _ribbonLatest = HappiUiKit.Button(_historyRoot, "Jump to latest", "Latest ↓", _theme.FontSmall, JumpToLatest);
                 StyleRibbonControl(_ribbonLatest, angled: true);
                 _ribbonLatest.SetVisible(false);
             }
@@ -1374,7 +1374,7 @@ namespace AICompanion.NewUI
             _note.fontStyle = FontStyles.Italic;
 
             _mode = HappiUiKit.Button(_box, "Mode", "Auto", _theme.FontSmall, ToggleMode);
-            _next = HappiUiKit.Button(_box, "Next", "Next â€º", _theme.FontSmall, () => _player.Next());
+            _next = HappiUiKit.Button(_box, "Next", "Next ›", _theme.FontSmall, () => _player.Next());
             _skip = HappiUiKit.Button(_box, "Skip", "Skip", _theme.FontSmall, () => _player.Skip());
             _narration = HappiUiKit.Button(_box, "Narration", "Narration voice: off", _theme.FontSmall, ToggleNarration);
 
@@ -1383,7 +1383,7 @@ namespace AICompanion.NewUI
             AddHold(trigger, UnityEngine.EventSystems.EventTriggerType.PointerDown, true);
             AddHold(trigger, UnityEngine.EventSystems.EventTriggerType.PointerUp, false);
             AddHold(trigger, UnityEngine.EventSystems.EventTriggerType.PointerExit, false);
-            _input = HappiUiKit.Input(_box, "Message", RibbonMenu.Enabled ? "Write a messageâ€¦" : "Message", _theme.FontBody, false);
+            _input = HappiUiKit.Input(_box, "Message", RibbonMenu.Enabled ? "Write a message…" : "Message", _theme.FontBody, false);
             if (RibbonMenu.Enabled)
             {
                 var composer = _input.GetComponent<Image>();
@@ -2344,7 +2344,7 @@ namespace AICompanion.NewUI
         {
             if (string.IsNullOrEmpty(text) || text.Length <= max)
                 return text ?? string.Empty;
-            return "â€¦" + text.Substring(text.Length - max);
+            return "…" + text.Substring(text.Length - max);
         }
 
         // ---- Actions ---------------------------------------------------------------------

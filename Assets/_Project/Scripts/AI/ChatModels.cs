@@ -6,7 +6,7 @@ namespace AICompanion.AI
     {
         /// <summary>
         /// The cloud slot. The id stays "grok" so saved settings keep working (JUH-143); the slot
-        /// itself takes any cloud API: xAI Grok, Claude, DeepSeek, OpenAI, OpenRouterâ€¦
+        /// itself takes any cloud API: xAI Grok, Claude, DeepSeek, OpenAI, OpenRouter…
         /// </summary>
         public const string GrokId = "grok";
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using AICompanion.Core;
 using AICompanion.UI;
 using UnityEngine;
 
@@ -13,7 +14,8 @@ namespace AICompanion.Settings
     /// model, privacy and relationship). After each reply it saves two window screenshots next to
     /// the file (<c>chat-01a.png</c> at 0.3 s, <c>chat-01b.png</c> at 0.9 s), so the floating pieces
     /// near her can be seen, then quits. It changes that persona's chat and relationship like a
-    /// real conversation would. Use it with <c>-newui</c> and <c>-allowmulti</c>.
+    /// real conversation would. Use it with <c>-newui</c> and <c>-allowmulti</c>, and always with
+    /// <c>--data-folder</c>: without it the tool refuses and quits (<see cref="QaGuard"/>).
     /// </summary>
     public sealed class PisaraChatTool : MonoBehaviour
     {
@@ -27,6 +29,12 @@ namespace AICompanion.Settings
 
         IEnumerator Start()
         {
+            if (!QaGuard.Require("Pisara chat tool"))
+            {
+                Application.Quit(QaGuard.RefusedExitCode);
+                yield break;
+            }
+
             var file = PisaraReadingTool.Value(Environment.GetCommandLineArgs(), Flag);
             if (string.IsNullOrEmpty(file) || !File.Exists(file))
             {

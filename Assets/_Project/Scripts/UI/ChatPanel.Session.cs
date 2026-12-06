@@ -83,11 +83,17 @@ namespace AICompanion.UI
             prompt = IntimateSecretsNow.Append(prompt);
             // JUH-150: the persona's 18+ notes; empty while the gate is closed.
             prompt = AdultNotesNow.Append(prompt);
-            prompt = WorldPromptNow.Append(prompt, chatMessage && ConversationIsEmpty());
+            // JUH-279: her own world's first scene and away lines belong to the world in her description,
+            // so they stay out while she lives at a home (the home block below says where she is).
+            if (!HomeNow.LivesAtHome)
+                prompt = WorldPromptNow.Append(prompt, chatMessage && ConversationIsEmpty());
             // The voice block explains how she talks. Current conversation guidance follows it
             // so slider edits take effect on ordinary chat even with a cached voice reading.
             prompt = VoiceNow.Append(prompt);
-            return chatMessage && !interaction ? PersonaMannerNow.AppendConversation(prompt) : prompt;
+            prompt = chatMessage && !interaction ? PersonaMannerNow.AppendConversation(prompt) : prompt;
+            // JUH-279: where she lives, last, so it wins over her description's location without rewriting it.
+            // No private text: it goes on both routes, like her other persona settings.
+            return HomeNow.Append(prompt);
         }
 
         bool ConversationIsEmpty()

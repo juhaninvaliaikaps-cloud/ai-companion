@@ -505,6 +505,7 @@ namespace AICompanion.Tests.EditMode
             { "RelationshipStore.cs", new[] { "relationship-friend.json" } },
             { "RoomGifts.cs", new[] { "room-gifts-friend.json", "room-places-friend.json" } },
             { "RoomMorning.cs", new[] { "room-friend.json" } },
+            { "HomeChoice.cs", new[] { "home.json", "home-friend.json" } },
             { "VoiceReading.cs", new[] { "voice.json", "voice-friend.json" } },
             { "MemoryStore.cs", new[] { "memory.json", "memory-friend.json", "timeline-friend.json" } },
             { "PersonalityStore.cs", new[] { "personality.json" } },

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Threading;
@@ -336,7 +336,7 @@ namespace AICompanion.UI
         }
 
         /// <summary>
-        /// JUH-174: the readable copy of a floating change ("+1.5 affection Â· Compliment"), so it
+        /// JUH-174: the readable copy of a floating change ("+1.5 affection · Compliment"), so it
         /// can be read after the piece is gone. A note: it never goes to the model.
         /// </summary>
         public void AddChange(string text, int change, bool adult)

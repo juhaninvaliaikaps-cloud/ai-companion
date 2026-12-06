@@ -34,6 +34,9 @@ namespace AICompanion.NewUI.Wheel
         /// <summary>JUH-125: her 18+ secrets. Null while the 18+ gate is closed.</summary>
         public ProfileIntimateSecrets IntimateSecrets;
         public ProfileWorld World;
+
+        /// <summary>JUH-279: where she lives, and the home packs she could move into. Null without the home keeper.</summary>
+        public ProfileHome Home;
         public string MemoriesSummary = string.Empty;
         public string LinkedMemory;
         public readonly List<string> Memories = new List<string>();
@@ -786,6 +789,8 @@ namespace AICompanion.NewUI.Wheel
         void BuildWorld()
         {
             var w = _data.World;
+            // JUH-279: where she lives comes first.
+            BuildHome(_data.Home);
             if (w == null || w.IsEmpty)
             {
                 Paragraph("Her world has not been written yet. It is written from her description while \"Her own world\" is on (Settings → Her → Her life).", true);
