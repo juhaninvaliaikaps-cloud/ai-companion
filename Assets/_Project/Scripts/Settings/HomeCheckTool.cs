@@ -143,25 +143,25 @@ namespace AICompanion.Settings
                     }
                     case "away":
                     {
-                        double hours;
-                        if (!double.TryParse(rest, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hours))
-                            hours = 8d;
-                        var store = MemoryRuntime.Store;
-                        var now = DateTime.UtcNow;
-                        var privateSession = settings.CurrentSettings.PrivateMode;
+                        double awayHours;
+                        if (!double.TryParse(rest, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out awayHours))
+                            awayHours = 8d;
+                        var memories = MemoryRuntime.Store;
+                        var awayNow = DateTime.UtcNow;
+                        var awayPrivate = settings.CurrentSettings.PrivateMode;
                         // As her arrival does (PisaraReadingKeeper): one of her threads first, else a moment at the home.
-                        var away = WorldMemory.ResolveThread(store, hours * 3600d, UnityEngine.Random.value, now, privateSession);
-                        var kind = "thread";
-                        if (!away.Happened)
+                        var awayEvent = WorldMemory.ResolveThread(memories, awayHours * 3600d, UnityEngine.Random.value, awayNow, awayPrivate);
+                        var awayKind = "thread";
+                        if (!awayEvent.Happened)
                         {
-                            away = home.AwayMoment(settings.CurrentSettings.PersonaId, store, now, privateSession);
-                            kind = "home moment";
+                            awayEvent = home.AwayMoment(settings.CurrentSettings.PersonaId, memories, awayNow, awayPrivate);
+                            awayKind = "home moment";
                         }
 
-                        if (away.Happened)
-                            WorldPromptNow.SetAway(away.PromptLine, away.Text);
-                        results.Append("away ").Append(hours.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)).Append(" h: ")
-                            .Append(away.Happened ? kind + ": " + away.Text : "nothing").Append('\n');
+                        if (awayEvent.Happened)
+                            WorldPromptNow.SetAway(awayEvent.PromptLine, awayEvent.Text);
+                        results.Append("away ").Append(awayHours.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)).Append(" h: ")
+                            .Append(awayEvent.Happened ? awayKind + ": " + awayEvent.Text : "nothing").Append('\n');
                         break;
                     }
                     case "need":
