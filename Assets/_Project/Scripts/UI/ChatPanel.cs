@@ -598,6 +598,8 @@ namespace AICompanion.UI
                 suffix = director.SystemPromptSuffixFor(localRoute);
             // JUH-118: her mood line, then her own life: the first scene on the first message, the away line once.
             var personaPrompt = PersonaPrompt(true, interactionLine);
+            // JUH-279 phase 2: a local-only move-in reading goes only into a local request.
+            personaPrompt = HomeNow.ForRoute(personaPrompt, localRoute);
             var prompt = DirectorPrompt.Append(personaPrompt, suffix);
             // JUH-288: if the full situation set alone is too large, drop its mood and location extras.
             if (localRoute && director != null &&

@@ -28,6 +28,13 @@ namespace AICompanion.Core
         /// <summary>How many times she has moved in.</summary>
         public int stays;
 
+        /// <summary>
+        /// JUH-279 phase 2: the move-in reading for this home, as the user saved it. Empty until one is saved.
+        /// It stays when she moves back to her own world, as her past, and moving in again with the same framing
+        /// reuses it.
+        /// </summary>
+        public HomeReading reading = new HomeReading();
+
         public DateTime First => HomeState.Parse(firstUtc);
         public DateTime Since => HomeState.Parse(sinceUtc);
         public DateTime Left => HomeState.Parse(leftUtc);
@@ -159,6 +166,15 @@ namespace AICompanion.Core
                     state.packId = string.Empty;
                 if (state.framing == null)
                     state.framing = string.Empty;
+                foreach (var chapter in state.chapters)
+                {
+                    if (chapter == null)
+                        continue;
+                    if (chapter.reading == null)
+                        chapter.reading = new HomeReading();
+                    chapter.reading.Normalize();
+                }
+
                 return state;
             }
             catch (ArgumentException)
@@ -202,6 +218,15 @@ namespace AICompanion.Core
 
         public static string Block(HomePack pack, string framingId)
         {
+            return Block(pack, framingId, null);
+        }
+
+        /// <summary>
+        /// JUH-279 phase 2: the block with her move-in reading (past, life here, what she brought, her old world,
+        /// what is going on) after the framing line. Without a reading for this framing, the phase 1 block.
+        /// </summary>
+        public static string Block(HomePack pack, string framingId, HomeReading reading)
+        {
             if (pack == null)
                 return string.Empty;
             var lines = new List<string> { Heading };
@@ -217,6 +242,8 @@ namespace AICompanion.Core
             var framing = pack.Framing(framingId);
             if (framing != null)
                 lines.Add((framing.now.Trim() + " " + framing.past.Trim()).Trim());
+            if (reading != null && reading.UsableFor(framingId))
+                lines.AddRange(HomeReadingBlock.Lines(reading));
             lines.Add(Rule);
             return string.Join("\n", lines);
         }
@@ -231,24 +258,52 @@ namespace AICompanion.Core
     public static class HomeNow
     {
         static string _block = string.Empty;
+        static string _localBlock = string.Empty;
         static string _packId = string.Empty;
         static string _framing = string.Empty;
 
+        /// <summary>The block for every route: no local-only reading in it.</summary>
         public static string Block => _block;
+
+        /// <summary>
+        /// JUH-279 phase 2: the block for the local route. The same as <see cref="Block"/> unless her move-in reading
+        /// is local-only (read or corrected in private mode or with the 18+ gate open), which only this one carries.
+        /// </summary>
+        public static string LocalBlock => _localBlock;
+
         public static string PackId => _packId;
         public static string Framing => _framing;
         public static bool LivesAtHome => _block.Length > 0;
 
         public static void Set(string block, string packId, string framing)
         {
+            Set(block, block, packId, framing);
+        }
+
+        public static void Set(string block, string localBlock, string packId, string framing)
+        {
             _block = string.IsNullOrWhiteSpace(block) ? string.Empty : block.Trim();
+            _localBlock = _block.Length == 0 || string.IsNullOrWhiteSpace(localBlock) ? _block : localBlock.Trim();
             _packId = _block.Length == 0 ? string.Empty : packId ?? string.Empty;
             _framing = _block.Length == 0 ? string.Empty : framing ?? string.Empty;
         }
 
         public static void Reset()
         {
-            Set(null, null, null);
+            Set(null, null, null, null);
+        }
+
+        /// <summary>
+        /// JUH-279 phase 2: a prompt built with <see cref="Append"/>, for the route it goes on. On the local route the
+        /// block at its end becomes <see cref="LocalBlock"/>; on any other route, or when they are the same, it is unchanged.
+        /// </summary>
+        public static string ForRoute(string prompt, bool localRoute)
+        {
+            if (prompt == null || !localRoute || _block.Length == 0 || _localBlock == _block)
+                return prompt;
+            return prompt.EndsWith(_block, StringComparison.Ordinal)
+                ? prompt.Substring(0, prompt.Length - _block.Length) + _localBlock
+                : prompt;
         }
 
         /// <summary>The prompt with the home block after it, or unchanged in her own world.</summary>

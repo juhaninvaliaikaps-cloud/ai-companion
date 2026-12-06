@@ -72,6 +72,16 @@ namespace AICompanion.NewUI.Wheel
                 // JUH-279: the Home card on the Her world tab.
                 MoveIn = (pack, framing) => GetComponent<HomeKeeper>()?.MoveIn(pack, framing),
                 MoveOut = () => GetComponent<HomeKeeper>()?.MoveOut(),
+                // JUH-279 phase 2: the move-in reading, its preview and corrections.
+                HasSavedReading = (pack, framing) => GetComponent<HomeKeeper>()?.SavedReading(pack, framing) != null,
+                ReadHome = ReadHome,
+                CancelHomeRead = CancelHomeRead,
+                MoveInWithReading = (pack, framing, reading) => GetComponent<HomeKeeper>()?.MoveIn(pack, framing, reading),
+                HomeKeepsLocalNow = () =>
+                {
+                    var keeper = GetComponent<HomeKeeper>();
+                    return keeper == null || keeper.KeepsLocalNow;
+                },
             };
             if (OpenSettings == null)
                 OpenSettings = () => { if (_settings != null) _settings.Open(); };
@@ -101,7 +111,51 @@ namespace AICompanion.NewUI.Wheel
 
         void OnDestroy()
         {
+            CancelHomeRead();
             Detach();
+        }
+
+        System.Threading.CancellationTokenSource _homeRead;
+
+        /// <summary>
+        /// JUH-279 phase 2: runs the move-in reading for the Home card and hands the draft (or why there is none)
+        /// back to it. A cancelled or replaced reading reports nothing. Nothing is saved here.
+        /// </summary>
+        async void ReadHome(string pack, string framing, Action<HomeReading, string> done)
+        {
+            CancelHomeRead();
+            var keeper = GetComponent<HomeKeeper>();
+            if (keeper == null)
+            {
+                done?.Invoke(null, "Her home isn't loaded yet.");
+                return;
+            }
+
+            var cancel = new System.Threading.CancellationTokenSource();
+            _homeRead = cancel;
+            AICompanion.AI.HomeReadResult result;
+            try
+            {
+                result = await keeper.ReadDraftAsync(pack, framing, cancel.Token);
+            }
+            catch (Exception e)
+            {
+                result = new AICompanion.AI.HomeReadResult { Failure = "The reading failed (" + e.GetType().Name + ")." };
+            }
+
+            if (cancel.IsCancellationRequested || !ReferenceEquals(_homeRead, cancel))
+                return;
+            _homeRead = null;
+            cancel.Dispose();
+            done?.Invoke(result.Ok ? result.Reading : null, result.Failure);
+        }
+
+        void CancelHomeRead()
+        {
+            if (_homeRead == null)
+                return;
+            _homeRead.Cancel();
+            _homeRead = null;
         }
 
         /// <summary>Called by the overlay for a right-click on a visible pixel of her.</summary>
@@ -202,7 +256,10 @@ namespace AICompanion.NewUI.Wheel
                 return;
             }
 
-            if (_profile.Visible && RibbonMenu.Enabled && Application.isFocused)
+            if (_profile.Visible)
+                _profile.Tick();
+            // JUH-279 phase 2: Home, End and the page keys belong to a field while the user types in one.
+            if (_profile.Visible && RibbonMenu.Enabled && Application.isFocused && !_profile.Typing)
                 ReadProfileKeys();
 
             if (_noteUntil > 0f && Time.unscaledTime > _noteUntil)
