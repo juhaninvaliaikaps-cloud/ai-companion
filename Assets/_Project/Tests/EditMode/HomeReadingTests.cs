@@ -245,7 +245,7 @@ namespace AICompanion.Tests.EditMode
         // ---- the route split: a local-only reading reaches only local prompts -------------------------
 
         [Test]
-        public void ForRoute_ALocalOnlyReading_GoesOnlyIntoTheLocalPrompt()
+        public void Append_ALocalOnlyReading_GoesOnlyIntoTheLocalRoutesPrompt()
         {
             var pack = Lighthouse();
             var reading = Reading();
@@ -254,23 +254,71 @@ namespace AICompanion.Tests.EditMode
             var shared = HomePrompt.Block(pack, HomeFramings.MovedIn);
             HomeNow.Set(shared, local, pack.Id, HomeFramings.MovedIn);
 
-            var prompt = HomeNow.Append("persona text");
-            StringAssert.DoesNotContain("Saltby", prompt, "the shared prompt has no local-only reading");
-            StringAssert.DoesNotContain("Saltby", HomeNow.ForRoute(prompt, false), "a cloud request never gets it");
-            var forLocal = HomeNow.ForRoute(prompt, true);
+            StringAssert.DoesNotContain("Saltby", HomeNow.Append("persona text"), "the shared prompt has no local-only reading");
+            StringAssert.DoesNotContain("Saltby", HomeNow.Append("persona text", false), "a cloud request never gets it");
+            var forLocal = HomeNow.Append("persona text", true);
             StringAssert.Contains("Saltby", forLocal);
             StringAssert.StartsWith("persona text\n\n" + HomePrompt.Heading, forLocal);
         }
 
         [Test]
-        public void ForRoute_APublicReading_IsTheSameOnBothRoutes()
+        public void Append_APublicReading_IsTheSameOnBothRoutes()
         {
             var block = HomePrompt.Block(Lighthouse(), HomeFramings.MovedIn, Reading());
             HomeNow.Set(block, Lighthouse().Id, HomeFramings.MovedIn);
-            var prompt = HomeNow.Append("persona text");
-            Assert.AreEqual(prompt, HomeNow.ForRoute(prompt, true));
-            Assert.AreEqual(prompt, HomeNow.ForRoute(prompt, false));
-            StringAssert.Contains("Saltby", prompt);
+            Assert.AreEqual(HomeNow.Append("persona text", true), HomeNow.Append("persona text", false));
+            StringAssert.Contains("Saltby", HomeNow.Append("persona text"));
+        }
+
+        /// <summary>
+        /// #287 review: the real persona prompt (<c>ChatPanel.PersonaPromptFor</c>) on the local route carries a local-only
+        /// reading, and on the cloud route it doesn't, so a later change to the prompt can't drop it unnoticed.
+        /// </summary>
+        [Test]
+        public void ChatPanel_TheRealLocalPersonaPrompt_CarriesALocalOnlyReading_AndTheCloudOneDoesNot()
+        {
+            var pack = Lighthouse();
+            var reading = Reading();
+            reading.keepsLocal = true;
+            HomeNow.Set(HomePrompt.Block(pack, HomeFramings.MovedIn), HomePrompt.Block(pack, HomeFramings.MovedIn, reading),
+                pack.Id, HomeFramings.MovedIn);
+            var host = new GameObject("Home reading prompt test");
+            host.SetActive(false);
+            try
+            {
+                var chat = host.AddComponent<AICompanion.UI.ChatPanel>();
+                var build = typeof(AICompanion.UI.ChatPanel).GetMethod("PersonaPromptFor",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                Assert.IsNotNull(build, "ChatPanel.PersonaPromptFor(chatMessage, interaction, localRoute)");
+                foreach (var chatMessage in new[] { true, false })
+                {
+                    var local = (string)build.Invoke(chat, new object[] { chatMessage, false, true });
+                    var cloud = (string)build.Invoke(chat, new object[] { chatMessage, false, false });
+                    foreach (var line in reading.past)
+                        StringAssert.Contains(line, local, "the local prompt carries her reading");
+                    StringAssert.Contains(reading.present[0], local);
+                    StringAssert.Contains(HomeReadingBlock.PastLabel, local);
+                    StringAssert.DoesNotContain("Saltby", cloud, "a cloud prompt never carries a local-only reading");
+                    StringAssert.Contains(HomePrompt.Heading, cloud, "the cloud prompt still says where she lives");
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+        }
+
+        /// <summary>Every request ChatPanel builds picks its home block by route; none uses the route-less prompt.</summary>
+        [Test]
+        public void ChatPanel_EveryRequestChoosesItsRoutesHomeBlock()
+        {
+            var folder = Path.Combine(Application.dataPath, "_Project", "Scripts", "UI");
+            foreach (var file in Directory.GetFiles(folder, "ChatPanel*.cs"))
+            {
+                var source = File.ReadAllText(file);
+                StringAssert.DoesNotContain("PersonaPrompt(true", source, Path.GetFileName(file));
+                StringAssert.DoesNotContain("PersonaPrompt(false", source, Path.GetFileName(file));
+            }
         }
 
         // ---- storage: in the home's chapter, encrypted; wipe and export ride on the home file ---------
@@ -334,6 +382,18 @@ namespace AICompanion.Tests.EditMode
             var local = new RecordingProvider(ChatDefaults.LocalId);
             new MemoryChatProvider(local, store).StreamChat(Request("tell me about the grey morning you arrived with the telescope"), null, CancellationToken.None).GetAwaiter().GetResult();
             StringAssert.Contains("grey morning", local.Seen.SystemPrompt);
+        }
+
+        [Test]
+        public void Story_ClearedInTheNextReading_RemovesTheOldOne()
+        {
+            var store = MemoryStore.Load(Path.Combine(_dir, "memory-friend.json"));
+            RoomMemories.RecordHomeStory(store, "test-lighthouse", "First story.", true, DateTime.Now);
+            var cleared = RoomMemories.RecordHomeStory(store, "test-lighthouse", "  ", false, DateTime.Now);
+            Assert.AreEqual(RoomMemoryChange.Updated, cleared.Change);
+            foreach (var entry in store.Entries)
+                StringAssert.DoesNotStartWith("room-home-test-lighthouse-story", entry.id, "a story the user removed is no memory");
+            Assert.AreEqual(RoomMemoryChange.None, RoomMemories.RecordHomeStory(store, "test-lighthouse", "", false, DateTime.Now).Change);
         }
 
         [Test]

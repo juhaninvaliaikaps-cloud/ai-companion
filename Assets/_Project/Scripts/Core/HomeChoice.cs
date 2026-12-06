@@ -293,26 +293,23 @@ namespace AICompanion.Core
             Set(null, null, null, null);
         }
 
-        /// <summary>
-        /// JUH-279 phase 2: a prompt built with <see cref="Append"/>, for the route it goes on. On the local route the
-        /// block at its end becomes <see cref="LocalBlock"/>; on any other route, or when they are the same, it is unchanged.
-        /// </summary>
-        public static string ForRoute(string prompt, bool localRoute)
+        /// <summary>The prompt with the shared home block after it, or unchanged in her own world.</summary>
+        public static string Append(string prompt)
         {
-            if (prompt == null || !localRoute || _block.Length == 0 || _localBlock == _block)
-                return prompt;
-            return prompt.EndsWith(_block, StringComparison.Ordinal)
-                ? prompt.Substring(0, prompt.Length - _block.Length) + _localBlock
-                : prompt;
+            return Append(prompt, false);
         }
 
-        /// <summary>The prompt with the home block after it, or unchanged in her own world.</summary>
-        public static string Append(string prompt)
+        /// <summary>
+        /// The prompt with the home block for its route after it, or unchanged in her own world. JUH-279 phase 2: the
+        /// local route gets <see cref="LocalBlock"/> (with a local-only move-in reading); every other route gets <see cref="Block"/>.
+        /// </summary>
+        public static string Append(string prompt, bool localRoute)
         {
             var body = prompt == null ? string.Empty : prompt.TrimEnd();
             if (_block.Length == 0)
                 return body;
-            return body.Length == 0 ? _block : body + "\n\n" + _block;
+            var block = localRoute ? _localBlock : _block;
+            return body.Length == 0 ? block : body + "\n\n" + block;
         }
     }
 

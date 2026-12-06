@@ -398,7 +398,8 @@ namespace AICompanion.UI
                 _cancel.Dispose();
             _cancel = new CancellationTokenSource();
             BeginSpeech(privateMode, providerId);
-            var prompt = VisionPrompt.Append(DirectorPrompt.Append(PersonaPrompt(false), DirectorSuffix()));
+            // The picture goes to a cloud model: the shared home block.
+            var prompt = VisionPrompt.Append(DirectorPrompt.Append(PersonaPromptFor(false, false, false), DirectorSuffix()));
             var options = new ChatTurnOptions
             {
                 Image = image,
@@ -442,7 +443,7 @@ namespace AICompanion.UI
                 _cancel.Dispose();
             _cancel = new CancellationTokenSource();
             BeginSpeech(true, providerId);
-            var prompt = VisionPrompt.AppendLocalChat(DirectorPrompt.Append(PersonaPrompt(false), DirectorSuffix()));
+            var prompt = VisionPrompt.AppendLocalChat(DirectorPrompt.Append(PersonaPromptFor(false, false, !PrivateChatRouting.IsCloud(providerId)), DirectorSuffix()));
             var options = new ChatTurnOptions
             {
                 SingleTurn = true,
@@ -498,7 +499,7 @@ namespace AICompanion.UI
             if (_cancel != null)
                 _cancel.Dispose();
             _cancel = new CancellationTokenSource();
-            var prompt = VisionPrompt.AppendAutoLook(DirectorPrompt.Append(PersonaPrompt(false), DirectorSuffix()));
+            var prompt = VisionPrompt.AppendAutoLook(DirectorPrompt.Append(PersonaPromptFor(false, false, !PrivateChatRouting.IsCloud(providerId)), DirectorSuffix()));
             var text = VisionPrompt.AutoObservationTurn(observation);
             var options = new ChatTurnOptions
             {
@@ -597,9 +598,8 @@ namespace AICompanion.UI
             if (director != null)
                 suffix = director.SystemPromptSuffixFor(localRoute);
             // JUH-118: her mood line, then her own life: the first scene on the first message, the away line once.
-            var personaPrompt = PersonaPrompt(true, interactionLine);
             // JUH-279 phase 2: a local-only move-in reading goes only into a local request.
-            personaPrompt = HomeNow.ForRoute(personaPrompt, localRoute);
+            var personaPrompt = PersonaPromptFor(true, interactionLine, localRoute);
             var prompt = DirectorPrompt.Append(personaPrompt, suffix);
             // JUH-288: if the full situation set alone is too large, drop its mood and location extras.
             if (localRoute && director != null &&

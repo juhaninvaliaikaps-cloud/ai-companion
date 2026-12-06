@@ -226,7 +226,7 @@ namespace AICompanion.Settings
             if (move.Kind == HomeMoveKind.None)
                 return move;
             Remember(move, pack);
-            if (reading != null && reading.HasText && move.Chapter != null)
+            if (reading != null && move.Chapter != null)
                 KeepReading(move.Chapter, pack, reading);
             Save();
             Publish();

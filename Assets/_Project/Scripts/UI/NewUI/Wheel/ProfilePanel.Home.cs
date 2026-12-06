@@ -114,8 +114,11 @@ namespace AICompanion.NewUI.Wheel
         /// <summary>JUH-279 phase 2: drops a reading that is still running.</summary>
         public Action CancelHomeRead;
 
-        /// <summary>JUH-279 phase 2: moves her in with the reading the user accepted (pack id, framing id, reading).</summary>
-        public Action<string, string, HomeReading> MoveInWithReading;
+        /// <summary>
+        /// JUH-279 phase 2: moves her in with the reading the user accepted (pack id, framing id, reading). False when the
+        /// move was refused (her description changed, or the home isn't available): the preview then keeps the draft.
+        /// </summary>
+        public Func<string, string, HomeReading, bool> MoveInWithReading;
 
         /// <summary>JUH-279 phase 2: true while a correction must keep the reading local (private mode or the 18+ gate).</summary>
         public Func<bool> HomeKeepsLocalNow;
@@ -133,6 +136,7 @@ namespace AICompanion.NewUI.Wheel
         HomeStage _homeStage = HomeStage.Pick;
         HomeReading _homeDraft;
         string _homeFailure = string.Empty;
+        string _homeNote = string.Empty;
         int _homeReadId;
 
         static readonly Color HomeTint = new Color32(255, 186, 120, 255);
@@ -272,6 +276,7 @@ namespace AICompanion.NewUI.Wheel
             _homeStage = HomeStage.Reading;
             _homeDraft = null;
             _homeFailure = string.Empty;
+            _homeNote = string.Empty;
             var id = ++_homeReadId;
             Rebuild(_ribbon ? _content.anchoredPosition.y : 0f);
             ReadHome?.Invoke(packId, framingId, (reading, failure) =>
@@ -303,6 +308,7 @@ namespace AICompanion.NewUI.Wheel
             _homeStage = HomeStage.Pick;
             _homeDraft = null;
             _homeFailure = string.Empty;
+            _homeNote = string.Empty;
         }
 
         /// <summary>
@@ -324,13 +330,23 @@ namespace AICompanion.NewUI.Wheel
             if (_homeDraft.keepsLocal)
                 HomeLine("This stays on this PC: it was read or corrected in private mode or with 18+ open.", false);
 
+            if (_homeNote.Length > 0)
+                HomeLine(_homeNote, false);
+
             var packId = pack.Id;
             HomeButton("Save and move in", () =>
             {
-                var framingId = _homeFraming;
-                var reading = _homeDraft;
+                var moved = MoveInWithReading != null && MoveInWithReading(packId, _homeFraming, _homeDraft);
+                if (!moved)
+                {
+                    // Refused: keep her corrected draft on screen, and say why.
+                    _homeNote = "She couldn't move in with this reading: her description changed, or this home isn't available now. "
+                        + "Read again, or cancel.";
+                    Rebuild(_ribbon ? _content.anchoredPosition.y : 0f);
+                    return;
+                }
+
                 ResetHomeFlow();
-                MoveInWithReading?.Invoke(packId, framingId, reading);
                 RefreshHome();
             });
             HomeButton("Read again", () => StartHomeReading(packId, _homeFraming));

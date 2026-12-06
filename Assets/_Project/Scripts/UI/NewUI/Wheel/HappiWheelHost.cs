@@ -76,7 +76,11 @@ namespace AICompanion.NewUI.Wheel
                 HasSavedReading = (pack, framing) => GetComponent<HomeKeeper>()?.SavedReading(pack, framing) != null,
                 ReadHome = ReadHome,
                 CancelHomeRead = CancelHomeRead,
-                MoveInWithReading = (pack, framing, reading) => GetComponent<HomeKeeper>()?.MoveIn(pack, framing, reading),
+                MoveInWithReading = (pack, framing, reading) =>
+                {
+                    var keeper = GetComponent<HomeKeeper>();
+                    return keeper != null && keeper.MoveIn(pack, framing, reading).Kind != HomeMoveKind.None;
+                },
                 HomeKeepsLocalNow = () =>
                 {
                     var keeper = GetComponent<HomeKeeper>();
