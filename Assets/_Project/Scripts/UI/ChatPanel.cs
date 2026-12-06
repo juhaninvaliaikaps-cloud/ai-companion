@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Globalization;
 using System.Threading;
+using System.Threading.Tasks;
 using AICompanion.AI;
 using AICompanion.AnimationDirector;
 using AICompanion.Core;
@@ -595,6 +596,8 @@ namespace AICompanion.UI
             var localRoute = !PrivateChatRouting.IsCloud(providerId);
             var profile = LocalPromptProfile.For(ProviderContextTokens(provider));
             _promptProfile = profile;
+            if (localRoute && profile.CondensedPersona)
+                EnsureCondensedPersona(provider, privateMode);
             var suffix = string.Empty;
             var director = GetComponent<Director>();
             if (director != null)
@@ -812,6 +815,31 @@ namespace AICompanion.UI
             };
         }
 
+        /// <summary>JUH-291: build the Light persona cache once, in the background, on the local route.</summary>
+        void EnsureCondensedPersona(IChatProvider provider, bool privateMode)
+        {
+            var root = UserDataFolder.ApplicationData;
+            var folder = string.IsNullOrEmpty(root) ? null : System.IO.Path.Combine(root, "ProjectLeia", "personas");
+            var id = MemoryRuntime.PersonaId;
+            var description = settings != null ? settings.systemPrompt : string.Empty;
+            if (folder == null || string.IsNullOrEmpty(id) || string.IsNullOrEmpty(description) ||
+                PersonaCondensedCache.TryRead(folder, id, description, out _))
+                return;
+            Task.Run(async () =>
+            {
+                try
+                {
+                    var result = await PersonaCondenser.CondenseAsync(provider, id, description,
+                        PersonaCondensedCache.Budget, privateMode || IntimateExpressions.Active,
+                        IntimateExpressions.Active, CancellationToken.None);
+                    if (result.Ok)
+                        PersonaCondensedCache.Save(folder, id, description, result.Text);
+                }
+                catch (Exception)
+                {
+                }
+            });
+        }
         /// <summary>JUH-288: the real context of the provider that will answer, or the default.</summary>
         static int ProviderContextTokens(IChatProvider provider)
         {
@@ -1889,6 +1917,7 @@ namespace AICompanion.UI
         }
     }
 }
+
 
 
 
