@@ -261,6 +261,13 @@ namespace AICompanion.Settings
             ApplyLive();
         }
 
+        /// <summary>JUH-279 phase 3: "Home needs" on the Home card (firewood running low and the like). Saved at once.</summary>
+        public void SetHomeNeeds(bool on)
+        {
+            _settings.HomeNeeds = on;
+            ApplyLive();
+        }
+
         /// <summary>The persona list read from disk now (built-ins and saved files).</summary>
         public PersonaCatalog PersonaCatalogNow()
         {

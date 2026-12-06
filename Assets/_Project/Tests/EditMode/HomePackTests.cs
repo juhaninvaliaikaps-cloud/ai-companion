@@ -70,11 +70,11 @@ namespace AICompanion.Tests.EditMode
         [Test]
         public void Engine_KnowsNoHome_TheCabinIsOnlyData()
         {
-            foreach (var file in new[] { "Core/HomePack.cs", "Core/HomeChoice.cs", "Core/PackOwnership.cs", "Settings/HomeKeeper.cs",
+            foreach (var file in new[] { "Core/HomePack.cs", "Core/HomeChoice.cs", "Core/HomeLife.cs", "Core/PackOwnership.cs", "Settings/HomeKeeper.cs",
                          "UI/NewUI/Wheel/ProfilePanel.Home.cs" })
             {
                 var source = File.ReadAllText(Path.Combine(Application.dataPath, "_Project", "Scripts", file));
-                foreach (var word in new[] { "cabin", "Lapland", "lapland" })
+                foreach (var word in new[] { "cabin", "Lapland", "lapland", "firewood", "snow" })
                     StringAssert.DoesNotContain(word, StripComments(source), file + " names a home; homes are pack data");
             }
         }
@@ -439,8 +439,9 @@ namespace AICompanion.Tests.EditMode
             var start = source.IndexOf("string PersonaPrompt(", StringComparison.Ordinal);
             var end = source.IndexOf("bool ConversationIsEmpty()", start, StringComparison.Ordinal);
             var body = source.Substring(start, end - start);
-            StringAssert.Contains("return HomeNow.Append(prompt, localRoute);", body);
-            StringAssert.Contains("if (!HomeNow.LivesAtHome)\n                prompt = WorldPromptNow.Append(", body.Replace("\r\n", "\n"));
+            StringAssert.Contains("return HomeNow.Append(prompt, localRoute, light);", body);
+            // Phase 3: the first scene stays out at a home; the away line comes on every route.
+            StringAssert.Contains("prompt = WorldPromptNow.Append(prompt, !HomeNow.LivesAtHome && chatMessage && ConversationIsEmpty());", body);
         }
 
         // ---- start over, wipe, the profile and the check tool (#282 review) ----------------------

@@ -123,6 +123,17 @@ namespace AICompanion.NewUI.Wheel
         /// <summary>JUH-279 phase 2: true while a correction must keep the reading local (private mode or the 18+ gate).</summary>
         public Func<bool> HomeKeepsLocalNow;
 
+        /// <summary>JUH-279 phase 3: the needs with a button ("Chop firewood") while she lives at a home and Home needs is on.</summary>
+        public Func<List<HomeNeed>> HomeNeedActions;
+
+        /// <summary>JUH-279 phase 3: the user pressed a need's button (need id).</summary>
+        public Action<string> UseHomeNeed;
+
+        /// <summary>JUH-279 phase 3: the "Home needs" setting, and changing it.</summary>
+        public Func<bool> HomeNeedsOn;
+
+        public Action<bool> SetHomeNeeds;
+
         enum HomeStage
         {
             Pick,
@@ -155,6 +166,31 @@ namespace AICompanion.NewUI.Wheel
 
             if (home.LivesAtHome)
             {
+                // JUH-279 phase 3: the user's part of the house's needs. Atmosphere only: nothing bad happens without it.
+                var actions = HomeNeedActions != null ? HomeNeedActions() : null;
+                if (actions != null)
+                {
+                    foreach (var need in actions)
+                    {
+                        var id = need.id;
+                        HomeButton(need.action.label.Trim(), () =>
+                        {
+                            UseHomeNeed?.Invoke(id);
+                            RefreshHome();
+                        });
+                    }
+                }
+
+                if (HomeNeedsOn != null)
+                {
+                    var on = HomeNeedsOn();
+                    HomeButton(on ? "Home needs: on" : "Home needs: off", () =>
+                    {
+                        SetHomeNeeds?.Invoke(!on);
+                        RefreshHome();
+                    });
+                }
+
                 HomeButton("Move back to her own world", () =>
                 {
                     MoveOut?.Invoke();

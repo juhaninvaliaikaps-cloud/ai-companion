@@ -289,11 +289,11 @@ namespace AICompanion.Tests.EditMode
                 var chat = host.AddComponent<AICompanion.UI.ChatPanel>();
                 var build = typeof(AICompanion.UI.ChatPanel).GetMethod("PersonaPromptFor",
                     System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-                Assert.IsNotNull(build, "ChatPanel.PersonaPromptFor(chatMessage, interaction, localRoute)");
+                Assert.IsNotNull(build, "ChatPanel.PersonaPromptFor(chatMessage, interaction, localRoute, light)");
                 foreach (var chatMessage in new[] { true, false })
                 {
-                    var local = (string)build.Invoke(chat, new object[] { chatMessage, false, true });
-                    var cloud = (string)build.Invoke(chat, new object[] { chatMessage, false, false });
+                    var local = (string)build.Invoke(chat, new object[] { chatMessage, false, true, false });
+                    var cloud = (string)build.Invoke(chat, new object[] { chatMessage, false, false, false });
                     foreach (var line in reading.past)
                         StringAssert.Contains(line, local, "the local prompt carries her reading");
                     StringAssert.Contains(reading.present[0], local);
