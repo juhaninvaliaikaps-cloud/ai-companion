@@ -38,6 +38,9 @@ namespace AICompanion.Tests.EditMode
             Assert.IsTrue(LooksGarbled("\u00C3\u2014"), "multiplication sign");
             Assert.IsTrue(LooksGarbled("affection \u00C2\u00B7 Compliment"), "middle dot");
             Assert.IsTrue(LooksGarbled("p\u00C3\u00A4iv\u00C3\u00A4"), "Finnish \u00E4");
+            // A bare \u00C3 or \u00C2 is garbled too: its second byte shows as a no-break space.
+            Assert.IsTrue(LooksGarbled("voil\u00C3\u00A0"), "a with grave");
+            Assert.IsTrue(LooksGarbled("10\u00C2\u00A0km"), "no-break space");
         }
 
         [Test]
@@ -50,19 +53,17 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
-        public void ProjectScriptsAndTests_HoldNoMojibake()
+        public void EveryProjectScript_HoldsNoMojibake()
         {
+            // Every .cs under Assets/_Project: Scripts, Tests and the Editor tools.
             var root = Path.Combine(Application.dataPath, "_Project");
             var found = new List<string>();
-            foreach (var folder in new[] { "Scripts", "Tests" })
+            foreach (var file in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories))
             {
-                foreach (var file in Directory.GetFiles(Path.Combine(root, folder), "*.cs", SearchOption.AllDirectories))
-                {
-                    var lines = File.ReadAllLines(file, Encoding.UTF8);
-                    for (var i = 0; i < lines.Length; i++)
-                        if (LooksGarbled(lines[i]))
-                            found.Add(file.Substring(root.Length + 1).Replace('\\', '/') + ":" + (i + 1));
-                }
+                var lines = File.ReadAllLines(file, Encoding.UTF8);
+                for (var i = 0; i < lines.Length; i++)
+                    if (LooksGarbled(lines[i]))
+                        found.Add(file.Substring(root.Length + 1).Replace('\\', '/') + ":" + (i + 1));
             }
 
             Assert.IsEmpty(found, "Broken UTF-8 characters (saved in the wrong encoding). Restore the real " +
