@@ -198,10 +198,28 @@ namespace AICompanion.Settings
                 HomeStore.Save(_path, _state);
         }
 
+        /// <summary>"Start over" (JUH-117): back to her own world with no chapters, saved now.</summary>
         public void StartOver()
         {
+            if (!_loaded)
+                return;
             _state = new HomeState();
+            Save();
             Publish();
+            Debug.Log("Home: start over, she lives in her own world.");
+        }
+
+        /// <summary>
+        /// After a full wipe (the home files are already deleted): drop the loaded choice without saving it,
+        /// so the next <see cref="Update"/> loads the persona fresh and an old home can't be written back.
+        /// </summary>
+        public void Forget()
+        {
+            _state = new HomeState();
+            _personaId = null;
+            _path = null;
+            _loaded = false;
+            HomeNow.Reset();
         }
 
         void OnDisable()

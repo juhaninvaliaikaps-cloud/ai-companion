@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,6 +9,7 @@ using AICompanion.AI;
 using AICompanion.Core;
 using AICompanion.Memory;
 using AICompanion.NewUI.Wheel;
+using AICompanion.Settings;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -439,6 +441,108 @@ namespace AICompanion.Tests.EditMode
             var body = source.Substring(start, end - start);
             StringAssert.Contains("return HomeNow.Append(prompt);", body);
             StringAssert.Contains("if (!HomeNow.LivesAtHome)\n                prompt = WorldPromptNow.Append(", body.Replace("\r\n", "\n"));
+        }
+
+        // ---- start over, wipe, the profile and the check tool (#282 review) ----------------------
+
+        const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+
+        static HomeKeeper LoadedKeeper(GameObject go, string path)
+        {
+            var keeper = go.AddComponent<HomeKeeper>();
+            typeof(HomeKeeper).GetField("_loaded", Private).SetValue(keeper, true);
+            typeof(HomeKeeper).GetField("_path", Private).SetValue(keeper, path);
+            typeof(HomeKeeper).GetField("_personaId", Private).SetValue(keeper, "Lola");
+            keeper.State.MoveIn("lapland-cabin", HomeFramings.MovedIn, Dec5.ToUniversalTime());
+            return keeper;
+        }
+
+        [Test]
+        public void StartOver_SavesHerOwnWorld_SoTheNextLoadDoesNotPutHerBackAtTheHome()
+        {
+            var path = HomeStore.FileFor(_dir, "Lola");
+            var go = new GameObject("home-start-over-test");
+            try
+            {
+                var keeper = LoadedKeeper(go, path);
+                Assert.IsTrue(HomeStore.Save(path, keeper.State));
+
+                keeper.StartOver();
+
+                var saved = HomeStore.Load(path);
+                Assert.IsFalse(saved.LivesAtHome, "start over is saved, like mood, desire and innocence");
+                Assert.AreEqual(0, saved.chapters.Count, "start over forgets her chapters too");
+                Assert.IsFalse(HomeNow.LivesAtHome);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void Forget_DropsTheLoadedChoice_AndAWipeCallsIt()
+        {
+            var path = HomeStore.FileFor(_dir, "Lola");
+            var go = new GameObject("home-forget-test");
+            try
+            {
+                var keeper = LoadedKeeper(go, path);
+                HomeNow.Set("block", "lapland-cabin", HomeFramings.MovedIn);
+
+                keeper.Forget();
+
+                Assert.IsFalse(keeper.IsLoaded, "the next Update loads the persona fresh, even when its id didn't change");
+                Assert.IsFalse(keeper.State.LivesAtHome);
+                Assert.IsFalse(HomeNow.LivesAtHome);
+                typeof(HomeKeeper).GetMethod("Save", Private).Invoke(keeper, null);
+                Assert.IsFalse(File.Exists(path), "a wiped home is never written back");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+
+            var wipe = File.ReadAllText(Path.Combine(Application.dataPath, "_Project", "Scripts", "Settings", "SettingsPanel.LocalData.cs"));
+            var body = wipe.Substring(wipe.IndexOf("void ConfirmWipe()", StringComparison.Ordinal));
+            StringAssert.Contains("GetComponent<HomeKeeper>()", body);
+            StringAssert.Contains("home.Forget();", body);
+        }
+
+        [Test]
+        public void Profile_PastHome_OfOneDay_ReadsOnThatDay()
+        {
+            var state = new HomeState();
+            state.MoveIn("lapland-cabin", HomeFramings.MovedIn, Dec5.ToUniversalTime());
+            state.MoveOut(Dec5.AddHours(2).ToUniversalTime());
+
+            var home = ProfileHome.Build(new List<HomePack> { Cabin() }, state, PackOwnershipNow.Current);
+
+            Assert.AreEqual(1, home.Past.Count);
+            Assert.AreEqual("The Lapland cabin: on Dec 5", home.Past[0]);
+        }
+
+        [Test]
+        public void HomeCheckTool_RunsOnlyOnADataFolder()
+        {
+            try
+            {
+                UserDataFolder.SetOverrideForTests(string.Empty);
+                Assert.IsFalse(HomeCheckTool.MayRun(), "the real profile: refused");
+                UserDataFolder.SetOverrideForTests(_dir);
+                Assert.IsTrue(HomeCheckTool.MayRun(), "--data-folder: allowed");
+            }
+            finally
+            {
+                UserDataFolder.SetOverrideForTests(null);
+            }
+
+            // The refusal comes first in Start(), before the step file is read or anything is touched.
+            var source = File.ReadAllText(Path.Combine(Application.dataPath, "_Project", "Scripts", "Settings", "HomeCheckTool.cs"));
+            var start = source.Substring(source.IndexOf("IEnumerator Start()", StringComparison.Ordinal));
+            var guard = start.IndexOf("if (!MayRun())", StringComparison.Ordinal);
+            Assert.GreaterOrEqual(guard, 0);
+            Assert.Less(guard, start.IndexOf("GetCommandLineArgs", StringComparison.Ordinal));
         }
 
         // ---- logs --------------------------------------------------------------------------------

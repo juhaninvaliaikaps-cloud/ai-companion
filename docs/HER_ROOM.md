@@ -544,6 +544,8 @@ Run `Happi.exe --data-folder=<qa folder> -home-check <steps.txt>` (`HomeCheckToo
 
 The tool saves each transcript, the home block and her room memories next to the steps file, never in Player.log.
 
+Without `--data-folder` the tool refuses and quits at once (exit code 4), before it reads the steps file. It switches persona, flips private mode, moves her in and out, and writes plain-text transcripts, so it never runs on the real profile.
+
 ### Player check results (2026-12-06, local 12B)
 
 This used the QA build, `--data-folder=E:\qa\juh279\data-home` and two synthetic personas, both original: Liisa, a marine biologist "who lives in an old white lighthouse on the coast of Brittany", and Noora, a barista in Helsinki. Your real profile's file times were the same before and after.

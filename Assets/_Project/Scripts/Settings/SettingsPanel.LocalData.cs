@@ -84,6 +84,9 @@ namespace AICompanion.Settings
             var intimateSecrets = GetComponent<IntimateSecretsKeeper>();
             if (intimateSecrets != null)
                 intimateSecrets.Forget();
+            var home = GetComponent<HomeKeeper>();
+            if (home != null)
+                home.Forget();
 
             MemoryRuntime.Discard();
             var voice = GetComponent<VoiceKeeper>();

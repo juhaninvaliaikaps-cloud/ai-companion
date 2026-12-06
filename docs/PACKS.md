@@ -37,7 +37,7 @@ The cabin, pack #1, is the reference: [`Assets/StreamingAssets/Packs/lapland-cab
 | `where` | The "where you live" lines, in the second person. The chat prompt carries these. | At least one line. Each line at most 240 characters, and **90 words in all**, so the block fits the local model. |
 | `places` | The home's places, each `{ "id", "name" }`. | At least one. Ids are unique and use the same characters as `id`. Phase 1 has one place: the room. |
 | `rhythm` | The home's day, each `{ "from": "07:00", "to": "09:00", "text" }`. | Times are `HH:mm`, and a stretch may run past midnight. Checked now, read from phase 3 (life in the home). |
-| `room` | Which room the home uses: `{ "layout", "catalog" }`, as Resources paths without the extension. | Both must exist. The cabin uses today's Her Room: `HerRoom/v2/room_shell` and `HerRoom/v2/room_catalog`. |
+| `room` | Which room the home uses: `{ "layout", "catalog" }`, as Resources paths without the extension. | Both must exist in the build: the art ships in the base build, not in the pack folder (see Ownership). The cabin uses today's Her Room: `HerRoom/v2/room_shell` and `HerRoom/v2/room_catalog`. |
 | `framings` | The three framings' words (see below). | All three, once each. |
 | `pastMemory` | Her memory after she moves back to her own world. | Placeholders `{from}`, `{to}`, `{when}` and `{season}`. |
 | `returnMemory` | Her memory when she moves in again. | Placeholders `{first}` and `{day}`. |
@@ -115,6 +115,7 @@ This is true now, even where your description says you live somewhere else.
 - **Phase 1:** every installed pack is owned (`AllPacksOwned`).
 - **Locked packs:** Steam's DLC check and the demo (JUH-285) plug in through `PackOwnershipNow.Set`. A locked pack still shows on her profile, with "Locked: get the full game to move in." It's never hidden.
 - **She can't live in a locked pack:** if she already lives at one, she is in her own world until it's owned again. Her saved choice is kept.
+- **Art ships in the base build:** `room` points at Resources paths, which are built into the app. A pack folder carries only `pack.json`, never its own art. So every pack's art ships in the base build, and ownership only unlocks it. This is the usual Steam setup: the content is in the base depot, and the DLC unlocks it. A pack whose art isn't in the build is refused ("room catalog '...' wasn't found"). Loading art from a pack folder would be a new feature, and later phases mustn't assume it.
 
 ## Checklist for a new pack
 

@@ -33,8 +33,24 @@ namespace AICompanion.Settings
             return PisaraReadingTool.Value(args, Flag) != null;
         }
 
+        /// <summary>
+        /// The tool switches persona, flips private mode, moves her in and out, and writes plain-text
+        /// transcripts, so it runs only on a QA data folder (<c>--data-folder</c>), never on the real profile.
+        /// </summary>
+        public static bool MayRun()
+        {
+            return UserDataFolder.IsOverridden;
+        }
+
         IEnumerator Start()
         {
+            if (!MayRun())
+            {
+                Debug.LogError("Home check: refused, because it needs --data-folder=<folder> and never runs on the real profile.");
+                Application.Quit(4);
+                yield break;
+            }
+
             var file = PisaraReadingTool.Value(Environment.GetCommandLineArgs(), Flag);
             if (string.IsNullOrEmpty(file) || !File.Exists(file))
             {

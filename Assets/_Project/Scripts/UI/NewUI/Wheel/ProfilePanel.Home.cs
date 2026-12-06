@@ -87,7 +87,7 @@ namespace AICompanion.NewUI.Wheel
                             name = card.Name;
                     }
 
-                    home.Past.Add(name + ": " + HomeText.Day(chapter.First) + " to " + HomeText.Day(chapter.Left));
+                    home.Past.Add(name + ": " + HomeText.Span(chapter.First, chapter.Left));
                 }
             }
 
