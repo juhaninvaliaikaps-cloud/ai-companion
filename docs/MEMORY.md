@@ -132,6 +132,11 @@ Living together writes one memory per home through the same path (`RoomMemories.
   - Moving in again rewrites it to continue the chapter.
 - **Privacy:** like a gift, it keeps the privacy it was first written in.
 - **Per persona:** each persona has her own store, so another persona never knows.
+- **The move-in story (phase 2):** the move-in reading's short story, after the user previews and corrects it, is her first memory at the home: `room-home-<pack id>-story` (`RoomMemories.RecordHomeStory`). Unlike the other room lines it is model text the user approved. A new reading replaces it. It's private (`-story-private`) when the reading was read or corrected in private mode or saved in a private session, so it never reaches a cloud request.
+
+- **Home events (phase 3):** an event with a `memory` line in the pack is remembered the first time she is at the home for it: `room-home-<pack id>-event-<event id>` (`RoomMemories.RecordHomeEvent`), private in a private session. Later times change nothing.
+- **Home threads (phase 3):** the move-in reading's "Going on here" threads become her open world threads (`room-home-<pack id>-thread-<n>`, `RoomMemories.RecordHomeThreads`), so they turn out while the user is away through `WorldMemory.ResolveThread`, as her other threads do. A new reading replaces them; moving back to her own world closes them quietly (`ClearHomeThreads`). They're private when the reading is local-only, so they only turn out on a local route.
+- **Away moments at the home (phase 3):** when no thread turns out, she may have done one of the pack's away moments (`WorldMemory.HomeMoment`): a short-term `away` memory and one prompt line, "While the user was away, this happened to you at home: …". It's private in a private session.
 
 ### Review fixes on the timeline (JUH-134)
 

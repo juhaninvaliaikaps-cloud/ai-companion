@@ -119,6 +119,9 @@ namespace AICompanion.Settings
             // JUH-279: scripted move-in, move-out and chat steps for checking living together by hand (-home-check <file>).
             if (HomeCheckTool.Requested(Environment.GetCommandLineArgs()) && GetComponent<HomeCheckTool>() == null)
                 gameObject.AddComponent<HomeCheckTool>();
+            // JUH-279 phase 2: the blind distinctness test of the move-in reading (-home-distinctness <plan.json>).
+            if (HomeDistinctnessTool.Requested(Environment.GetCommandLineArgs()) && GetComponent<HomeDistinctnessTool>() == null)
+                gameObject.AddComponent<HomeDistinctnessTool>();
 
             _applying = true;
             try

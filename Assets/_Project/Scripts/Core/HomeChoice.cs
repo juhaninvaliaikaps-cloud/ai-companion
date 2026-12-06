@@ -28,6 +28,13 @@ namespace AICompanion.Core
         /// <summary>How many times she has moved in.</summary>
         public int stays;
 
+        /// <summary>
+        /// JUH-279 phase 2: the move-in reading for this home, as the user saved it. Empty until one is saved.
+        /// It stays when she moves back to her own world, as her past, and moving in again with the same framing
+        /// reuses it.
+        /// </summary>
+        public HomeReading reading = new HomeReading();
+
         public DateTime First => HomeState.Parse(firstUtc);
         public DateTime Since => HomeState.Parse(sinceUtc);
         public DateTime Left => HomeState.Parse(leftUtc);
@@ -159,6 +166,15 @@ namespace AICompanion.Core
                     state.packId = string.Empty;
                 if (state.framing == null)
                     state.framing = string.Empty;
+                foreach (var chapter in state.chapters)
+                {
+                    if (chapter == null)
+                        continue;
+                    if (chapter.reading == null)
+                        chapter.reading = new HomeReading();
+                    chapter.reading.Normalize();
+                }
+
                 return state;
             }
             catch (ArgumentException)
@@ -202,6 +218,24 @@ namespace AICompanion.Core
 
         public static string Block(HomePack pack, string framingId)
         {
+            return Block(pack, framingId, null);
+        }
+
+        /// <summary>
+        /// JUH-279 phase 2: the block with her move-in reading (past, life here, what she brought, her old world,
+        /// what is going on) after the framing line. Without a reading for this framing, the phase 1 block.
+        /// </summary>
+        public static string Block(HomePack pack, string framingId, HomeReading reading)
+        {
+            return Block(pack, framingId, reading, null);
+        }
+
+        /// <summary>
+        /// JUH-279 phase 3: the block with the "Now at home" line (<see cref="HomeLife.NowBlockLine"/>) after her reading's
+        /// lines and before the rule. It comes after the reading so it is what a tight local budget trims first.
+        /// </summary>
+        public static string Block(HomePack pack, string framingId, HomeReading reading, string nowLine)
+        {
             if (pack == null)
                 return string.Empty;
             var lines = new List<string> { Heading };
@@ -217,6 +251,10 @@ namespace AICompanion.Core
             var framing = pack.Framing(framingId);
             if (framing != null)
                 lines.Add((framing.now.Trim() + " " + framing.past.Trim()).Trim());
+            if (reading != null && reading.UsableFor(framingId))
+                lines.AddRange(HomeReadingBlock.Lines(reading));
+            if (!string.IsNullOrWhiteSpace(nowLine))
+                lines.Add(nowLine.Trim());
             lines.Add(Rule);
             return string.Join("\n", lines);
         }
@@ -231,33 +269,90 @@ namespace AICompanion.Core
     public static class HomeNow
     {
         static string _block = string.Empty;
+        static string _localBlock = string.Empty;
+        static string _lightBlock = string.Empty;
+        static string _localLightBlock = string.Empty;
         static string _packId = string.Empty;
         static string _framing = string.Empty;
 
+        /// <summary>The block for every route: no local-only reading in it.</summary>
         public static string Block => _block;
+
+        /// <summary>
+        /// JUH-279 phase 2: the block for the local route. The same as <see cref="Block"/> unless her move-in reading
+        /// is local-only (read or corrected in private mode or with the 18+ gate open), which only this one carries.
+        /// </summary>
+        public static string LocalBlock => _localBlock;
+
+        /// <summary>
+        /// JUH-279 phase 3: the local block under the Light profile (a 4096-token local context, JUH-291): its "Now at home"
+        /// line is trimmed (<see cref="HomeLife.NowLines"/>). The same as <see cref="LocalBlock"/> until set.
+        /// </summary>
+        public static string LocalLightBlock => _localLightBlock;
+
+        /// <summary>Local contexts this small use the Light block (JUH-291's Light profile is 4096 tokens).</summary>
+        public static bool IsLight(int contextTokens)
+        {
+            // One definition of Light: the JUH-291 local prompt profile decides it.
+            return contextTokens > 0 && LocalPromptProfile.For(contextTokens).ShortRules;
+        }
+
         public static string PackId => _packId;
         public static string Framing => _framing;
         public static bool LivesAtHome => _block.Length > 0;
 
         public static void Set(string block, string packId, string framing)
         {
+            Set(block, block, packId, framing);
+        }
+
+        public static void Set(string block, string localBlock, string packId, string framing)
+        {
+            Set(block, localBlock, null, null, packId, framing);
+        }
+
+        /// <summary>JUH-279 phase 3: the shared and local blocks, each with its Light (trimmed) form.</summary>
+        public static void Set(string block, string localBlock, string lightBlock, string localLightBlock, string packId, string framing)
+        {
             _block = string.IsNullOrWhiteSpace(block) ? string.Empty : block.Trim();
+            _localBlock = _block.Length == 0 || string.IsNullOrWhiteSpace(localBlock) ? _block : localBlock.Trim();
+            _lightBlock = _block.Length == 0 || string.IsNullOrWhiteSpace(lightBlock) ? _block : lightBlock.Trim();
+            _localLightBlock = _block.Length == 0 || string.IsNullOrWhiteSpace(localLightBlock) ? _localBlock : localLightBlock.Trim();
             _packId = _block.Length == 0 ? string.Empty : packId ?? string.Empty;
             _framing = _block.Length == 0 ? string.Empty : framing ?? string.Empty;
         }
 
         public static void Reset()
         {
-            Set(null, null, null);
+            Set(null, null, null, null, null, null);
         }
 
-        /// <summary>The prompt with the home block after it, or unchanged in her own world.</summary>
+        /// <summary>The prompt with the shared home block after it, or unchanged in her own world.</summary>
         public static string Append(string prompt)
+        {
+            return Append(prompt, false);
+        }
+
+        /// <summary>
+        /// The prompt with the home block for its route after it, or unchanged in her own world. JUH-279 phase 2: the
+        /// local route gets <see cref="LocalBlock"/> (with a local-only move-in reading); every other route gets <see cref="Block"/>.
+        /// </summary>
+        public static string Append(string prompt, bool localRoute)
+        {
+            return Append(prompt, localRoute, false);
+        }
+
+        /// <summary>
+        /// JUH-279 phase 3: as <see cref="Append(string, bool)"/>, with the Light block when <paramref name="light"/> (a
+        /// small local context): the same lines with "Now at home" trimmed, the need line first.
+        /// </summary>
+        public static string Append(string prompt, bool localRoute, bool light)
         {
             var body = prompt == null ? string.Empty : prompt.TrimEnd();
             if (_block.Length == 0)
                 return body;
-            return body.Length == 0 ? _block : body + "\n\n" + _block;
+            var block = localRoute ? (light ? _localLightBlock : _localBlock) : (light ? _lightBlock : _block);
+            return body.Length == 0 ? block : body + "\n\n" + block;
         }
     }
 

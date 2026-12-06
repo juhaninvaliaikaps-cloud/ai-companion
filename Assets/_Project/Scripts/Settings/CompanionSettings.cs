@@ -88,6 +88,9 @@ namespace AICompanion.Settings
         public bool TalkPsButton = true;
         public bool AlwaysOnTop = true;
 
+        /// <summary>JUH-279 phase 3: "Home needs" (firewood running low and the like). Off: the needs stand still and say nothing.</summary>
+        public bool HomeNeeds = true;
+
         // JUH-164: on top of a game in front even with AlwaysOnTop off.
         public bool StayAboveGames = true;
         public float Scale = 1f;
@@ -845,6 +848,8 @@ namespace AICompanion.Settings
                 settings.TalkXboxButton = flag;
             if (TryBool(json, "talkPsButton", out flag))
                 settings.TalkPsButton = flag;
+            if (TryBool(json, "homeNeeds", out flag))
+                settings.HomeNeeds = flag;
             if (TryBool(json, "alwaysOnTop", out flag))
                 settings.AlwaysOnTop = flag;
             if (TryBool(json, "stayAboveGames", out flag))
@@ -1081,6 +1086,7 @@ namespace AICompanion.Settings
             Number(sb, "privateChapterHint", source.PrivateChapterHint, true);
             Bool(sb, "talkXboxButton", source.TalkXboxButton);
             Bool(sb, "talkPsButton", source.TalkPsButton);
+            Bool(sb, "homeNeeds", source.HomeNeeds);
             Bool(sb, "alwaysOnTop", source.AlwaysOnTop);
             Bool(sb, "stayAboveGames", source.StayAboveGames);
             Number(sb, "scale", source.Scale, false);

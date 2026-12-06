@@ -19,6 +19,9 @@ namespace AICompanion.Settings
     /// <item><c>persona &lt;id&gt;</c>: switch persona, as the persona menu does.</item>
     /// <item><c>private on|off</c>, <c>clear</c> (a new conversation), <c>wait &lt;seconds&gt;</c>.</item>
     /// <item><c>say &lt;text&gt;</c>: a user message through the real chat; the transcript after her reply is saved.</item>
+    /// <item>JUH-279 phase 3: <c>clock &lt;yyyy-MM-ddTHH:mm&gt;</c> (life in the home runs on that local time; <c>clock off</c>
+    /// for the real one), <c>away &lt;hours&gt;</c> (she arrives after that long away: a thread or a home moment),
+    /// <c>need &lt;id&gt;</c> (the Home card's need button) and <c>needs on|off</c>.</item>
     /// </list>
     /// What it writes (the transcripts, the home block, her room memories) goes next to the file, never to
     /// Player.log, which gets step numbers and kinds only. Then it quits. Only for QA data folders.
@@ -119,6 +122,58 @@ namespace AICompanion.Settings
                         if (float.TryParse(rest, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out seconds))
                             yield return new WaitForSecondsRealtime(seconds);
                         break;
+                    case "clock":
+                    {
+                        DateTime at;
+                        if (rest == "off")
+                            HomeKeeper.ClockOverride = null;
+                        else if (DateTime.TryParseExact(rest, "yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture,
+                                     System.Globalization.DateTimeStyles.AssumeLocal, out at))
+                            HomeKeeper.ClockOverride = at;
+                        else
+                        {
+                            results.Append("clock: use yyyy-MM-ddTHH:mm or off\n");
+                            break;
+                        }
+
+                        home.Tick();
+                        results.Append("world: ").Append(home.WorldLogLine).Append('\n');
+                        WriteBlock(results);
+                        break;
+                    }
+                    case "away":
+                    {
+                        double awayHours;
+                        if (!double.TryParse(rest, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out awayHours))
+                            awayHours = 8d;
+                        var memories = MemoryRuntime.Store;
+                        var awayNow = DateTime.UtcNow;
+                        var awayPrivate = settings.CurrentSettings.PrivateMode;
+                        // As her arrival does (PisaraReadingKeeper): one of her threads first, else a moment at the home.
+                        var awayEvent = WorldMemory.ResolveThread(memories, awayHours * 3600d, UnityEngine.Random.value, awayNow, awayPrivate);
+                        var awayKind = "thread";
+                        if (!awayEvent.Happened)
+                        {
+                            awayEvent = home.AwayMoment(settings.CurrentSettings.PersonaId, memories, awayNow, awayPrivate);
+                            awayKind = "home moment";
+                        }
+
+                        if (awayEvent.Happened)
+                            WorldPromptNow.SetAway(awayEvent.PromptLine, awayEvent.Text);
+                        results.Append("away ").Append(awayHours.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)).Append(" h: ")
+                            .Append(awayEvent.Happened ? awayKind + ": " + awayEvent.Text : "nothing").Append('\n');
+                        break;
+                    }
+                    case "need":
+                        results.Append("need ").Append(rest).Append(": ").Append(home.UseNeedAction(rest) ?? "nothing to do").Append('\n');
+                        WriteBlock(results);
+                        break;
+                    case "needs":
+                        settings.SetHomeNeeds(rest == "on");
+                        yield return new WaitForSecondsRealtime(0.5f);
+                        home.Tick();
+                        WriteBlock(results);
+                        break;
                     case "say":
                     {
                         if (!chat.SubmitUserText(rest))
@@ -159,6 +214,7 @@ namespace AICompanion.Settings
                 }
             }
 
+            HomeKeeper.ClockOverride = null;
             File.WriteAllText(Path.Combine(folder, "home-check.txt"), results.ToString(), Encoding.UTF8);
             Debug.Log("Home check: done, " + step + " steps.");
             yield return new WaitForSecondsRealtime(1f);

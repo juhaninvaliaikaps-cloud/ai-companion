@@ -54,15 +54,32 @@ namespace AICompanion.UI
         /// </summary>
         string PersonaPrompt(bool chatMessage, bool interaction = false)
         {
-            return PersonaPromptWith(chatMessage, interaction, false);
+            return PersonaPromptFor(chatMessage, interaction, false, false);
         }
 
-        /// <summary>JUH-291: the same prompt, with the condensed persona when a Light local chat message asks for it.</summary>
+        /// <summary>
+        /// <see cref="PersonaPrompt"/> for the route the request goes on. JUH-279 phase 2: on the local route the home
+        /// block is <see cref="HomeNow.LocalBlock"/>, which also carries a local-only move-in reading; every other route
+        /// gets the shared block. The block is chosen here, while the prompt is built, so nothing added after it can
+        /// lose her reading.
+        /// </summary>
+        string PersonaPromptFor(bool chatMessage, bool interaction, bool localRoute, bool light)
+        {
+            return PersonaPromptForCondensed(chatMessage, interaction, localRoute, light, false);
+        }
+
+        /// <summary>
+        /// JUH-291: the same prompt, with the condensed persona when a Light local chat message asks for it. Every
+        /// other prompt (vision, games, cloud) keeps the full persona.
+        /// </summary>
         string PersonaPromptWith(bool chatMessage, bool interaction, bool condensedPersona)
         {
+            return PersonaPromptForCondensed(chatMessage, interaction, false, false, condensedPersona);
+        }
+
+        string PersonaPromptForCondensed(bool chatMessage, bool interaction, bool localRoute, bool light, bool condensedPersona)
+        {
             var basePrompt = settings != null ? settings.systemPrompt : string.Empty;
-            // JUH-291: only a Light local chat message asks for the condensed persona; every other
-            // prompt (vision, games, cloud) keeps the full one. Without a cache yet, the full one.
             string condensed;
             if (condensedPersona && PersonaCondensedCache.TryRead(
                     PersonaCondensedCache.PersonasFolder(UserDataFolder.ApplicationData), MemoryRuntime.PersonaId,
@@ -87,17 +104,17 @@ namespace AICompanion.UI
             prompt = IntimateSecretsNow.Append(prompt);
             // JUH-150: the persona's 18+ notes; empty while the gate is closed.
             prompt = AdultNotesNow.Append(prompt);
-            // JUH-279: her own world's first scene and away lines belong to the world in her description,
-            // so they stay out while she lives at a home (the home block below says where she is).
-            if (!HomeNow.LivesAtHome)
-                prompt = WorldPromptNow.Append(prompt, chatMessage && ConversationIsEmpty());
+            // JUH-279: her own world's first scene belongs to the world in her description, so it stays out while she
+            // lives at a home (the home block below says where she is). Phase 3: the away line still comes at home
+            // (one of her threads turned out, or a moment at the home).
+            prompt = WorldPromptNow.Append(prompt, !HomeNow.LivesAtHome && chatMessage && ConversationIsEmpty());
             // The voice block explains how she talks. Current conversation guidance follows it
             // so slider edits take effect on ordinary chat even with a cached voice reading.
             prompt = VoiceNow.Append(prompt);
             prompt = chatMessage && !interaction ? PersonaMannerNow.AppendConversation(prompt) : prompt;
             // JUH-279: where she lives, last, so it wins over her description's location without rewriting it.
-            // No private text: it goes on both routes, like her other persona settings.
-            return HomeNow.Append(prompt);
+            // The shared block has no private text; a local-only reading goes only into the local route's block.
+            return HomeNow.Append(prompt, localRoute, light);
         }
 
         bool ConversationIsEmpty()

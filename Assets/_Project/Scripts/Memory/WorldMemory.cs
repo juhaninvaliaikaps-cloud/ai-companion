@@ -334,6 +334,38 @@ namespace AICompanion.Memory
             };
         }
 
+        /// <summary>
+        /// JUH-279 phase 3: a small thing she did at her home while the user was away (the pack's away moment), when
+        /// none of her threads turned out. Like a resolved thread it becomes a short-term "away" memory and one prompt
+        /// line. The text is the pack's; the memory is private in a private session.
+        /// </summary>
+        public static AwayEvent HomeMoment(MemoryStore store, string text, DateTime nowUtc, bool isPrivate)
+        {
+            if (store == null || string.IsNullOrWhiteSpace(text))
+                return new AwayEvent();
+            var line = text.Trim();
+            var now = nowUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
+            store.AddEntry(new MemoryEntry
+            {
+                text = line,
+                origin = MemoryOrigins.Away,
+                horizon = MemoryHorizons.Short,
+                happenedAtUtc = now,
+                createdAtUtc = now,
+                isPrivate = isPrivate,
+            });
+            store.Save();
+            return new AwayEvent
+            {
+                Happened = true,
+                WentWell = true,
+                Text = line,
+                PromptLine = "While the user was away, this happened to you at home: " + line
+                    + " Bring it up in your own words if it fits; do not recite it.",
+                MoodPushes = new[] { new CompanionMoodPush(CompanionMood.Happy, 0.1f) },
+            };
+        }
+
         // ---- time ------------------------------------------------------------------------------
 
         /// <summary>

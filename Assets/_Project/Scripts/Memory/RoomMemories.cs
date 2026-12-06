@@ -117,6 +117,135 @@ namespace AICompanion.Memory
         }
 
         public const string HomeKeyPrefix = "home-";
+        public const string StorySuffix = "-story";
+
+        /// <summary>
+        /// JUH-279 phase 2: her move-in story (<c>room-home-&lt;pack&gt;-story</c>), her first memory at the home, from
+        /// the move-in reading the user saved. Unlike the other room lines it is model text the user approved. A new
+        /// reading replaces it; its privacy follows the reading (<paramref name="privateReading"/>), so a story read
+        /// or corrected locally is a private memory and never reaches a cloud prompt.
+        /// </summary>
+        public static RoomMemoryResult RecordHomeStory(MemoryStore store, string packId, string story, bool privateReading, DateTime now)
+        {
+            var result = new RoomMemoryResult { Private = privateReading };
+            if (store == null || string.IsNullOrEmpty(packId))
+                return result;
+            var key = HomeKeyPrefix + packId + StorySuffix;
+            if (string.IsNullOrWhiteSpace(story))
+            {
+                // The user cleared the story: an earlier one mustn't stay behind as her memory.
+                if (store.Delete(IdFor(key, false)) | store.Delete(IdFor(key, true)))
+                {
+                    result.Change = RoomMemoryChange.Updated;
+                    store.Save();
+                }
+
+                result.RoomTotal = Count(store);
+                return result;
+            }
+
+            var text = story.Trim();
+            var same = Find(store, IdFor(key, privateReading));
+            if (same != null && same.text == text)
+            {
+                result.Change = RoomMemoryChange.Unchanged;
+                result.RoomTotal = Count(store);
+                return result;
+            }
+
+            var removed = store.Delete(IdFor(key, false)) | store.Delete(IdFor(key, true));
+            var added = NewEntry(IdFor(key, privateReading), text, privateReading, now);
+            var stored = store.AddEntry(added) == added;
+            result.Change = stored ? (removed ? RoomMemoryChange.Updated : RoomMemoryChange.Added) : RoomMemoryChange.Unchanged;
+            if (stored || removed)
+                store.Save();
+            result.RoomTotal = Count(store);
+            return result;
+        }
+
+        public const string EventInfix = "-event-";
+        public const string ThreadInfix = "-thread-";
+
+        /// <summary>
+        /// JUH-279 phase 3: her memory of a home event she was there for (<c>room-home-&lt;pack&gt;-event-&lt;id&gt;</c>), written
+        /// the first time only, from the pack's line. The privacy follows the session, as with every room moment.
+        /// </summary>
+        public static RoomMemoryResult RecordHomeEvent(MemoryStore store, string packId, string eventId, string line, bool privateSession, DateTime now)
+        {
+            var result = new RoomMemoryResult { Private = privateSession };
+            if (store == null || string.IsNullOrEmpty(packId) || string.IsNullOrEmpty(eventId) || string.IsNullOrWhiteSpace(line))
+                return result;
+            var key = HomeKeyPrefix + packId + EventInfix + eventId;
+            var entry = Find(store, IdFor(key, false)) ?? Find(store, IdFor(key, true));
+            if (entry != null)
+            {
+                result.Change = RoomMemoryChange.Unchanged;
+                result.Private = entry.isPrivate;
+            }
+            else
+            {
+                var added = NewEntry(IdFor(key, privateSession), line.Trim(), privateSession, now);
+                result.Change = store.AddEntry(added) == added ? RoomMemoryChange.Added : RoomMemoryChange.Unchanged;
+                if (result.Change == RoomMemoryChange.Added)
+                    store.Save();
+            }
+
+            result.RoomTotal = Count(store);
+            return result;
+        }
+
+        /// <summary>
+        /// JUH-279 phase 3: the move-in reading's "Going on here" threads become her open world threads
+        /// (<c>room-home-&lt;pack&gt;-thread-&lt;n&gt;</c>, <see cref="MemoryEntry.isThread"/>), so they turn out while the user is
+        /// away through the usual path (<see cref="WorldMemory.ResolveThread"/>). Earlier home threads for this pack are
+        /// replaced. Private when the reading is local-only. Returns how many were added.
+        /// </summary>
+        public static int RecordHomeThreads(MemoryStore store, string packId, System.Collections.Generic.IList<SheetThread> threads, bool privateReading, DateTime now)
+        {
+            if (store == null || string.IsNullOrEmpty(packId))
+                return 0;
+            var removed = RemoveHomeThreads(store, packId);
+            var added = 0;
+            if (threads != null)
+            {
+                for (var i = 0; i < threads.Count; i++)
+                {
+                    var thread = threads[i];
+                    if (thread == null || string.IsNullOrWhiteSpace(thread.text))
+                        continue;
+                    if (string.IsNullOrWhiteSpace(thread.goodOutcome) && string.IsNullOrWhiteSpace(thread.badOutcome))
+                        continue;
+                    var entry = NewEntry(IdFor(HomeKeyPrefix + packId + ThreadInfix + (i + 1).ToString(CultureInfo.InvariantCulture), privateReading),
+                        thread.text.Trim(), privateReading, now);
+                    entry.isThread = true;
+                    entry.goodOutcome = (thread.goodOutcome ?? string.Empty).Trim();
+                    entry.badOutcome = (thread.badOutcome ?? string.Empty).Trim();
+                    if (store.AddEntry(entry) == entry)
+                        added++;
+                }
+            }
+
+            if (added > 0 || removed > 0)
+                store.Save();
+            return added;
+        }
+
+        /// <summary>Moving back to her own world closes the home's open threads quietly. Returns how many.</summary>
+        public static int ClearHomeThreads(MemoryStore store, string packId)
+        {
+            if (store == null || string.IsNullOrEmpty(packId))
+                return 0;
+            var removed = RemoveHomeThreads(store, packId);
+            if (removed > 0)
+                store.Save();
+            return removed;
+        }
+
+        static int RemoveHomeThreads(MemoryStore store, string packId)
+        {
+            var prefix = IdPrefix + HomeKeyPrefix + packId + ThreadInfix;
+            return store.RemoveWhere(e => e != null && e.isThread && e.id != null && e.id.StartsWith(prefix, StringComparison.Ordinal));
+        }
 
         static RoomMemoryChange RecordGift(MemoryStore store, MemoryEntry entry, string key, RoomMoment moment, bool privateSession, DateTime now)
         {

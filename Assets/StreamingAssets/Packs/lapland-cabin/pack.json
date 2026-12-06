@@ -69,5 +69,217 @@
     }
   ],
   "pastMemory": "You lived with the user at the cabin in Lapland {when}: the {season} you spent together up north.",
-  "returnMemory": "You first moved in with the user at the cabin in Lapland on {first}, spent time away, and came back on {day}."
+  "returnMemory": "You first moved in with the user at the cabin in Lapland on {first}, spent time away, and came back on {day}.",
+  "coordinates": [
+    68.4,
+    25.6
+  ],
+  "seasons": {
+    "winter": "It is winter: deep snow lies around the cabin, the lake is frozen, and the fire is kept going all day.",
+    "spring": "It is spring: the snow is melting off the roof, the days are long and bright, and the birds are coming back.",
+    "summer": "It is summer: the lake is open, the forest smells of pine and the evenings stay light.",
+    "autumn": "It is autumn: the fells are red and gold with ruska, the berries are ripe and the nights grow cold and dark."
+  },
+  "daylight": {
+    "polarNight": "It is kaamos, the polar night: the sun doesn't rise at all, and the short days are a deep blue twilight.",
+    "polarDay": "It is the midnight sun: the sun doesn't set, and night looks like a golden evening."
+  },
+  "events": [
+    {
+      "id": "snowstorm",
+      "seasons": [
+        "winter"
+      ],
+      "chance": 0.08,
+      "minHours": 12,
+      "maxHours": 30,
+      "gapDays": 5,
+      "line": "A snowstorm is blowing. The windows rattle, and the yard has disappeared into white.",
+      "memory": "You sat out a snowstorm with the user at the cabin on {day}."
+    },
+    {
+      "id": "northern-lights",
+      "seasons": [
+        "autumn",
+        "winter",
+        "spring"
+      ],
+      "partOfDay": [
+        "night",
+        "evening"
+      ],
+      "chance": 0.12,
+      "minHours": 2,
+      "maxHours": 4,
+      "gapDays": 1,
+      "line": "The northern lights are out over the lake tonight, green and moving.",
+      "memory": "You watched the northern lights over the lake with the user on {day}."
+    },
+    {
+      "id": "hard-frost",
+      "seasons": [
+        "winter"
+      ],
+      "chance": 0.06,
+      "minHours": 24,
+      "maxHours": 48,
+      "gapDays": 7,
+      "line": "It is a hard frost, nearly thirty below. The trees crack in the cold and the snow squeaks underfoot.",
+      "memory": "The night it was nearly thirty below at the cabin, on {day}."
+    },
+    {
+      "id": "first-snow",
+      "seasons": [
+        "autumn"
+      ],
+      "chance": 0.1,
+      "minHours": 24,
+      "maxHours": 48,
+      "gapDays": 60,
+      "line": "The first snow fell last night. Everything outside is suddenly white and quiet.",
+      "memory": "The first snow fell at the cabin on {day}."
+    },
+    {
+      "id": "thaw",
+      "seasons": [
+        "spring"
+      ],
+      "chance": 0.1,
+      "minHours": 24,
+      "maxHours": 72,
+      "gapDays": 10,
+      "line": "It is thawing. Water drips from the eaves all day and the path is slush."
+    },
+    {
+      "id": "ruska",
+      "seasons": [
+        "autumn"
+      ],
+      "chance": 0.15,
+      "minHours": 48,
+      "maxHours": 96,
+      "gapDays": 20,
+      "line": "The ruska is at its brightest: the birches are gold and the fell slopes are deep red."
+    },
+    {
+      "id": "thunderstorm",
+      "seasons": [
+        "summer"
+      ],
+      "partOfDay": [
+        "day",
+        "evening"
+      ],
+      "chance": 0.06,
+      "minHours": 2,
+      "maxHours": 5,
+      "gapDays": 6,
+      "line": "A summer thunderstorm rolls over the fells. Rain drums on the roof.",
+      "memory": "You listened to a summer thunderstorm with the user at the cabin on {day}."
+    }
+  ],
+  "needs": [
+    {
+      "id": "firewood",
+      "name": "firewood",
+      "perDay": {
+        "winter": 0.15,
+        "spring": 0.08,
+        "summer": 0.0,
+        "autumn": 0.1
+      },
+      "low": 0.3,
+      "lowLine": "The woodpile by the door is getting small.",
+      "action": {
+        "label": "Chop firewood",
+        "line": "*User chops a fresh stack of firewood and piles it by the door.*"
+      }
+    }
+  ],
+  "away": [
+    {
+      "id": "bird-feeder",
+      "seasons": [
+        "winter"
+      ],
+      "text": "You filled the bird feeder and watched the bullfinches and the Siberian jays come to it."
+    },
+    {
+      "id": "ski-lake",
+      "seasons": [
+        "winter"
+      ],
+      "text": "You skied across the frozen lake and back while the light was blue."
+    },
+    {
+      "id": "snow-roof",
+      "seasons": [
+        "winter"
+      ],
+      "text": "You swept the snow off the porch steps and found fresh hare tracks by the woodshed."
+    },
+    {
+      "id": "melt-walk",
+      "seasons": [
+        "spring"
+      ],
+      "text": "You walked to the edge of the forest and saw the first bare patches of ground."
+    },
+    {
+      "id": "birds-back",
+      "seasons": [
+        "spring"
+      ],
+      "text": "You heard the first whooper swans come back over the lake."
+    },
+    {
+      "id": "spring-airing",
+      "seasons": [
+        "spring"
+      ],
+      "text": "You aired the blankets in the sun on the porch railing."
+    },
+    {
+      "id": "swim-jetty",
+      "seasons": [
+        "summer"
+      ],
+      "text": "You swam from the jetty in the cold lake water and dried off in the sun."
+    },
+    {
+      "id": "cloudberries",
+      "seasons": [
+        "summer"
+      ],
+      "text": "You picked cloudberries on the bog behind the cabin."
+    },
+    {
+      "id": "midnight-walk",
+      "seasons": [
+        "summer"
+      ],
+      "text": "You went for a walk late in the evening and the sun was still up."
+    },
+    {
+      "id": "lingonberries",
+      "seasons": [
+        "autumn"
+      ],
+      "text": "You picked lingonberries at the edge of the forest."
+    },
+    {
+      "id": "mushrooms",
+      "seasons": [
+        "autumn"
+      ],
+      "text": "You found a few good mushrooms under the birches."
+    },
+    {
+      "id": "ruska-walk",
+      "seasons": [
+        "autumn"
+      ],
+      "text": "You walked up the fell path to look at the ruska colours."
+    }
+  ]
 }

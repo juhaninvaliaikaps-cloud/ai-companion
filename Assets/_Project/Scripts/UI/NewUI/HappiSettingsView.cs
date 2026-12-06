@@ -883,6 +883,9 @@ namespace AICompanion.NewUI
             Note("Off leaves open threads pending while you are away.");
             Toggle("Her own world", S.PisaraWorld, v => Change(s => s.PisaraWorld = v));
             Note("Off stops adding new world entries. Existing entries stay.");
+            // JUH-279 phase 3: also on the Home card while she lives at a home.
+            Toggle("Home needs", S.HomeNeeds, v => Change(s => s.HomeNeeds = v));
+            Note("When she lives at a home: things it slowly runs out of. She may mention one, never asks you to fix it. Off: they stand still and say nothing.");
         }
 
         void OpenStudio(string id)
