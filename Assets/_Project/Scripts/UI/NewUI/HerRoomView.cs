@@ -2603,6 +2603,8 @@ namespace AICompanion.NewUI
             }
             else
             {
+                // Her reaction to the gift itself, kept before the transcript is cleared.
+                File.WriteAllText(Path.Combine(folder, "transcript-given.json"), chat.ExportTranscript());
                 chat.ClearTranscript();
                 Debug.Log("Her room: memory scene: transcript cleared, as in a later conversation.");
             }

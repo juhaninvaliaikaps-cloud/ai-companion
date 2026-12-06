@@ -441,6 +441,10 @@ Cuddling and holding hands in her bed, the lights low. Sharing a bed isn't 18+. 
 - **Tests:** `RoomGiftTests.Bouquet_*` check the entry and its spots against the plant's, the sprite's density, height, anchor and transparency, and the plural wording.
 - **Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=place --room-gift=gift_bouquet`, with `--room-scene-hour=21.5` for the night. The sheet is `docs/images/juh-250-bouquet-day-night.png`: the bench and the desk at 15:00 and at 21:30, in the lit look.
   - The snapshot she's given reads "The user just gave you a bouquet of tulips and daisies. The flowers the user gave you today stand on the bench.", then "The user just moved the flowers they gave you."
+  - **Her own words** (`--room-scene=memory --room-gift=gift_bouquet`, local 12B at 8192, synthetic profile). The scene now also saves her first reaction (`transcript-given.json`) before it clears the transcript.
+    - Given the flowers, she answers "They're absolutely lovely, thank you so much for thinking of me!"
+    - Asked later, from memory only: "I still think about those tulips and daisies every once in a while."
+    - Her room memory reads "…you like them. They stand on the bench."
 
 **The catalogue panel** (`HerRoomGifts`, from Jussi's approved mockup)
 - A Ribbon panel with a HER ROOM tag and the title "Furniture catalogue".
