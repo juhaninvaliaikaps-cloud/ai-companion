@@ -42,7 +42,8 @@ namespace AICompanion.Core
                 || IsHerSecretsName(rel)
                 || IsIntimateSecretsName(rel)
                 || IsSheetName(rel)
-                || IsRoomName(rel);
+                || IsRoomName(rel)
+                || IsHomeName(rel);
         }
 
         /// <summary>
@@ -163,6 +164,15 @@ namespace AICompanion.Core
             if (name == "room.json")
                 return true;
             return name.StartsWith("room-", StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.Ordinal);
+        }
+
+        /// <summary>Where she lives per persona (JUH-279): home.json and home-&lt;persona&gt;.json (her home choice and chapters).</summary>
+        public static bool IsHomeName(string fileName)
+        {
+            var name = Normalize(fileName);
+            if (name == "home.json")
+                return true;
+            return name.StartsWith("home-", StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.Ordinal);
         }
 
         /// <summary>Her relationship per persona (JUH-119): relationship.json and relationship-&lt;persona&gt;.json.</summary>

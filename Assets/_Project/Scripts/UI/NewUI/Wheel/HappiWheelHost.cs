@@ -69,6 +69,9 @@ namespace AICompanion.NewUI.Wheel
                 OnClose = Back,
                 OpenSettings = () => OpenProfileSettings(SettingsPage.HerMemories),
                 EditTemperament = () => OpenProfileSettings(SettingsPage.HerPersonality),
+                // JUH-279: the Home card on the Her world tab.
+                MoveIn = (pack, framing) => GetComponent<HomeKeeper>()?.MoveIn(pack, framing),
+                MoveOut = () => GetComponent<HomeKeeper>()?.MoveOut(),
             };
             if (OpenSettings == null)
                 OpenSettings = () => { if (_settings != null) _settings.Open(); };
@@ -698,6 +701,8 @@ namespace AICompanion.NewUI.Wheel
             var store = MemoryRuntime.Store;
             var entries = store != null ? store.Entries : null;
             data.World = ProfileWorld.Build(entries, sheet, DateTime.UtcNow);
+            var home = GetComponent<HomeKeeper>();
+            data.Home = home != null && home.IsLoaded ? ProfileHome.Build(home.Packs, home.State, PackOwnershipNow.Current) : null;
             int total;
             data.Memories.AddRange(ProfileMemories.AboutYou(entries, ProfileMemories.MaxShown, out total));
             data.MemoryCount = total;

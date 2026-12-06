@@ -78,6 +78,46 @@ namespace AICompanion.Memory
             return result;
         }
 
+        /// <summary>
+        /// JUH-279: her memory of living at a home (<c>room-home-&lt;pack&gt;</c>), one per home. Moving in writes
+        /// it; moving out rewrites it as her past; moving in again rewrites it to continue the chapter. Like a
+        /// gift, it keeps the privacy it was first written in. <paramref name="line"/> is code's, from the pack.
+        /// </summary>
+        public static RoomMemoryResult RecordHome(MemoryStore store, string packId, string line, bool privateSession, DateTime now)
+        {
+            var result = new RoomMemoryResult { Private = privateSession };
+            if (store == null || string.IsNullOrEmpty(packId) || string.IsNullOrWhiteSpace(line))
+                return result;
+            var key = HomeKeyPrefix + packId;
+            var entry = Find(store, IdFor(key, false)) ?? Find(store, IdFor(key, true));
+            var text = line.Trim();
+            if (entry == null)
+            {
+                var added = NewEntry(IdFor(key, privateSession), text, privateSession, now);
+                result.Change = store.AddEntry(added) == added ? RoomMemoryChange.Added : RoomMemoryChange.Unchanged;
+            }
+            else if (entry.text == text)
+            {
+                result.Change = RoomMemoryChange.Unchanged;
+            }
+            else
+            {
+                entry.text = text;
+                entry.happenedAtUtc = now.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
+                entry.updatedAtUtc = entry.happenedAtUtc;
+                result.Change = RoomMemoryChange.Updated;
+            }
+
+            if (result.Change == RoomMemoryChange.Added || result.Change == RoomMemoryChange.Updated)
+                store.Save();
+            result.RoomTotal = Count(store);
+            if (entry != null)
+                result.Private = entry.isPrivate;
+            return result;
+        }
+
+        public const string HomeKeyPrefix = "home-";
+
         static RoomMemoryChange RecordGift(MemoryStore store, MemoryEntry entry, string key, RoomMoment moment, bool privateSession, DateTime now)
         {
             if (entry == null)
