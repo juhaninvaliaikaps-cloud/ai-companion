@@ -62,16 +62,16 @@ namespace AICompanion.Core
             new Key(24f, NightTint, NightSky),
         };
 
-        /// <summary>The lamp is on from this hourâ€¦</summary>
+        /// <summary>The lamp is on from this hour…</summary>
         public const float LampOnHour = 18.5f;
 
-        /// <summary>â€¦until this hour.</summary>
+        /// <summary>…until this hour.</summary>
         public const float LampOffHour = 7f;
 
-        /// <summary>Bedtime startsâ€¦</summary>
+        /// <summary>Bedtime starts…</summary>
         public const float NightStartHour = 22.5f;
 
-        /// <summary>â€¦and ends.</summary>
+        /// <summary>…and ends.</summary>
         public const float NightEndHour = 6.5f;
 
         public static RoomLight At(DateTime localTime)

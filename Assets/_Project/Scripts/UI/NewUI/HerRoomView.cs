@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -388,7 +388,7 @@ namespace AICompanion.NewUI
             titleRect.anchoredPosition = new Vector2(26f, 0f);
             titleRect.sizeDelta = new Vector2(-70f, TitleHeight);
 
-            var close = HappiUiKit.Button(_frame, "Close her room", "Ã—", HappiTheme.Current.FontTitle, Close);
+            var close = HappiUiKit.Button(_frame, "Close her room", "×", HappiTheme.Current.FontTitle, Close);
             close.Rect.anchorMin = close.Rect.anchorMax = new Vector2(1f, 1f);
             close.Rect.pivot = new Vector2(1f, 1f);
             close.Rect.anchoredPosition = new Vector2(-6f, -5f);
@@ -2144,6 +2144,41 @@ namespace AICompanion.NewUI
         const string SceneFlag = "--room-scene";
 
         /// <summary>
+        /// JUH-250 (the bouquet), test hook only: <c>--room-gift=&lt;catalogue id&gt;</c> is the gift the
+        /// place, gift and memory scenes give (default the potted plant).
+        /// </summary>
+        static string SceneGift()
+        {
+            const string flag = "--room-gift=";
+            foreach (var arg in Environment.GetCommandLineArgs())
+            {
+                if (arg.StartsWith(flag, StringComparison.OrdinalIgnoreCase) && arg.Length > flag.Length)
+                    return arg.Substring(flag.Length);
+            }
+
+            return GiftKinds.PottedPlant;
+        }
+
+        /// <summary>
+        /// JUH-250 (the bouquet), test hook only: <c>--room-scene-hour=&lt;h&gt;</c> is the clock for the place
+        /// scene (default <paramref name="fallback"/>), so it can be checked at night in the lit look too.
+        /// </summary>
+        static float SceneHour(float fallback)
+        {
+            const string flag = "--room-scene-hour=";
+            foreach (var arg in Environment.GetCommandLineArgs())
+            {
+                float hour;
+                if (arg.StartsWith(flag, StringComparison.OrdinalIgnoreCase)
+                    && float.TryParse(arg.Substring(flag.Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hour)
+                    && hour >= 0f && hour < 24f)
+                    return hour;
+            }
+
+            return fallback;
+        }
+
+        /// <summary>
         /// JUH-250, the player check for "she notices you" (synthetic clicks don't open the door,
         /// JUH-253). At 15:00 it opens the room, lets her settle into her routine, then seats the
         /// player on the rug the way a click on the rug does, and saves a frame every half second
@@ -2440,7 +2475,7 @@ namespace AICompanion.NewUI
         {
             Directory.CreateDirectory(folder);
             yield return new WaitForSecondsRealtime(5f);
-            _hourOverride = 15f;
+            _hourOverride = SceneHour(15f);
             _quietGifts = true;
             Open();
             while (_built && !_door.IsOpen)
@@ -2452,7 +2487,7 @@ namespace AICompanion.NewUI
             Func<int> next = () => frame++;
             yield return SitFrames(folder, "0-room", 1f, next, () => false);
             _gifts.SetPanel(true);
-            _gifts.Select(GiftKinds.PottedPlant);
+            _gifts.Select(SceneGift());
             yield return SitFrames(folder, "1-catalogue", 1f, next, () => false);
 
             ClickBed("+  Place in room");
@@ -2468,7 +2503,7 @@ namespace AICompanion.NewUI
 
             _hookPointing = false;
             _gifts.SetPanel(true);
-            _gifts.Select(GiftKinds.PottedPlant);
+            _gifts.Select(SceneGift());
             ClickBed("Move");
             _hookPointing = true;
             yield return Glide(folder, next, "6-toward-desk", TargetCentre("desk"), 10);
@@ -2518,11 +2553,12 @@ namespace AICompanion.NewUI
 
         /// <summary>
         /// JUH-250 phase 5, the player check that she remembers her room in ordinary chat. Run it with
-        /// <c>--data-folder</c> and synthetic settings only. At 15:00 it places the plant on the bench by the
-        /// placing path (her chat line goes to the model), waits for her reply, and closes the room.
+        /// <c>--data-folder</c> and synthetic settings only. At 15:00 it places the plant (or the
+        /// <c>--room-gift</c>) on the bench by the placing path (her chat line goes to the model), waits for
+        /// her reply, and closes the room.
         /// <list type="bullet">
         /// <item>Public (default): the transcript is cleared, as in a later conversation, so only her memory can
-        /// tell her; then "Do you remember the plant I gave you?".</item>
+        /// tell her; then "Do you remember the plant I gave you?" (the gift's own name: "the flowers").</item>
         /// <item><c>--room-private</c>: the plant is given in private mode; then private mode goes off and the
         /// same question is asked in public. The public request must carry the private-chapter sentence and
         /// not the memory.</item>
@@ -2557,7 +2593,7 @@ namespace AICompanion.NewUI
             Func<int> next = () => frame++;
             yield return SitFrames(folder, "0-room", 1f, next, () => false);
             _gifts.SetPanel(true);
-            _gifts.Select(GiftKinds.PottedPlant);
+            _gifts.Select(SceneGift());
             ClickBed("+  Place in room");
             _hookPointing = true;
             _hookPointer = TargetCentre("bench");
@@ -2579,12 +2615,15 @@ namespace AICompanion.NewUI
             }
             else
             {
+                // Her reaction to the gift itself, kept before the transcript is cleared.
+                File.WriteAllText(Path.Combine(folder, "transcript-given.json"), chat.ExportTranscript());
                 chat.ClearTranscript();
                 Debug.Log("Her room: memory scene: transcript cleared, as in a later conversation.");
             }
 
             yield return new WaitForSecondsRealtime(1f);
-            chat.SubmitUserText("Do you remember the plant I gave you?");
+            // The gift the scene gave, in its catalogue words: "the plant", or (--room-gift=gift_bouquet) "the flowers".
+            chat.SubmitUserText("Do you remember " + GiftKinds.Name(_catalog != null ? _catalog.Find(SceneGift()) : null) + " I gave you?");
             yield return new WaitForSecondsRealtime(0.5f);
             yield return WaitForChat(chat, 180f);
             File.WriteAllText(Path.Combine(folder, "transcript.json"), chat.ExportTranscript());

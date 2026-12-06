@@ -22,6 +22,13 @@ The same `AudioSource` drives the mouth. `LipSyncDriver` samples the playing cli
 
 Before a sentence is sent, markdown, emoji, and `*asterisk actions*` are removed. A sentence that is only punctuation is skipped. Periods inside numbers such as `3.14` are not treated as the end of a sentence.
 
+**A reply written entirely inside asterisks (JUH-287).** A local model in an intimate or emotional scene sometimes wraps the whole reply in `*…*`, spoken words included. Before JUH-287 such a reply was shown but never spoken. Now a reply with no letters outside asterisks is split into sentences (`ItalicReply`), and the ones that read as her talking are spoken and shown as speech:
+- **Spoken:** sentences in the first person (I, me, my, we, let's), or a question or exclamation of two or more words.
+- **Stays silent narration:** third-person narration ("She leans closer…"), thoughts, the quoted words after a thought marker, and short actions such as `*nods*`.
+- **Never touched:** a reply with any spoken words of its own.
+
+In the visual-novel chat this happens when the reply is complete. The line being read restarts voiced, and finished lines never change. The cue instruction and both per-turn reminders also tell the model to write spoken words without asterisks.
+
 ## Settings
 
 `Assets/_Project/Settings/VoiceSettings.asset` holds:

@@ -83,6 +83,8 @@ Two things still use the product name: `Player.log` (pass `-logFile <path>` to m
 
 Code rule: use `UserDataFolder.ApplicationData`, `UserDataFolder.PersistentDataPath` and `UserPrefs` (all in Core). `UserDataFolderTests.SourceScan_NoDirectProfileLookupsOutsideTheResolver` fails on a direct `Environment.GetFolderPath(SpecialFolder.ApplicationData)`, `Application.persistentDataPath` or `PlayerPrefs.` call anywhere else under `Assets/_Project/Scripts`.
 
+Encoding rule (JUH-292): scripts are UTF-8 without a BOM. An editor that re-saves a file as Windows-1252 turns `…`, `×` or `⚙` into mojibake, and the UI shows the broken text. `SourceEncodingTests.EveryProjectScript_HoldsNoMojibake` fails on that pattern in any `.cs` file under `Assets/_Project` (Scripts, Tests and Editor), and names the file and line.
+
 ## Unity batch tips
 
 - Never switch branches while a batch run is active; it corrupts `Temp` and can fail mid-build.
