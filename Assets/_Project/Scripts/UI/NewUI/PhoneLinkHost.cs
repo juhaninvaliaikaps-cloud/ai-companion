@@ -277,9 +277,13 @@ namespace AICompanion.NewUI
                 using (var data = generator.CreateQrCode(payload, QRCodeGenerator.ECCLevel.Q))
                 using (var png = new PngByteQRCode(data))
                 {
-                    var bytes = png.GetGraphic(8, false);
+                    // Keep the white quiet zone around the code: scanners need it.
+                    var bytes = png.GetGraphic(8, true);
                     _qr = new Texture2D(2, 2, TextureFormat.RGBA32, false);
                     _qr.LoadImage(bytes);
+                    // Hard module edges when the UI scales the image.
+                    _qr.filterMode = FilterMode.Point;
+                    _qr.wrapMode = TextureWrapMode.Clamp;
                 }
             }
             catch (Exception)

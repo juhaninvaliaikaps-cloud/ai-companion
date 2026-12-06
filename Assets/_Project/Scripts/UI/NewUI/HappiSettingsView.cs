@@ -2104,7 +2104,12 @@ namespace AICompanion.NewUI
                     var image = qr.gameObject.AddComponent<UnityEngine.UI.RawImage>();
                     image.texture = host.QrTexture;
                     image.color = Color.white;
-                    Place(qr, 230f * _s);
+                    // Place() stretches rows to the card width; a QR must stay square to scan.
+                    var side = 230f * _s;
+                    Place(qr, side);
+                    qr.anchorMin = new Vector2(0.5f, 1f);
+                    qr.anchorMax = new Vector2(0.5f, 1f);
+                    qr.sizeDelta = new Vector2(side, side);
                 }
                 Note("Scan this with the phone app, or enter the address and the one-time secret shown below. The code expires after two minutes.", true);
                 if (!string.IsNullOrEmpty(host.PairingPayload))
