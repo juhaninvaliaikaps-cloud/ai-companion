@@ -54,6 +54,17 @@ namespace AICompanion.Core
 
         /// <summary>Her memory when she moves in again: placeholders {first}, {day}.</summary>
         public string returnMemory = string.Empty;
+
+        // ---- JUH-279 phase 3: life in the home (all optional; HomeLife.cs) ----
+
+        /// <summary>Optional [latitude, longitude] of the home, for polar night and day; without it, the room's latitude setting.</summary>
+        public float[] coordinates = new float[0];
+
+        public HomeSeasonLines seasons = new HomeSeasonLines();
+        public HomeDaylightLines daylight = new HomeDaylightLines();
+        public HomeEvent[] events = new HomeEvent[0];
+        public HomeNeed[] needs = new HomeNeed[0];
+        public HomeAwayMoment[] away = new HomeAwayMoment[0];
     }
 
     /// <summary>One place in a home (phase 1 has one: the room).</summary>
@@ -393,6 +404,7 @@ namespace AICompanion.Core
             UnknownPlaceholders(m.pastMemory, "pastMemory", PastMemoryNames, Problem);
             Required(m.returnMemory, "returnMemory", Problem);
             UnknownPlaceholders(m.returnMemory, "returnMemory", ReturnMemoryNames, Problem);
+            CheckLife(m, Problem);
             return problems;
         }
 
@@ -517,6 +529,149 @@ namespace AICompanion.Core
                 if (!seen.Contains(id))
                     problem("framing '" + id + "' is missing (every pack words all three: " + string.Join(", ", HomeFramings.All) + ")");
             }
+        }
+
+        static readonly string[] EventMemoryNames = { "day" };
+
+        /// <summary>JUH-279 phase 3: the optional life-in-the-home fields. Each is checked only when it is there.</summary>
+        static void CheckLife(HomePackManifest m, Action<string> problem)
+        {
+            if (m.coordinates != null && m.coordinates.Length != 0)
+            {
+                if (m.coordinates.Length != 2)
+                    problem("coordinates should be [latitude, longitude]");
+                else if (m.coordinates[0] < -90f || m.coordinates[0] > 90f || m.coordinates[1] < -180f || m.coordinates[1] > 180f)
+                    problem("coordinates are out of range (latitude -90 to 90, longitude -180 to 180)");
+            }
+
+            if (m.seasons != null)
+            {
+                OptionalLine(m.seasons.winter, "seasons winter", problem);
+                OptionalLine(m.seasons.spring, "seasons spring", problem);
+                OptionalLine(m.seasons.summer, "seasons summer", problem);
+                OptionalLine(m.seasons.autumn, "seasons autumn", problem);
+            }
+
+            if (m.daylight != null)
+            {
+                OptionalLine(m.daylight.polarNight, "daylight polarNight", problem);
+                OptionalLine(m.daylight.polarDay, "daylight polarDay", problem);
+            }
+
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            if (m.events != null)
+            {
+                for (var i = 0; i < m.events.Length; i++)
+                {
+                    var e = m.events[i];
+                    var name = e == null || string.IsNullOrWhiteSpace(e.id) ? "event " + (i + 1) : "event '" + e.id + "'";
+                    if (!LifeId(e != null ? e.id : null, name, ids, problem))
+                        continue;
+                    Names(e.seasons, HomeLife.SeasonNames, name + " seasons", problem);
+                    Names(e.partOfDay, HomeLife.PartOfDayNames, name + " partOfDay", problem);
+                    Names(e.daylight, HomeLife.DaylightNames, name + " daylight", problem);
+                    if (e.chance <= 0f || e.chance > 1f)
+                        problem(name + " chance should be more than 0 and at most 1");
+                    if (e.minHours < 1 || e.maxHours < e.minHours)
+                        problem(name + " hours should be minHours 1 or more, and maxHours at least minHours");
+                    if (e.gapDays < 0)
+                        problem(name + " gapDays can't be negative");
+                    if (string.IsNullOrWhiteSpace(e.line))
+                        problem(name + " has no line");
+                    else
+                        LineLength(e.line, name + " line", problem);
+                    OptionalLine(e.memory, name + " memory", problem);
+                    UnknownPlaceholders(e.line, name + " line", new string[0], problem);
+                    UnknownPlaceholders(e.memory, name + " memory", EventMemoryNames, problem);
+                    if (!string.IsNullOrEmpty(e.effect) && !IsId(e.effect))
+                        problem(name + " effect '" + e.effect + "' may only use lowercase letters, digits and dashes");
+                }
+            }
+
+            ids.Clear();
+            if (m.needs != null)
+            {
+                for (var i = 0; i < m.needs.Length; i++)
+                {
+                    var need = m.needs[i];
+                    var name = need == null || string.IsNullOrWhiteSpace(need.id) ? "need " + (i + 1) : "need '" + need.id + "'";
+                    if (!LifeId(need != null ? need.id : null, name, ids, problem))
+                        continue;
+                    Required(need.name, name + " name", problem);
+                    var rates = need.perDay ?? new HomeSeasonRates();
+                    if (rates.winter < 0f || rates.spring < 0f || rates.summer < 0f || rates.autumn < 0f
+                        || rates.winter > 1f || rates.spring > 1f || rates.summer > 1f || rates.autumn > 1f)
+                        problem(name + " perDay should be from 0 to 1 for each season");
+                    if (need.low <= 0f || need.low >= 1f)
+                        problem(name + " low should be more than 0 and less than 1");
+                    if (string.IsNullOrWhiteSpace(need.lowLine))
+                        problem(name + " has no lowLine");
+                    else
+                        LineLength(need.lowLine, name + " lowLine", problem);
+                    UnknownPlaceholders(need.lowLine, name + " lowLine", new string[0], problem);
+                    var action = need.action;
+                    var hasLabel = action != null && !string.IsNullOrWhiteSpace(action.label);
+                    var hasLine = action != null && !string.IsNullOrWhiteSpace(action.line);
+                    if (hasLabel != hasLine)
+                        problem(name + " action needs both a label and a line");
+                    if (hasLine)
+                        LineLength(action.line, name + " action line", problem);
+                }
+            }
+
+            ids.Clear();
+            if (m.away != null)
+            {
+                for (var i = 0; i < m.away.Length; i++)
+                {
+                    var moment = m.away[i];
+                    var name = moment == null || string.IsNullOrWhiteSpace(moment.id) ? "away moment " + (i + 1) : "away moment '" + moment.id + "'";
+                    if (!LifeId(moment != null ? moment.id : null, name, ids, problem))
+                        continue;
+                    Names(moment.seasons, HomeLife.SeasonNames, name + " seasons", problem);
+                    if (string.IsNullOrWhiteSpace(moment.text))
+                        problem(name + " has no text");
+                    else
+                        LineLength(moment.text, name + " text", problem);
+                    UnknownPlaceholders(moment.text, name + " text", new string[0], problem);
+                }
+            }
+        }
+
+        static bool LifeId(string id, string name, HashSet<string> seen, Action<string> problem)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                problem(name + " has no id");
+                return false;
+            }
+
+            if (!IsId(id))
+                problem(name + " id may only use lowercase letters, digits and dashes");
+            if (!seen.Add(id))
+            {
+                problem(name + " is listed twice");
+                return false;
+            }
+
+            return true;
+        }
+
+        static void Names(string[] values, string[] known, string name, Action<string> problem)
+        {
+            if (values == null)
+                return;
+            foreach (var value in values)
+            {
+                if (Array.IndexOf(known, value) < 0)
+                    problem(name + " has '" + value + "', which isn't one of " + string.Join(", ", known));
+            }
+        }
+
+        static void OptionalLine(string value, string name, Action<string> problem)
+        {
+            if (!string.IsNullOrEmpty(value))
+                LineLength(value, name, problem);
         }
 
         static void FramingField(string value, string framing, string field, Action<string> problem)

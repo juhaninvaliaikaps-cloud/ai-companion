@@ -250,6 +250,14 @@ namespace AICompanion.Settings
                 || string.Equals(providerId, ChatDefaults.CustomId, StringComparison.OrdinalIgnoreCase);
 
             var away = WorldMemory.ResolveThread(store, awaySeconds, UnityEngine.Random.value, now, includePrivate);
+            // JUH-279 phase 3: living at a home, she may have done one small thing there instead. Her thread wins.
+            if (!away.Happened)
+            {
+                var home = GetComponent<HomeKeeper>();
+                if (home != null)
+                    away = home.AwayMoment(_personaId, store, now, keepsLocal);
+            }
+
             if (!away.Happened)
                 return;
 

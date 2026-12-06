@@ -227,6 +227,15 @@ namespace AICompanion.Core
         /// </summary>
         public static string Block(HomePack pack, string framingId, HomeReading reading)
         {
+            return Block(pack, framingId, reading, null);
+        }
+
+        /// <summary>
+        /// JUH-279 phase 3: the block with the "Now at home" line (<see cref="HomeLife.NowBlockLine"/>) after her reading's
+        /// lines and before the rule. It comes after the reading so it is what a tight local budget trims first.
+        /// </summary>
+        public static string Block(HomePack pack, string framingId, HomeReading reading, string nowLine)
+        {
             if (pack == null)
                 return string.Empty;
             var lines = new List<string> { Heading };
@@ -244,6 +253,8 @@ namespace AICompanion.Core
                 lines.Add((framing.now.Trim() + " " + framing.past.Trim()).Trim());
             if (reading != null && reading.UsableFor(framingId))
                 lines.AddRange(HomeReadingBlock.Lines(reading));
+            if (!string.IsNullOrWhiteSpace(nowLine))
+                lines.Add(nowLine.Trim());
             lines.Add(Rule);
             return string.Join("\n", lines);
         }
@@ -259,6 +270,8 @@ namespace AICompanion.Core
     {
         static string _block = string.Empty;
         static string _localBlock = string.Empty;
+        static string _lightBlock = string.Empty;
+        static string _localLightBlock = string.Empty;
         static string _packId = string.Empty;
         static string _framing = string.Empty;
 
@@ -271,6 +284,20 @@ namespace AICompanion.Core
         /// </summary>
         public static string LocalBlock => _localBlock;
 
+        /// <summary>
+        /// JUH-279 phase 3: the local block under the Light profile (a 4096-token local context, JUH-291): its "Now at home"
+        /// line is trimmed (<see cref="HomeLife.NowLines"/>). The same as <see cref="LocalBlock"/> until set.
+        /// </summary>
+        public static string LocalLightBlock => _localLightBlock;
+
+        /// <summary>Local contexts this small use the Light block (JUH-291's Light profile is 4096 tokens).</summary>
+        public const int LightContextTokens = 4096;
+
+        public static bool IsLight(int contextTokens)
+        {
+            return contextTokens > 0 && contextTokens <= LightContextTokens;
+        }
+
         public static string PackId => _packId;
         public static string Framing => _framing;
         public static bool LivesAtHome => _block.Length > 0;
@@ -282,15 +309,23 @@ namespace AICompanion.Core
 
         public static void Set(string block, string localBlock, string packId, string framing)
         {
+            Set(block, localBlock, null, null, packId, framing);
+        }
+
+        /// <summary>JUH-279 phase 3: the shared and local blocks, each with its Light (trimmed) form.</summary>
+        public static void Set(string block, string localBlock, string lightBlock, string localLightBlock, string packId, string framing)
+        {
             _block = string.IsNullOrWhiteSpace(block) ? string.Empty : block.Trim();
             _localBlock = _block.Length == 0 || string.IsNullOrWhiteSpace(localBlock) ? _block : localBlock.Trim();
+            _lightBlock = _block.Length == 0 || string.IsNullOrWhiteSpace(lightBlock) ? _block : lightBlock.Trim();
+            _localLightBlock = _block.Length == 0 || string.IsNullOrWhiteSpace(localLightBlock) ? _localBlock : localLightBlock.Trim();
             _packId = _block.Length == 0 ? string.Empty : packId ?? string.Empty;
             _framing = _block.Length == 0 ? string.Empty : framing ?? string.Empty;
         }
 
         public static void Reset()
         {
-            Set(null, null, null, null);
+            Set(null, null, null, null, null, null);
         }
 
         /// <summary>The prompt with the shared home block after it, or unchanged in her own world.</summary>
@@ -305,10 +340,19 @@ namespace AICompanion.Core
         /// </summary>
         public static string Append(string prompt, bool localRoute)
         {
+            return Append(prompt, localRoute, false);
+        }
+
+        /// <summary>
+        /// JUH-279 phase 3: as <see cref="Append(string, bool)"/>, with the Light block when <paramref name="light"/> (a
+        /// small local context): the same lines with "Now at home" trimmed, the need line first.
+        /// </summary>
+        public static string Append(string prompt, bool localRoute, bool light)
+        {
             var body = prompt == null ? string.Empty : prompt.TrimEnd();
             if (_block.Length == 0)
                 return body;
-            var block = localRoute ? _localBlock : _block;
+            var block = localRoute ? (light ? _localLightBlock : _localBlock) : (light ? _lightBlock : _block);
             return body.Length == 0 ? block : body + "\n\n" + block;
         }
     }

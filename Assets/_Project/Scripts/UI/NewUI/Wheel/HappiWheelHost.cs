@@ -86,6 +86,15 @@ namespace AICompanion.NewUI.Wheel
                     var keeper = GetComponent<HomeKeeper>();
                     return keeper == null || keeper.KeepsLocalNow;
                 },
+                // JUH-279 phase 3: the house's needs on the Home card.
+                HomeNeedActions = () => GetComponent<HomeKeeper>()?.NeedActions(),
+                UseHomeNeed = UseHomeNeed,
+                HomeNeedsOn = () =>
+                {
+                    var keeper = GetComponent<HomeKeeper>();
+                    return keeper == null || keeper.NeedsOn;
+                },
+                SetHomeNeeds = on => _settings?.SetHomeNeeds(on),
             };
             if (OpenSettings == null)
                 OpenSettings = () => { if (_settings != null) _settings.Open(); };
@@ -152,6 +161,14 @@ namespace AICompanion.NewUI.Wheel
             _homeRead = null;
             cancel.Dispose();
             done?.Invoke(result.Ok ? result.Reading : null, result.Failure);
+        }
+
+        /// <summary>JUH-279 phase 3: a need's button: it's full again, and she hears about it as an event line.</summary>
+        void UseHomeNeed(string needId)
+        {
+            var line = GetComponent<HomeKeeper>()?.UseNeedAction(needId);
+            if (!string.IsNullOrEmpty(line) && _chat != null)
+                _chat.SubmitInteractionLine(line, false);
         }
 
         void CancelHomeRead()

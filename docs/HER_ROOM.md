@@ -557,7 +557,8 @@ Run `Happi.exe --data-folder=<qa folder> -home-check <steps.txt>` (`HomeCheckToo
 - `persona <id>`;
 - `private on|off`;
 - `clear`, for a new conversation;
-- `say <text>`.
+- `say <text>`;
+- phase 3: `clock <yyyy-MM-ddTHH:mm>` sets the home's clock (`off` goes back to the real time) and writes the house's state and the block; `away <hours>` runs a return as her arrival does (a thread first, else an away moment at the home); `need <id>` presses the need's action; `needs on|off` flips the Home needs setting.
 
 The tool saves each transcript, the home block and her room memories next to the steps file, never in Player.log.
 
@@ -643,3 +644,21 @@ Happi.exe --data-folder=<qa folder> -home-distinctness <plan.json>
 - **It passes** when the accuracy after the move is at most 15 points below the accuracy before. Chance is 1 in the number of personas.
 - **Output:** `distinctness.txt` (the result, every blinded reply and the judge's guess) and each `reading-<id>.json` go next to the plan. Player.log gets step kinds, counts and the scores only. The exit code is 0 for a pass, 1 for a fail, and 4 without `--data-folder`.
 - Use a fresh data folder for each run: a persona who already lives at the home is moved out first, but her old chapter and memories stay.
+
+## Life in the home (JUH-279 phase 3)
+
+The home acts on its own: seasons, polar night, weather such as a snowstorm, firewood running low, and small things she did at the home while the user was away. Every event, need and line is pack data (docs/PACKS.md, "Life in the home"); the engine only checks a fixed set of facts and names no home. Jussi's answers (2026-12-06): weather is shared by the house, firewood is a Home card button for now, phase 3 is text only with `effect` ids for later art, and there is a "Home needs" setting, on by default.
+
+- **The logic** is plain C# in `Core/HomeLife.cs`: `HomeFacts` (season, daylight, part of the day), `HomeLife.Advance` (ends a finished event, rolls the day's events, drains the needs), `HomeLife.NowLines` (the "Now at home" lines and their Light trim), `HomeLife.PickAway`, and the shared state `HomeWorld` in an encrypted `homeworld-<pack>.json` (`HomeWorldStore`, in wipe and export).
+- **The keeper** (`HomeKeeper`) checks once a minute (no work per frame), saves only when an event starts or ends or a need line shows, and rebuilds the block. It uses the pack's `coordinates` for the season and polar night; without them, the room's latitude setting. Player.log gets event and need ids and levels only, never a line.
+- **The block:** the "Now at home:" line sits after her reading's lines and before the closing rule (`HomePrompt.Block(pack, framing, reading, nowLine)`). `HomeNow` keeps four blocks: shared and local, each with a Light form. A local context of 4096 tokens or less (the Light profile, JUH-291) gets the Light form, with the need line dropped first, then the daylight line.
+- **Events:** at most one at a time, rolled once a day and seeded from the date, so a restart doesn't roll again. Her memory of an event is written the first time she's there for it (docs/MEMORY.md).
+- **Needs:** atmosphere only. The low line shows for 2 hours once a day, with a rule that she never asks the user to do anything. Time away counts for at most 3 days. With **Home needs** off (a toggle on the Home card, and in Settings → Her → How her life changes) the needs stand still and say nothing. The block catches up within a minute.
+- **The Home card:** while she lives at a home, each need with an action shows its button ("Chop firewood"). Pressing it fills the need and sends the action's `*User …*` line to her as an interaction line, so she reacts in chat. Then the Home needs toggle, then "Move back…".
+- **Away:** when the user comes back after at least 4 hours, one of her open threads may turn out first, including the reading's "Going on here" threads, which become her world threads when she moves in. Otherwise she may have done one of the pack's away moments. While she lives at a home, her own world's away line comes through this way and its first scene stays out.
+- **Privacy:** every line is the pack's text, so the block goes on both routes; a local-only reading still goes only into the local blocks. Event and away memories written in a private session are private. No event, need or away moment is adult.
+- **Not yet:** the room's light still follows the user's latitude setting, not the pack's coordinates, so at the cabin the window can show daylight during the polar night when the user lives in the south. The `effect` ids wait for art.
+
+### The cabin's draft
+
+The cabin's words are Claude's draft for Jussi to edit: four season lines, polar night (kaamos) and midnight sun lines, seven events (snowstorm, northern lights, hard frost, first snow, spring thaw, ruska, summer thunderstorm), firewood, and twelve away moments, three per season.

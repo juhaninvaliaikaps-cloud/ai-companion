@@ -170,11 +170,16 @@ namespace AICompanion.Core
             return name.StartsWith("room-", StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.Ordinal);
         }
 
-        /// <summary>Where she lives per persona (JUH-279): home.json and home-&lt;persona&gt;.json (her home choice and chapters).</summary>
+        /// <summary>
+        /// Where she lives per persona (JUH-279): home.json and home-&lt;persona&gt;.json (her home choice and chapters), and
+        /// the house's shared life per pack, homeworld-&lt;pack&gt;.json (phase 3).
+        /// </summary>
         public static bool IsHomeName(string fileName)
         {
             var name = Normalize(fileName);
             if (name == "home.json")
+                return true;
+            if (name.StartsWith("homeworld-", StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.Ordinal))
                 return true;
             return name.StartsWith("home-", StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.Ordinal);
         }
