@@ -93,17 +93,103 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void Strip_RemovesASingleBracketCloseAtTheEnd()
+        {
+            var clean = TemperamentClashMarkup.Strip("That sounds lovely. ...[/clash]", out var link);
+            Assert.AreEqual("That sounds lovely. ...", clean);
+            Assert.IsNull(link);
+        }
+
+        [Test]
+        public void Strip_SingleBracketPairIsRemovedAndNeverGold()
+        {
+            var clean = TemperamentClashMarkup.Strip(
+                "Well. [clash:hints-not-demands]Part of me wants to say it.[/clash] Anyway.", out var link);
+            Assert.AreEqual("Well. Part of me wants to say it. Anyway.", clean);
+            Assert.IsNull(link);
+        }
+
+        [Test]
+        public void Strip_RemovesACloseWithAMissingBracket()
+        {
+            var clean = TemperamentClashMarkup.Strip(
+                "Cats are happy.[[/clash] We could look at furniture.", out var link);
+            Assert.AreEqual("Cats are happy. We could look at furniture.", clean);
+            Assert.IsNull(link);
+        }
+
+        [Test]
+        public void Strip_RemovesAStrayOpenWithNoId()
+        {
+            var clean = TemperamentClashMarkup.Strip("I mean [clash] it's fine.", out var link);
+            Assert.AreEqual("I mean it's fine.", clean);
+            Assert.IsNull(link);
+        }
+
+        [Test]
+        public void Strip_RemovesOtherMalformedFormsIgnoringCase()
+        {
+            Assert.AreEqual("away. You decide.",
+                TemperamentClashMarkup.Strip("away.[[ /clash]] You decide.", out _));
+            Assert.AreEqual("in. Either way.",
+                TemperamentClashMarkup.Strip("in. /clash] Either way.", out _));
+            Assert.AreEqual("Part. More",
+                TemperamentClashMarkup.Strip("[[CLASH:hints-not-demands]]Part.[[/Clash]] More", out var upper));
+            Assert.IsNull(upper);
+            Assert.AreEqual("text more",
+                TemperamentClashMarkup.Strip("[[clash:hints-not-demands]]text[/clash] more", out var mixed));
+            Assert.IsNull(mixed);
+        }
+
+        [Test]
+        public void Strip_KeepsTextThatOnlyLooksSimilar()
+        {
+            const string text = "Clashes [clashes] and/or a/b [note] stay";
+            Assert.AreEqual(text, TemperamentClashMarkup.Strip(text, out var link));
+            Assert.IsNull(link);
+        }
+
+        [Test]
+        public void StreamFilter_HoldsMalformedMarkersAtEveryCut()
+        {
+            var inputs = new[]
+            {
+                "That sounds lovely. [/clash] Bye.",
+                "[clash:hints-not-demands]text[/clash] rest",
+                "Cats.[[/clash] We could.",
+                "Hi [clash] there.",
+                "in. /clash] Either",
+                "a/b and/or [note] x",
+            };
+            for (var n = 0; n < inputs.Length; n++)
+            {
+                var text = inputs[n];
+                var expected = TemperamentClashMarkup.Strip(text, out _);
+                for (var cut = 0; cut <= text.Length; cut++)
+                {
+                    var filter = new TemperamentClashStreamFilter();
+                    var first = filter.Push(text.Substring(0, cut));
+                    var second = filter.Push(text.Substring(cut));
+                    var output = first + second + filter.Flush();
+                    Assert.AreEqual(expected, output, text + " cut at " + cut);
+                    StringAssert.DoesNotContain("clash", first.ToLowerInvariant(), text + " cut at " + cut);
+                    Assert.IsNull(filter.Link);
+                }
+            }
+        }
+
+        [Test]
         public void History_ShowsOnePairPerCooldownAndRemembersDiscovery()
         {
             var axes = TemperamentAxes.Neutral();
-            axes.Set(TemperamentAxes.Directness, 0);
-            axes.Set(TemperamentAxes.Assertiveness, 100);
+            axes.Set(TemperamentAxes.Directness, 100);
+            axes.Set(TemperamentAxes.Assertiveness, 0);
             var persona = "gold-test";
 
             var turn = TemperamentClashHistory.NextTurn(persona);
             var first = TemperamentClashTurn.Choose(axes, persona, turn);
             Assert.IsNotNull(first);
-            Assert.AreEqual("hints-not-demands", first.Id);
+            Assert.AreEqual("honest-not-pushy", first.Id);
             TemperamentClashHistory.MarkShown(persona, first.Id, turn);
 
             Assert.IsFalse(TemperamentClashHistory.CanShow(persona, first.Id, turn + 16));
@@ -114,7 +200,44 @@ namespace AICompanion.Tests.EditMode
 
             var discovered = TemperamentClashHistory.Discovered(persona);
             Assert.AreEqual(1, discovered.Count);
-            Assert.AreEqual("hints-not-demands", discovered[0]);
+            Assert.AreEqual("honest-not-pushy", discovered[0]);
+        }
+
+        [Test]
+        public void Discovery_OnlyRecognisableClashesCount()
+        {
+            var counts = new[]
+            {
+                "honest-not-pushy", "sharp-tongue-playful-eyes",
+                "heart-on-sleeve", "sleepy-jokester", "all-questions-no-answers",
+            };
+            var gated = new[]
+            {
+                "hints-not-demands", "warm-heart-closed-book", "fire-steady-core", "bold-step-nervous-glance",
+                "moods-not-words",
+            };
+            foreach (var id in counts)
+                Assert.IsTrue(TemperamentClashes.CountsAsDiscovery(id), id);
+            foreach (var id in gated)
+                Assert.IsFalse(TemperamentClashes.CountsAsDiscovery(id), id);
+            Assert.AreEqual(10, counts.Length + gated.Length);
+            Assert.IsFalse(TemperamentClashes.CountsAsDiscovery("not-a-clash"));
+            Assert.IsFalse(TemperamentClashes.CountsAsDiscovery(null));
+        }
+
+        [Test]
+        public void History_GatedClashKeepsItsCooldownButIsNotDiscovered()
+        {
+            var persona = "gold-test-gated";
+            var turn = TemperamentClashHistory.NextTurn(persona);
+            TemperamentClashHistory.MarkShown(persona, "moods-not-words", turn);
+            TemperamentClashHistory.MarkShown(persona, "honest-not-pushy", turn);
+
+            Assert.IsFalse(TemperamentClashHistory.CanShow(persona, "moods-not-words", turn + 1),
+                "the gold line was shown, so its cooldown still applies");
+            var discovered = TemperamentClashHistory.Discovered(persona);
+            Assert.AreEqual(1, discovered.Count);
+            Assert.AreEqual("honest-not-pushy", discovered[0]);
         }
 
         [Test]

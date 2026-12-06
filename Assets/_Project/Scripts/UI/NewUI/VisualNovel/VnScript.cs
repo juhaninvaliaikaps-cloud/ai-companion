@@ -167,6 +167,8 @@ namespace AICompanion.NewUI.VisualNovel
                 Flush(buffer, narration, segments, pending, beats);
 
             KeepThoughtQuotesInternal(segments);
+            if (final)
+                SpeakAllItalicReply(segments);
             Cap(segments);
             return new VnScript(segments, final ? pending : new List<AnimationCue>());
         }
@@ -189,6 +191,81 @@ namespace AICompanion.NewUI.VisualNovel
                     continue;
                 segments[i] = new VnSegment(VnSegmentKind.Narration, current.Text, current.Cues);
             }
+        }
+
+        /// <summary>
+        /// JUH-287 "emote mode": a finished reply with no speech line at all, only narration, had its
+        /// spoken words inside the asterisks. Each narration line is split into sentences, and the
+        /// ones that read as her talking become speech lines (<see cref="ItalicReply"/>), so they are
+        /// voiced and shown as speech. Third-person narration, thoughts and short actions stay
+        /// narration. A reply with any speech line of its own is left as it is.
+        /// </summary>
+        static void SpeakAllItalicReply(List<VnSegment> segments)
+        {
+            var letters = 0;
+            for (var i = 0; i < segments.Count; i++)
+            {
+                if (segments[i].Kind == VnSegmentKind.Speech && HasLetter(segments[i].Text))
+                    return;
+                letters += CountLetters(segments[i].Text);
+            }
+
+            if (letters < ItalicReply.MinLetters)
+                return;
+
+            var parts = new List<ItalicPart>();
+            var rebuilt = new List<VnSegment>(segments.Count + 4);
+            var anySpoken = false;
+            for (var i = 0; i < segments.Count; i++)
+            {
+                var segment = segments[i];
+                parts.Clear();
+                // A thought, or the quoted words right after a thought marker, stays narration.
+                var thought = IsThoughtMarker(segment.Text)
+                    || (i > 0 && IsThoughtMarker(segments[i - 1].Text) && StartsWithQuote(segment.Text));
+                if (!thought)
+                    ItalicReply.Split(segment.Text, parts);
+                if (parts.Count == 0)
+                {
+                    rebuilt.Add(segment);
+                    continue;
+                }
+
+                for (var p = 0; p < parts.Count; p++)
+                {
+                    anySpoken |= parts[p].Spoken;
+                    rebuilt.Add(new VnSegment(parts[p].Spoken ? VnSegmentKind.Speech : VnSegmentKind.Narration, parts[p].Text,
+                        p == 0 ? segment.Cues : null));
+                }
+            }
+
+            if (!anySpoken)
+                return;
+            segments.Clear();
+            segments.AddRange(rebuilt);
+        }
+
+        static bool HasLetter(string text)
+        {
+            for (var i = 0; i < text.Length; i++)
+            {
+                if (char.IsLetterOrDigit(text[i]))
+                    return true;
+            }
+
+            return false;
+        }
+
+        static int CountLetters(string text)
+        {
+            var count = 0;
+            for (var i = 0; i < text.Length; i++)
+            {
+                if (char.IsLetterOrDigit(text[i]))
+                    count++;
+            }
+
+            return count;
         }
 
         static bool StartsWithQuote(string text)

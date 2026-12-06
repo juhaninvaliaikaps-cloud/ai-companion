@@ -21,11 +21,8 @@ namespace AICompanion.Core
         public static bool IsEncryptedFile(string relativePath)
         {
             var rel = Normalize(relativePath);
-            if (rel.StartsWith("personas/", StringComparison.Ordinal) && rel.EndsWith(".json", StringComparison.Ordinal))
-            {
-                var slash = rel.IndexOf('/', "personas/".Length);
-                return slash < 0;
-            }
+            if (rel.StartsWith("personas/", StringComparison.Ordinal))
+                return IsPersonaFile(rel);
 
             if (rel.IndexOf('/') >= 0)
                 return false;
@@ -45,7 +42,36 @@ namespace AICompanion.Core
                 || IsHerSecretsName(rel)
                 || IsIntimateSecretsName(rel)
                 || IsSheetName(rel)
-                || IsRoomName(rel);
+                || IsRoomName(rel)
+                || IsHomeName(rel);
+        }
+
+        /// <summary>
+        /// Files in the personas folder (JUH-278): her file (<c>&lt;id&gt;.json</c>), her picture
+        /// (<c>&lt;id&gt;.picture</c>), her lorebook (<c>&lt;id&gt;.lorebook</c>) and her earlier versions
+        /// (<c>history/&lt;id&gt;.json.&lt;time&gt;.bak</c>, JUH-154). All are encrypted.
+        /// </summary>
+        public static bool IsPersonaFile(string relativePath)
+        {
+            var rel = Normalize(relativePath);
+            const string Personas = "personas/";
+            const string History = "personas/history/";
+            if (rel.StartsWith(History, StringComparison.Ordinal))
+            {
+                var name = rel.Substring(History.Length);
+                return name.Length > 0 && name.IndexOf('/') < 0
+                    && name.IndexOf(".json.", StringComparison.Ordinal) > 0
+                    && name.EndsWith(".bak", StringComparison.Ordinal);
+            }
+
+            if (!rel.StartsWith(Personas, StringComparison.Ordinal))
+                return false;
+            var file = rel.Substring(Personas.Length);
+            if (file.Length == 0 || file.IndexOf('/') >= 0)
+                return false;
+            return file.EndsWith(".json", StringComparison.Ordinal)
+                || file.EndsWith(".picture", StringComparison.Ordinal)
+                || file.EndsWith(".lorebook", StringComparison.Ordinal);
         }
 
         public static bool IsSecretFile(string relativePath)
@@ -142,6 +168,15 @@ namespace AICompanion.Core
             if (name == "room.json")
                 return true;
             return name.StartsWith("room-", StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.Ordinal);
+        }
+
+        /// <summary>Where she lives per persona (JUH-279): home.json and home-&lt;persona&gt;.json (her home choice and chapters).</summary>
+        public static bool IsHomeName(string fileName)
+        {
+            var name = Normalize(fileName);
+            if (name == "home.json")
+                return true;
+            return name.StartsWith("home-", StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.Ordinal);
         }
 
         /// <summary>Her relationship per persona (JUH-119): relationship.json and relationship-&lt;persona&gt;.json.</summary>

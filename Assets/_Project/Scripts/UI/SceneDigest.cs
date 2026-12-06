@@ -109,7 +109,7 @@ namespace AICompanion.UI
         /// The request: the previous notes (if allowed) and the end of the session transcript.
         /// Sent with <see cref="ChatRequest.NoMemory"/>, so no memories go with it.
         /// </summary>
-        public static ChatRequest BuildRequest(string previous, string transcript)
+        public static ChatRequest BuildRequest(string previous, string transcript, bool keepsLocal = false)
         {
             var body = new StringBuilder(MaxTranscriptCharacters + 600);
             if (!string.IsNullOrWhiteSpace(previous))
@@ -135,6 +135,8 @@ namespace AICompanion.UI
                 Temperature = Temperature,
                 MaxTokens = MaxTokens,
                 NoMemory = true,
+                // JUH-277: a local digest is refused by the cloud provider as a backstop.
+                BlockCloud = keepsLocal,
             };
         }
 

@@ -73,6 +73,12 @@ namespace AICompanion.Settings
 
         async void Start()
         {
+            if (!QaGuard.Require("Pisara tool"))
+            {
+                Application.Quit(QaGuard.RefusedExitCode);
+                return;
+            }
+
             var args = Environment.GetCommandLineArgs();
             var folder = Value(args, Flag);
             var code = 1;
@@ -179,11 +185,10 @@ namespace AICompanion.Settings
                 var stem = Path.Combine(folder, persona.Id);
                 File.WriteAllText(stem + ".sheet.json", result.Sheet.ToJson(), new UTF8Encoding(false));
                 File.WriteAllText(stem + ".reply.txt", result.RawReply ?? string.Empty, new UTF8Encoding(false));
-                var choice = PisaraReading.Choose(TemperamentModes.Auto, string.Empty, false, result.Sheet);
                 Debug.Log(PisaraReading.LogLine(persona.Id, result.Sheet)
                     + (result.Failure.Length == 0 ? string.Empty : " (" + result.Failure + ")")
                     + " in " + seconds.ToString("0") + " s");
-                Debug.Log("Pisara tool: " + persona.Id + " | " + choice.Line + " | " + PisaraReading.RelationshipLine(result.Sheet));
+                Debug.Log("Pisara tool: " + persona.Id + " | " + PisaraReading.RelationshipLogLine(result.Sheet));
                 if (Has(Environment.GetCommandLineArgs(), WorldFlag) && result.FromModel)
                     await World(local, persona, prompt, result.Sheet, stem, WorldMemory.SeedKeepsLocal(result.Sheet));
                 read++;

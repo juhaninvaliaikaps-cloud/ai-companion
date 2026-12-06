@@ -12,9 +12,14 @@ namespace AICompanion.AI
     /// endpoint ignores <c>num_ctx</c> and reloads the model at Ollama's 4096 default, which
     /// truncates the persona and recent scene. Native chat applies the context on every request.
     /// </summary>
-    public sealed class OllamaChatProvider : IChatProvider
+    public sealed class OllamaChatProvider : IChatProvider, IChatContextSize
     {
-        public const int DefaultContextTokens = 4096;
+        public const int DefaultContextTokens = 8192;
+
+        public int ContextTokens
+        {
+            get { return _config.ContextTokens > 0 ? _config.ContextTokens : DefaultContextTokens; }
+        }
 
         readonly OllamaProviderConfig _config;
 

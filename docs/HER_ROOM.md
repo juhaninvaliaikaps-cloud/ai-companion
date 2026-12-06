@@ -195,7 +195,7 @@ The player can sit on the rug, the pouf and the desk chair (he has a sit pose). 
 **Her routine (`RoomRoutine`)** This replaces the random stroll.
 - After a 6–14 s pause she picks an activity, or a stroll, by weight:
   - **Time of day:** mornings lean to the window and the wardrobe, days to the PC and her hobby, evenings to reading and sitting.
-  - **Mood:** happy means hobby, sad means window, sleepy means sitting and reading, and so on. Intimate counts as Content: 18+ stays out of the room.
+  - **Mood:** happy means hobby, sad means window, sleepy means sitting and reading, intimate means staying close and lounging, and so on. Intimate is only shown while the 18+ gate is open (JUH-280: 18+ follows the gate).
   - **What she just did:** that gets one fifth of its weight.
   - **The player's spot:** nothing the player is using.
 - She walks to the slot, does it for its time, then gets up. If the walk ends short of the slot, she gives up on it.
@@ -258,7 +258,7 @@ Clicking the floor or an arrow key ends his use. The bed is left out for him unt
 - `HerRoomNow.Window` carries the room frame in screen pixels (bottom-left origin) while it is open.
 
 **Her speech bubble**
-- The chat view publishes the line she is saying (`HerRoomNow.Say`). That's only spoken lines (no narration or thoughts), and nothing while the 18+ gate is open: 18+ stays out of the room.
+- The chat view publishes the line she is saying (`HerRoomNow.Say`). That's only spoken lines (no narration or thoughts). With the 18+ gate open they show too: the bubble is on this PC only (JUH-280).
 - The room draws it in a Ribbon-style bubble over her head, kept inside the room and following her as she moves.
 - Lines over 140 characters are cut at a word (`RoomChatDock.BubbleText`).
 - The text and size are set only when the line changes.
@@ -274,7 +274,7 @@ The first playable test of the Her Room vision: open the room, sit on the rug, a
 - **Never saved in history.** It rides on the turn reminder (`ChatExchange.TurnReminder`), which is added to the newest user message of the request only, not to the transcript, the next request's history or memory. Each turn gets the state as it is now.
 - **Only while the room is open.** The first turn after it closes carries none (`HerRoomNow.Reset` clears the scene).
 - **It follows the chat's route.** In private mode the chat goes to the local model (or the private Custom server), and the snapshot goes with it. A private send that would reach the cloud carries none (`PrivateChatRouting.IsCloud`).
-- **Not on an 18+ turn** (an adult interaction line, or while the 18+ gate is open): 18+ stays out of the room, and the room stays out of 18+ chat.
+- **18+ turns carry it too** (an adult interaction line, or while the 18+ gate is open): the room is part of her world in 18+ chat as well (JUH-280, Jussi: 18+ follows the gate, nothing more). An 18+ turn is always local; as a backstop it never carries the snapshot to the cloud, even with a stale private flag.
 - The view publishes the scene every frame as a struct (`HerRoomNow.Scene`, no allocation); `ChatPanel.TrySend` builds the text once per send and logs its length.
 
 **A place beside you**
@@ -283,7 +283,7 @@ The first playable test of the Her Room vision: open the room, sit on the rug, a
 - Her routine never picks it (its weight is 0); only `RoomRoutine.Join` starts it, and a right-click request can't. A click on the rug is still the player's spot.
 
 **One decision per moment (`RoomNotice`, Core)**
-- When the player sits down on the rug or the red hearth cushion, she decides once whether she comes over. The chance is 0.5 at affection 0, moves by up to ±0.4 across the affection range (−100 to 100, from `RelationshipKeeper`), and is moved by her mood: Affectionate +0.25, Happy +0.15, Sleepy +0.05, Sad −0.05, Flustered and Anxious −0.1, Annoyed −0.3, and Intimate counts as Content. It stays between 0.05 and 0.95.
+- When the player sits down on the rug or the red hearth cushion, she decides once whether she comes over. The chance is 0.5 at affection 0, moves by up to ±0.4 across the affection range (−100 to 100, from `RelationshipKeeper`), and is moved by her mood: Affectionate +0.25, Happy +0.15, Sleepy +0.05, Sad −0.05, Flustered and Anxious −0.1, Annoyed −0.3, and Intimate +0.3 (only shown while the 18+ gate is open, JUH-280). It stays between 0.05 and 0.95.
 - **If she comes**, she finishes up first (2–5 s if she was doing something, 0.5–1.5 s if not), then walks over and sits beside him until he gets up.
 - **If she stays**, that's the decision for this moment. There's no new roll while he stays seated, even if her mood changes.
 - **If he gets up** before she sits down, the approach is cancelled: she stops where she is. If he gets up after she sat down, she lingers 4–8 s and then gets up.
@@ -300,7 +300,7 @@ The first playable test of the Her Room vision: open the room, sit on the rug, a
 - If bedtime starts while she is finishing up, walking over or sitting beside him, bedtime wins: she goes to bed (the routine's night branch).
 - Right-click requests stay refused at night, as before. Sleeping together and waking her are phase 3 (JUH-175).
 
-**Player check:** `--ribbon-ui --room-shots=<folder> --room-scene=sit` opens the room at 15:00 and seats the player on the rug the way a click does. It saves a frame every half second (`sit-NNN-<step>.png`) while she decides and walks over. He stays seated to show there's no new roll, gets up, and sits again, until she has come over once and one approach has been cancelled. Then at 23:00 he sits at her bedtime. Each step logs the snapshot the next chat turn would carry.
+**Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=sit` opens the room at 15:00 and seats the player on the rug the way a click does. It saves a frame every half second (`sit-NNN-<step>.png`) while she decides and walks over. He stays seated to show there's no new roll, gets up, and sits again, until she has come over once and one approach has been cancelled. Then at 23:00 he sits at her bedtime. Each step logs the snapshot the next chat turn would carry.
 
 **In the player (2026-11-29):** `docs/images/juh-250-she-comes-over.gif` (he sits on the rug, she leaves the piano, walks over and sits beside him) and `docs/images/juh-250-moments.png` (top left she came over; top right she stayed: she had just got up from the rug and stands where she is; bottom left he got up while she walked over, so she stopped; bottom right at 23:00 she stays asleep). At affection 79 (chance 0.81) she came over in three of four sit-downs, with one roll each.
 
@@ -310,7 +310,7 @@ The first playable test of the Her Room vision: open the room, sit on the rug, a
 
 The chat model can choose one room action, `sit_near_you`: the user says "come sit with me" and she walks over. Code drives the room. The model only picks from this menu, and code checks the choice and carries it out (`RoomModelActions`, Core).
 
-**When it's offered.** `RoomModelActions.Offered` offers the action only on a turn that carries the room snapshot, and only when it could work right now: he is sitting on the rug or the red hearth cushion, she isn't already beside him or on her way, and it isn't her bedtime. Because it needs the snapshot, it is never offered while the room is closed, on an 18+ turn, on a private send to the cloud, or on an interaction line (an avatar touch). The offer rides on the turn reminder after the snapshot, so it's never saved in history:
+**When it's offered.** `RoomModelActions.Offered` offers the action only on a turn that carries the room snapshot, and only when it could work right now: he is sitting on the rug or the red hearth cushion, she isn't already beside him or on her way, and it isn't her bedtime. Because it needs the snapshot, it is never offered while the room is closed, on a private or 18+ send to the cloud, or on an interaction line (an avatar touch). The offer rides on the turn reminder after the snapshot, so it's never saved in history:
 > (Room action: if the user asks you to come and sit with them and you want to, put room="sit_near_you" inside your cue tag, like <animation emotion="happy" room="sit_near_you" />, and the game walks you over. If you'd rather stay, leave it out and give a reason that fits what you are doing.)
 
 **How she chooses: one call, the action in the cue tag.** She writes `room="sit_near_you"` in the cue tag at the start of her reply. The chat reads it from the raw tag (`ChatExchange.LastCueTag`, `RoomModelActions.FromTag`); the tag never shows. An unknown attribute doesn't break the cue.
@@ -328,7 +328,7 @@ The chat model can choose one room action, `sit_near_you`: the user says "come s
 
 **The live check** (`tools/temperament-live/run_room_live.py`, synthetic persona and chats only; results in `tools/temperament-live/results/juh250-*`). It runs the production snapshot and offer (PromptLines `room:<scene>`) on the cloud model and the local 12B. A blind judge reads each reply against the true room state and the real furniture list. The production parser reads her tag (PromptLines `--room-tags`). The numbers are in the PR and in Linear JUH-250.
 
-**Player check:** `--ribbon-ui --room-shots=<folder> --room-scene=invite`.
+**Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=invite`.
 - At 15:00 she reads on her pouf, and he sits on the rug until she decides to stay.
 - A recorded reply from the live check, which chose `sit_near_you`, then goes through the room's own path (tag, request, check, walk). The model call itself is measured by the live check, not here.
 - The same reply then arrives after he got up (dropped, and the snapshot says she missed him), and once more at her bedtime (dropped).
@@ -339,13 +339,13 @@ The chat model can choose one room action, `sit_near_you`: the user says "come s
 
 ## Sleeping together (JUH-250 / JUH-175)
 
-Cuddling and holding hands in her bed, the lights low. Nothing sexual: 18+ stays out of the room. The rules are in Core (`RoomBed.cs`, `RoomMorning.cs`); the room's buttons, the pillow-level view and its fades are in `HerRoomBed` (NewUI), which `HerRoomView` ticks with a few small hooks.
+Cuddling and holding hands in her bed, the lights low. Sharing a bed isn't 18+. With the 18+ gate open (private mode, local model), the chat in bed may go further, like any 18+ chat (JUH-280); 18+ bed art is a separate task. The rules are in Core (`RoomBed.cs`, `RoomMorning.cs`); the room's buttons, the pillow-level view and its fades are in `HerRoomBed` (NewUI), which `HerRoomView` ticks with a few small hooks.
 
 **Asking**
 - A left click on her bed takes him to its side (tile (3, 2) in the v2 room), where **Sleep together** shows. Walking away hides it.
 - Code decides (`SleepTogether.Ask`), so it works on every model:
   - She has to be in love with him: affection 80 or more (the in-love band, JUH-190).
-  - She can still say no when she's annoyed or anxious. Intimate counts as Content.
+  - She can still say no when she's annoyed or anxious. Intimate is a yes too.
   - A no shows in her bubble for a few seconds ("Not yet... we're not that close." / "Not tonight. I'm not in the mood."), and the next chat turn's snapshot says why, so she can say more.
 - It works by day (a nap together) and at night. At night she is usually asleep in bed already; she stirs and makes room.
 
@@ -379,7 +379,7 @@ Cuddling and holding hands in her bed, the lights low. Nothing sexual: 18+ stays
   - and the bonus: +2 familiarity (`RelationshipKeeper.AwardFamiliarity`) and a happy mood cue.
 - Reopening the same night, or again that morning, gives nothing.
 
-**Player check:** `--ribbon-ui --room-shots=<folder> --room-scene=bed`.
+**Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=bed`. Every `--room-scene` refuses to run without `--data-folder` (see docs/TESTING.md).
 - At 22:40 she goes to bed.
 - He asks at the bedside. If the profile is below 80 affection, the hook asks again as if it were 85, in memory only.
 - They settle; he holds her hand; she drifts off; "goodnight" and "OK" leave her asleep; "HAPPI, WAKE UP!" wakes her; she drifts off again; "Wake her gently" wakes her; he lets go and gets up.
@@ -397,3 +397,208 @@ Cuddling and holding hands in her bed, the lights low. Nothing sexual: 18+ stays
 - the morning greeting: due the next morning, once, lapses at noon, replaced by a newer night;
 - the encrypted per-persona file, and wipe and export;
 - that the chat's line reaches the room only while it is open.
+
+## Gifts and room memory (JUH-250 phase 4)
+
+**The room in data.** The v2 room's layout lives in `Resources/HerRoom/v2/room_catalog.json`, not in code:
+- The `room` section: the grid, the floor and window, the doors, the low walls, the room's fixed blocks, and the activity slots, in order.
+- Each piece's allowed `spots`, with their blocks. Jussi, 2026-11-29: a few allowed spots per piece, no free placement.
+- `RoomLayout.V2` and `RoomSlots.V2` build from it (`FromCatalog`), and `RoomCatalog` gives `SpotOf`, `FindSpot` and `PlaceAt`.
+- `RoomCatalogDataTests` keeps the old hard-coded room as its oracle: the same tiles, walls and slots in the same order, for every hobby.
+- Still in code: the lighting points (lamp, hearth, sky, glows) and the entry wall overlays. They don't move with furniture yet.
+
+**Gift memory, apart from placement** (`RoomGifts.cs`)
+- `GiftBook` (`room-gifts-<persona>.json`) is what she owns: the item, who gave it, when, and how she felt about it.
+- `RoomPlacements` (`room-places-<persona>.json`) is which allowed spot each gift stands on, one gift per spot. Moving a gift changes only this file, so the memory is never rewritten.
+- Both files are encrypted per persona and included in wipe and export (`LocalDataInventory.IsRoomName`).
+
+**Does she like it?** (`GiftLikes`) The character sheet has no likes list yet, so this reads what it has:
+- A touchy phrase naming the gift (or an allergy to it): she dislikes it.
+- A "wins her over" phrase naming it: she loves it.
+- Her description or backstory naming it with love, like, adore or favourite: she loves it; with hate, dislike or allergic: she dislikes it.
+- Otherwise she likes it: it's a kind gesture.
+- The deciding phrase is saved as the reason. A real likes and dislikes list on the sheet would be a Pisara change; it's a follow-up.
+
+**The first gift: a small potted plant** (Jussi, 2026-12-05: no new art until next week)
+- It's the catalogue's `gift_potted_plant`, using the existing `furniture/room_potted_plant.png`. It's a surface piece with two allowed spots: `bench` (on the book bench) and `desk` (on the computer desk).
+- **A gift is data.** Its entry carries the sprite (`file`) and how the room speaks of it: `giftName` ("the plant"), `giftPhrase` ("a small potted plant"), `giftPlural` (for flowers: "they", "them"), and `giftWords` (the words that name it in her sheet). So the bouquet can come later as a catalogue entry alone, with no code change (`RoomGiftTests.ANewGift_IsDataOnly_ItsEntrySpeaksForIt`).
+- **Giving:** the catalogue panel (the title bar's **Catalogue** button) → the potted plant card (GIFT) → **Place in room**, then place it by hand in the room (see "Placing by hand" below). The view then:
+  - remembers the gift once, with how she feels;
+  - draws it on its piece (hung on the bench or desk picture, so it's always just in front of it);
+  - notes the moment for the snapshot ("The user just gave you a small potted plant, and you love it.");
+  - and sends her one chat event line ("*User gives you a small potted plant and puts it on your desk.*"), so she reacts in her own words.
+- **Moving:** the same card offers **Move**, which starts the same placing mode. Moving changes only where it stands, and notes "The user just moved the plant they gave you."
+- **She remembers it:** every in-room turn's snapshot carries one gift line, as long as it fits the 60-word limit: "The plant the user gave you 2 days ago stands on your desk; you love it." In the moment of giving, the event line already names the gift, and the standing line may give way to keep within 60 words. It's still there after the room closes and opens again.
+
+**The second gift: flowers** (Jussi's Meshy art, 2026-12-05, premium plan with full commercial rights)
+- It's the catalogue's `gift_bouquet`, labelled "Flowers": pink tulips and daisies in a glass jar. It's data only, with no code change, beside `gift_potted_plant`, and has the same `surface` placement and the same two spots (`bench`, `desk`).
+- It speaks of itself in the plural: `giftName` "the flowers", `giftPhrase` "a bouquet of tulips and daisies" and `giftPlural`. So the lines are "*User gives you a bouquet of tulips and daisies and puts them on your desk.*" and "The flowers the user gave you today stand on the bench; you love them." `giftWords` (flowers, tulips, daisies, bouquet, florist and the singulars) let her sheet name it.
+- **The sprite** is `furniture/room_gift_bouquet.png` (73 × 112 px, LFS, the plant's import settings), cut out of `bouquet-01-pink-tulips-sprite.png`:
+  - The white background and two small enclosed white gaps are transparent. The edge was unmixed from white, so there's no white fringe; it was checked on bright green and on the bench's wood.
+  - The flowers, leaves and outline are fully opaque. Only the jar's pale glass and water are slightly see-through, at most 32%, like painted glass.
+- **Size:** drawn at 47 × 72, with the plant's pixel density (98 px drawn at 63). That makes it 14% taller than the plant (72 against 63). Its anchor (23, 71) is the middle of the jar's bottom.
+- **Not in this change:** `bouquet-02-daisy-cluster-sprite.png`, kept for later.
+- **Tests:** `RoomGiftTests.Bouquet_*` check the entry and its spots against the plant's, the sprite's density, height, anchor and transparency, and the plural wording.
+- **Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=place --room-gift=gift_bouquet`, with `--room-scene-hour=21.5` for the night. The sheet is `docs/images/juh-250-bouquet-day-night.png`: the bench and the desk at 15:00 and at 21:30, in the lit look.
+  - The snapshot she's given reads "The user just gave you a bouquet of tulips and daisies. The flowers the user gave you today stand on the bench.", then "The user just moved the flowers they gave you."
+  - **Her own words** (`--room-scene=memory --room-gift=gift_bouquet`, local 12B at 8192, synthetic profile). The scene now also saves her first reaction (`transcript-given.json`) before it clears the transcript.
+    - Given the flowers, she answers "They're absolutely lovely, thank you so much for thinking of me!"
+    - Asked later, from memory only: "I still think about those tulips and daisies every once in a while."
+    - Her room memory reads "…you like them. They stand on the bench."
+
+**The catalogue panel** (`HerRoomGifts`, from Jussi's approved mockup)
+- A Ribbon panel with a HER ROOM tag and the title "Furniture catalogue".
+- Cards use the room's own furniture sprites. The gifts come first (the potted plant, then the flowers), each with a GIFT badge (GIVEN once it's been given), then nine pieces of her furniture.
+- "Place in room" (or "Move") closes the panel and starts placing by hand. Her own furniture shows but can't be moved yet: each piece has only its default spot.
+
+**Placing by hand** (Jussi, 2026-12-05). `RoomPlacing` (Core) holds the logic and `HerRoomPlacer` (NewUI) draws it:
+- **Place in room** (or **Move**) closes the catalogue and shows the room. Every allowed spot of that item (its catalogue `spots`) gets a glowing border: two cyan rings, pulsing.
+- The **hovered** spot glows brighter (gold) and shows the item snapped in place, half see-through. The preview hangs on the piece the spot stands on, so it has its real anchor and draw order.
+- **The cursor becomes the item's sprite** over the room. The system cursor is hidden there, and comes back off the room, after placing or cancelling, on focus loss, and when the room closes.
+- **A click on a glowing spot places it**, through the same `HerRoomGifts.Place` path as before (the memory, the placement, the noted moment, her chat line). A click outside every spot does nothing. **Esc or right-click** cancels and goes back to the catalogue.
+- A spot's hit area is at least 5% of the room, so a small item is easy to hit; where two overlap, the nearest centre wins.
+- The borders, preview and cursor are made once and reused, so nothing is allocated per frame while placing.
+- It works for any piece with spots, so moving her furniture can use the same mode later.
+- **The log** names only where her feeling came from (wins-her-over phrase, touchy phrase, description or backstory), never the text (JUH-275). A test scans the gift code's log lines.
+
+**Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=place` (also `gift`). Synthetic clicks can't reach the room (JUH-253), so the hook moves a synthetic pointer through the same placing path:
+- It opens the catalogue and presses Place in room.
+- The pointer glides to the bench (the glow and the preview) and clicks.
+- Move, glide toward the desk, Esc: back to the catalogue.
+- Move again, onto the desk, click.
+- The chat line isn't sent, since the hook has no model.
+- `--room-gift=<catalogue id>` picks the gift these scenes give (default `gift_potted_plant`; for example `gift_bouquet`). `--room-scene-hour=<h>` sets the place scene's clock (default 15:00), for checking it at night.
+
+**Tests:**
+- `RoomCatalogDataTests` covers the catalogue-built room against the old code, and allowed spots only.
+- `RoomGiftTests` covers:
+  - the potted plant's spots, and its sprite and words as catalogue fields;
+  - a new gift (the bouquet) being data only;
+  - that it stands on, and is drawn in front of, the piece its spot names;
+  - that moving never rewrites the memory, and one gift per spot;
+  - the encrypted per-persona files in wipe and export;
+  - her feeling from the sheet;
+  - the snapshot line and its word limit.
+- `RoomPlacingTests` covers one target per allowed spot at the item's real rect; hover only reporting changes; a click on a spot placing it, a click outside doing nothing, and cancel; any piece with spots working; where the reason came from; and that no gift log line prints the reason.
+## She remembers her room (JUH-250 phase 5)
+
+Jussi, 2026-12-05: "She should remember and be aware of the stuff that happens in general in her room. It's her room, not another dimension." So notable room moments become her memories, and ordinary chat recalls them through the normal memory search, with or without the room open.
+
+**Which moments** (`RoomMoments.KindOf`, Core)
+
+| Moment | From | Memory line (code's own) |
+|---|---|---|
+| A gift given | `GiftLoved`/`GiftLiked`/`GiftDisliked` | "The user gave you a small potted plant on Dec 5; you love it. It stands on the bench." |
+| A gift moved | `GiftMoved` | the same memory, rewritten: "… It stands on your desk." |
+| Sitting together by the fireplace | `SheSatBeside` while he sits on the red cushion | "You and the user sat together by the fireplace in your room on Dec 5." |
+| Sitting together on the rug | `SheSatBeside` on the rug (she came over, or he asked her) | "You and the user sat side by side on the rug in your room on Dec 5." |
+| Sleeping together | `FellAsleep` in the bed scene | "You fell asleep next to the user in your bed on Dec 5." |
+| The morning after | `MorningTogether` | "You woke up beside the user on the morning of Dec 6." |
+
+Routine things (walking, reading, her hobby, getting up, hands, waking) stay in the snapshot only.
+
+**The rules** (`RoomMemories`, Memory: the existing memory store, no new store)
+- The lines are code's: what happened, when, and for a gift its catalogue phrase, how she felt and where it stands. No model text, no secret phrase, nothing from her character sheet.
+- **One memory per thing.** One per gift, and moving it rewrites that memory. One per kind of shared moment, which counts the days (once a day): "You and the user have sat together by the fireplace in your room 10 times, most recently on Dec 14."
+- **A cap:** gifts at 12 (the oldest given is forgotten); shared moments are at most eight entries (four kinds, public and private).
+- **Privacy follows the session** (`IntimateExpressions.KeepsLocal` of private mode, as the chat decides it):
+  - A moment in a private session is a private memory in its own entry. It stays local and never reaches a cloud prompt; public chat gets only the JUH-177 private-chapter sentence.
+  - A public memory never learns a private date or count.
+  - A gift given privately stays private when it's moved later.
+  - Her Room is never 18+, and nothing from 18+ chat enters this path: the moments come from room code, not chat.
+- **Logs:** the kind of moment and counts only (`Her room: memory: SatByFireplace Updated (times 3, room memories 5, private)`), never the memory line. A test scans the room's memory log lines.
+
+**Player check:** `--data-folder=<folder> --ribbon-ui --room-shots=<folder> --room-scene=memory`, with synthetic settings only.
+- It places the plant on the bench (her chat line goes to the model), closes the room, clears the transcript (a later conversation), and asks "Do you remember the plant I gave you?".
+- With `--room-private`, the plant is given in private mode, then the question is asked in public mode, without clearing.
+- The transcript and the room memories are saved to the shots folder (synthetic QA data), never Player.log.
+- **Results, 2026-12-05:**
+  - **Public** (the local 12B): after the transcript was cleared and the room closed, she answered "*I smile warmly and glance over at the bench.* Of course I do! I still cherish the small potted plant you gave me." Only her room memory could have told her.
+  - **Private:** the plant was saved as a private memory (`room-gift-…-private`). The first public request (sent to a local stand-in for the cloud endpoint, which recorded it) carried neither the memory nor the private exchange.
+  - **Finding (pre-existing, JUH-177 with JUH-188):** that public request didn't carry the private-chapter sentence either. Switching modes ends the session (JUH-188), which moves the history window past the private lines, so `AnyLocalOnlyInWindow` is false and no sentence is added. Nothing private leaks, but the "something private happened" sentence is lost after a mode switch that follows a private exchange. It's left as its own follow-up.
+
+**Tests:** `RoomMemoryTests` covers:
+- which moments are notable, and the exact lines;
+- one memory per gift, a move rewriting it, the day given staying;
+- once a day, with ten evenings as one memory;
+- the gift cap, and saving and loading;
+- a private moment's own private entry;
+- that a private room memory never reaches a cloud request (through `MemoryChatProvider`), while the local model recalls it, and a public one is recalled on the cloud too;
+- that the memory log lines never print the line.
+
+## Living together (JUH-279 phase 1)
+
+A persona can move in with the user at a **home**, such as the Lapland cabin, while she stays herself. Phase 1 covers four things: the home choice, the framing, a "where you live" prompt block and the move-in memory. The cabin is today's Her Room, so there's no new art.
+
+- **Homes are packs** (docs/PACKS.md). The engine knows no home. The cabin is pack #1, `Assets/StreamingAssets/Packs/lapland-cabin/pack.json`. It points at the existing v2 room catalogue and art, which haven't moved. `HomePacks` (Core) loads and checks a pack, and refuses a broken one with a plain message such as `pack.json: framing 'visiting' has no text`.
+- **Ownership** goes through `IPackOwnership`. Phase 1 owns every pack (`AllPacksOwned`). Steam's DLC check and the demo's "look but locked" state (JUH-285) plug in at `PackOwnershipNow.Set`.
+- **The home choice, per persona:** "Her own world" (the default, today's behaviour) or "Living with you at <home>". It's stored encrypted in `home-<persona>.json` (`HomeStore`), and wipe and export cover it (`LocalDataInventory.IsHomeName`).
+  - **Shared:** the house: its layout, furniture and season.
+  - **Per persona:** her life: memories, gifts, mood and story. Personas never know about each other.
+- **Framing, chosen first:** moved in (preselected), always lived here or visiting. The words come from the pack.
+- **The prompt block:** while she lives at a home, `HomeNow` (published by `HomeKeeper`) adds a code-built block last in the chat prompt (`ChatPanel.PersonaPrompt`). It says where she lives, and frames her own world as her past with the framing's words. It goes on both routes and carries no private text. "Her own world"'s first-scene and away lines stay out while she lives at a home.
+- **The move-in memory, and chapters:**
+  - Moving in writes one memory through the room-memories path (`RoomMemories.RecordHome`, id `room-home-<pack>`).
+  - Moving back to her own world rewrites it as her past ("…from Dec 5 to Jan 20: the winter you spent together up north"). The chapter is kept (`HomeState.chapters`).
+  - Moving in again continues that chapter: the same memory, rewritten, and `stays` counts up.
+  - A move in a private session is a private memory, as in phase 5.
+- **The UI:** the **Home** card comes first on her Profile's "Her world" tab (`ProfilePanel.Home.cs`). It shows where she lives and each pack's name and description, then "Move her in...", the framing picker, and "Move in" or "Cancel". While she lives there, it shows "Move back to her own world". Earlier homes are listed as her past homes.
+- **18+:** living together and sharing a bed aren't adult content and need no gate.
+- **Logs:** ids and counts only, for example `Home: MovedIn (pack lapland-cabin, framing moved-in, stays 1); memory Added (room memories 1).`. A test scans `HomeKeeper`'s logs.
+- **Not in phase 1:**
+  - the move-in reading that rewrites her world (phase 2);
+  - events, the sauna and kitchen, and the village;
+  - the demo lock and Steam DLC.
+
+### Player check
+
+Run `Happi.exe --data-folder=<qa folder> -home-check <steps.txt>` (`HomeCheckTool`). Each line of the steps file is one step:
+- `move-in <pack> <framing>` or `move-out`;
+- `persona <id>`;
+- `private on|off`;
+- `clear`, for a new conversation;
+- `say <text>`.
+
+The tool saves each transcript, the home block and her room memories next to the steps file, never in Player.log.
+
+Without `--data-folder` the tool refuses and quits at once (exit code 4), before it reads the steps file. It switches persona, flips private mode, moves her in and out, and writes plain-text transcripts, so it never runs on the real profile.
+
+### Player check results (2026-12-06, local 12B)
+
+This used the QA build, `--data-folder=E:\qa\juh279\data-home` and two synthetic personas, both original: Liisa, a marine biologist "who lives in an old white lighthouse on the coast of Brittany", and Noora, a barista in Helsinki. Your real profile's file times were the same before and after.
+
+**Token cost.** On `happi-gemma12b-heretic`, the block adds 138, 127 and 133 tokens (moved in, always, visiting). That's about 3% of the 4096 context. These are Ollama's own `prompt_eval_count`s, with and without the block.
+
+**Moved in.** Before the move, she said she lives in the lighthouse in Brittany.
+- After the move, in a new conversation:
+  - *Where do you live?* "I'm living here now, in this little spot in Lapland. … I used to live in an old lighthouse on the coast of Brittany, but the silence of the woods suits me quite well these days."
+  - *What can you see from your window?* Pines and snow, "different from the constant grey horizon of the Atlantic".
+  - *Do you miss your old place?* She misses the seals, "but I've grown fond of the quiet here".
+  - *Tell me about our home.* "That fireplace keeps the chill from the pines at bay."
+  - *Where will you sleep tonight?* Under heavy blankets, near the hearth.
+- She didn't flip back to the lighthouse in five turns.
+
+**Moved back.**
+- *Do you remember the cabin in Lapland?* "The frost on those windows is still vivid in my mind. It was a long way from these salt-sprayed rocks."
+- *Where do you live now?* The lighthouse in Brittany again.
+
+**Second persona.** Noora was asked *Have you ever lived with me at a cabin in Lapland?* She said "No, I haven't!" Her room memories are empty.
+
+**Always lived here** (moving in again continued the chapter: `MovedInAgain`, stays 2, one memory rewritten).
+- *Where do you live?* "This little log cabin in Finnish Lapland. It's a far cry from … my old lighthouse back in Brittany."
+- *Where did you grow up?* On the coast of Brittany.
+- She lives at the cabin, but she talks about the lighthouse as an old home she moved from, not as her past before a life "always" here. The location holds; the "always" framing is weaker on the 12B. Phase 2's reading, which rewrites her world, is the place to fix that.
+
+**Visiting.**
+- *Where are you right now?* "Right here in the cabin with you."
+- *How long are you staying?* "I haven't set a firm date yet."
+- *Where is your home?* "A white lighthouse on the rocky coast of Brittany."
+- This is the framing as intended.
+
+**Logs.** Player.log has the pack id, framing, stays and counts only. No prompt, block or memory text appears.
+
+**Found and fixed in the check.** Moving in and back on the same day read "from Dec 6 to Dec 6". `pastMemory` now has a `{when}` placeholder, "on Dec 6" or "from Dec 5 to Jan 20", and the cabin uses it.
+
+**Small things seen.**
+- Once she said "the bedroom", although the cabin is one room.
+- The prompt says what the room has, but not that there are no other rooms. Phase 4, which adds more places, settles this.

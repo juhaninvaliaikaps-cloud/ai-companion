@@ -23,6 +23,12 @@ namespace AICompanion.Core
         /// <summary>The piece she uses or heads for (the slot's catalogue id; the v2 room reads on the bed or by the fireplace), or null.</summary>
         public string HerPiece;
 
+        /// <summary>Phase 4: the gifts standing in her room, in one line written when they change (<see cref="GiftKinds.Line"/>), or null.</summary>
+        public string GiftLine;
+
+        /// <summary>Phase 4: the gift the latest gift event is about (its catalogue entry, for its words).</summary>
+        public RoomPiece EventGift;
+
         /// <summary>Her bedtime by the room clock (<see cref="RoomBedtime"/>), for the model's room actions.</summary>
         public bool Night;
 
@@ -48,8 +54,9 @@ namespace AICompanion.Core
     /// <item>Only while the room is open. The next turn after it closes carries none.</item>
     /// <item>It follows the chat's route. A private send goes to the local (or private custom) model
     /// and the snapshot with it; a private send that would reach the cloud carries none.</item>
-    /// <item>Not on an 18+ turn (an adult interaction line, or while the 18+ gate is open): 18+
-    /// stays out of the room, and the room stays out of 18+ chat.</item>
+    /// <item>An 18+ turn (an adult interaction line, or while the 18+ gate is open) carries it like any
+    /// other turn: 18+ follows the gate, and the room is part of her world in 18+ chat too (JUH-280,
+    /// Jussi). An 18+ turn is always local; as a backstop it never carries the snapshot to the cloud.</item>
     /// </list>
     /// The model is never sent tiles, only places she knows by name.
     /// </summary>
@@ -69,7 +76,7 @@ namespace AICompanion.Core
         /// </summary>
         public static string ForTurn(bool roomOpen, RoomScene scene, float now, bool privateSend, bool cloudRoute, bool adultTurn)
         {
-            if (!roomOpen || adultTurn || (privateSend && cloudRoute))
+            if (!roomOpen || ((privateSend || adultTurn) && cloudRoute))
                 return string.Empty;
             return Text(scene, now);
         }
@@ -93,6 +100,9 @@ namespace AICompanion.Core
                 text.Append(' ').Append(recent);
             if (scene.InBed && scene.BedAsleep)
                 text.Append(' ').Append(StayAsleep);
+            // Phase 4: her gifts, when the line still fits in the word limit.
+            if (!string.IsNullOrEmpty(scene.GiftLine) && Words(text.ToString()) + Words(scene.GiftLine) + Words(Closing) <= MaxWords)
+                text.Append(' ').Append(scene.GiftLine);
             text.Append(' ').Append(Closing);
             return text.ToString();
         }
@@ -211,6 +221,11 @@ namespace AICompanion.Core
                     return "The user just got out of bed.";
                 case RoomEvent.MorningTogether:
                     return "It's morning, and you just woke up beside the user after sleeping together.";
+                case RoomEvent.GiftLoved:
+                case RoomEvent.GiftLiked:
+                case RoomEvent.GiftDisliked:
+                case RoomEvent.GiftMoved:
+                    return GiftKinds.Event(s.Event, s.EventGift);
                 default:
                     return string.Empty;
             }

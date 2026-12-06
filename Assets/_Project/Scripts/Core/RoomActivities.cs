@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -104,31 +105,60 @@ namespace AICompanion.Core
             return new RoomSlots(hobby, slots.ToArray());
         }
 
+        /// <summary>
+        /// The v2 room's activity spots. JUH-250 phase 4: they come from the v2 catalogue's room slots,
+        /// in their order (<see cref="FromCatalog"/>).
+        /// </summary>
         public static RoomSlots V2(RoomLayout layout, RoomHobby hobby)
         {
-            Vector2 Point(int x, int y) => RoomLayout.V2Point(x, y);
-            var piano = hobby == RoomHobby.Piano;
-            return new RoomSlots(hobby, new[]
+            var catalog = RoomCatalog.V2();
+            return FromCatalog(catalog, layout, catalog.RoomFor(hobby), hobby);
+        }
+
+        /// <summary>
+        /// JUH-250 phase 4: the catalogue's activity spots, in order, for the pieces in this room. A slot
+        /// that names a piece is kept only when that piece is in the room (so the hobby piece's own slot
+        /// is the one used); a slot with no piece (the window) is always kept. Its pose point is a room
+        /// pixel (<c>posePx</c>) or a tile's feet (<c>poseTile</c>).
+        /// </summary>
+        public static RoomSlots FromCatalog(RoomCatalog catalog, RoomLayout layout, IList<RoomPiece> room, RoomHobby hobby)
+        {
+            var shape = catalog != null ? catalog.Shape : null;
+            var list = new List<RoomSlot>();
+            if (shape == null || shape.slots == null || layout == null)
+                return new RoomSlots(hobby, list.ToArray());
+            var present = new HashSet<string>(StringComparer.Ordinal);
+            if (room != null)
             {
-                Slot(RoomActivity.Sit, new RoomTile(6, 4), RoomFacing.Down, layout.FeetOf(6, 4), "sit", "room_rug", 20f, 45f, true),
-                Slot(RoomActivity.Read, new RoomTile(2, 3), RoomFacing.Left, Point(215, 359), "read_bed", "room_bed", 40f, 90f, false),
-                Slot(RoomActivity.Read, new RoomTile(12, 4), RoomFacing.Right, Point(1182, 621), "read_fireplace_cushion",
-                    "room_hearth_cushion_oatmeal", 40f, 90f, false),
-                Slot(RoomActivity.HearthSit, new RoomTile(12, 4), RoomFacing.Right, Point(1182, 621), string.Empty,
-                    "room_hearth_cushion_oatmeal", 0f, 0f, true),
-                Slot(RoomActivity.HearthSitRed, new RoomTile(14, 5), RoomFacing.Up, Point(1274, 646), string.Empty,
-                    "room_hearth_cushion_terracotta", 0f, 0f, true),
-                // JUH-267: she comes to the oatmeal cushion beside the red one, using her sit pose.
-                Slot(RoomActivity.SitWithYouHearth, HearthCushion, RoomFacing.Right, Point(1182, 621), "sit",
-                    "room_hearth_cushion_oatmeal", 0f, 0f, false),
-                Slot(RoomActivity.UsePc, new RoomTile(8, 2), RoomFacing.Up, Point(753, 421), "use_pc", "room_desk_chair", 40f, 90f, true),
-                Slot(RoomActivity.LookWindow, new RoomTile(5, 0), RoomFacing.Up, layout.FeetOf(5, 0), "look_window", string.Empty, 12f, 25f, false),
-                Slot(RoomActivity.Wardrobe, new RoomTile(2, 5), RoomFacing.Left, Point(243, 712), "wardrobe", "room_wardrobe", 6f, 10f, false),
-                Slot(RoomActivity.Hobby, new RoomTile(13, 7), RoomFacing.Right,
-                    piano ? Point(1269, 850) : Point(1364, 877), RoomHobbies.Pose(hobby), RoomHobbies.PieceId(hobby), 30f, 70f, false),
-                Slot(RoomActivity.Sleep, new RoomTile(2, 3), RoomFacing.Up, Point(215, 344), "sleep", "room_bed", 0f, 0f, false),
-                Slot(RoomActivity.SitWithYou, BesideYou, RoomFacing.Down, layout.FeetOf(5, 4), "sit", "room_rug", 0f, 0f, false),
-            });
+                foreach (var piece in room)
+                {
+                    if (piece != null && !string.IsNullOrEmpty(piece.id))
+                        present.Add(piece.id);
+                }
+            }
+
+            var canvas = catalog.Canvas;
+            foreach (var d in shape.slots)
+            {
+                if (d == null || d.stand == null || d.stand.Length != 2)
+                    continue;
+                if (!string.IsNullOrEmpty(d.piece) && !present.Contains(d.piece))
+                    continue;
+                RoomActivity activity;
+                RoomFacing facing;
+                if (!Enum.TryParse(d.activity, out activity) || !Enum.TryParse(d.facing, out facing))
+                    continue;
+                Vector2 point;
+                if (d.posePx != null && d.posePx.Length == 2)
+                    point = new Vector2(d.posePx[0] / canvas.x, d.posePx[1] / canvas.y);
+                else if (d.poseTile != null && d.poseTile.Length == 2)
+                    point = layout.FeetOf(d.poseTile[0], d.poseTile[1]);
+                else
+                    continue;
+                list.Add(Slot(activity, new RoomTile(d.stand[0], d.stand[1]), facing, point, d.pose, d.piece, d.min, d.max, d.playerSits));
+            }
+
+            return new RoomSlots(hobby, list.ToArray());
         }
 
         public bool TryAlternateRead(out RoomSlot slot)

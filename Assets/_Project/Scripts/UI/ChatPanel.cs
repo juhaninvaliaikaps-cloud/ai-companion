@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.Threading;
 using AICompanion.AI;
@@ -118,6 +118,8 @@ namespace AICompanion.UI
             _shownWorldScene = string.Empty;
             _shownAwayText = string.Empty;
             DropSession();
+            // JUH-286: a cleared chat has no private chapter left to mention.
+            _privateChapter.Reset();
             RefreshTranscript(true);
         }
 
@@ -132,6 +134,8 @@ namespace AICompanion.UI
             _shownAwayText = string.Empty;
             ChatHistoryCodec.ReadInto(json, _conversation);
             _sessionStartLine = 0;
+            // JUH-286: a chapter carried from the transcript before (another persona's) ends here.
+            _privateChapter.Reset();
             // The saved adult lines are part of this session. A later session-end request stays local.
             if (SessionLineFilter.AnyLocalOnly(_conversation.Lines, 0))
                 NoteSessionPrivacy(true);
@@ -587,12 +591,22 @@ namespace AICompanion.UI
                 _speech.BeginUtterance(SpeechOriginFor(privateMode, providerId));
             }
 
+            var localRoute = !PrivateChatRouting.IsCloud(providerId);
             var suffix = string.Empty;
             var director = GetComponent<Director>();
             if (director != null)
-                suffix = director.SystemPromptSuffix;
+                suffix = director.SystemPromptSuffixFor(localRoute);
             // JUH-118: her mood line, then her own life: the first scene on the first message, the away line once.
-            var prompt = DirectorPrompt.Append(PersonaPrompt(true, interactionLine), suffix);
+            var personaPrompt = PersonaPrompt(true, interactionLine);
+            var prompt = DirectorPrompt.Append(personaPrompt, suffix);
+            // JUH-288: if the full situation set alone is too large, drop its mood and location extras.
+            if (localRoute && director != null &&
+                prompt.Length > AnimationPromptBudget.MaxCharacters(ProviderContextTokens(provider),
+                    settings != null ? settings.maxTokens : ChatDefaults.MaxTokens))
+            {
+                suffix = director.SystemPromptSuffixFor(true, false, false);
+                prompt = DirectorPrompt.Append(personaPrompt, suffix);
+            }
             SessionBeforeSend(privateMode);
             // JUH-122: local models follow this reminder more than the system prompt, so it also
             // asks for landed="..." while relationship changes are on (otherwise nothing ever lands).
@@ -620,8 +634,8 @@ namespace AICompanion.UI
 
             // JUH-250: what is happening in Her Room, while it is open. It rides on the turn reminder,
             // so it is never saved in history, and it follows the chat's route: a private send that
-            // would reach the cloud carries none, and neither does an 18+ turn (RoomSnapshot.ForTurn).
-            var cloudRoute = PrivateChatRouting.IsCloud(providerId);
+            // would reach the cloud carries none. An 18+ turn carries it on its local route (JUH-280: 18+ follows the gate).
+            var cloudRoute = !localRoute;
             _roomActionOffered = false;
             // JUH-250: the room hears his line first (a shout wakes her in bed), so this turn's snapshot is current.
             if (!interactionLine && !adultLine)
@@ -672,18 +686,13 @@ namespace AICompanion.UI
 
             // JUH-177: a public send leaves the private lines out, and gets one sentence written
             // by code in their place (the user's setting decides how much it says).
+            // JUH-286: right after a switch the private lines are already out of the window
+            // (JUH-188 cut it), so the chapter's carried flag stands in for them once.
             if (!privateMode && _conversation != null)
             {
-                if (_conversation.AnyLocalOnlyInWindow)
-                {
-                    var chapter = PrivateChapterPrompt.Line(PrivateChapterNow.Hint, _privateChapter);
-                    if (chapter.Length > 0)
-                        prompt = prompt.TrimEnd() + "\n\n" + chapter;
-                }
-                else
-                {
-                    _privateChapter.Reset();
-                }
+                var chapter = _privateChapter.ForPublicSend(PrivateChapterNow.Hint, _conversation.AnyLocalOnlyInWindow);
+                if (chapter.Length > 0)
+                    prompt = prompt.TrimEnd() + "\n\n" + chapter;
             }
 
             _lastSendAdult = adultLine;
@@ -695,6 +704,12 @@ namespace AICompanion.UI
                 LocalOnly = adultLine || privateMode,
                 OmitLocalOnly = !privateMode
             };
+            if (localRoute)
+            {
+                var historyRoom = AnimationPromptBudget.MaxCharacters(ProviderContextTokens(provider),
+                    maxTokens) - prompt.Length;
+                options.MaxHistoryCharacters = Math.Max(0, historyRoom);
+            }
 
             Dispatch(provider, text, prompt, temperature, maxTokens, _cancel.Token, options, true, privateMode);
             return true;
@@ -725,7 +740,8 @@ namespace AICompanion.UI
             }
 
             _webSearchRunning = true;
-            _conversation.AddSystem("Searching the web...");
+            var privacy = GetComponent<IPrivacyMode>();
+            _conversation.AddSystem(WebSearchNotice.Line(IntimateExpressions.KeepsLocal(privacy != null && privacy.PrivateMode)));
             RefreshTranscript(true);
             search.Search(cleaned, result =>
             {
@@ -789,6 +805,14 @@ namespace AICompanion.UI
             };
         }
 
+        /// <summary>JUH-288: the real context of the provider that will answer, or the default.</summary>
+        static int ProviderContextTokens(IChatProvider provider)
+        {
+            var sized = provider as IChatContextSize;
+            return sized != null && sized.ContextTokens > 0
+                ? sized.ContextTokens
+                : AnimationPromptBudget.ContextTokens;
+        }
         string DirectorSuffix()
         {
             var director = GetComponent<Director>();
@@ -1470,6 +1494,9 @@ namespace AICompanion.UI
             // switch note, so private lines become private memories immediately.
             // JUH-189: the new mode is already on. Close with the chapter's own privacy,
             // not with the gate that just opened.
+            // JUH-286: note the private chapter first, because the boundary moves the window
+            // past its lines. Only the flag crosses, never the lines.
+            _privateChapter.NoteSwitch(privateNow, _conversation.AnyLocalOnlyFrom(_sessionStartLine));
             if (_sessionUserMessages > 0 && !_conversation.IsBusy)
                 EndSession("a mode switch", SessionMemories.DefaultTimeoutSeconds, null, true);
 
@@ -1855,3 +1882,5 @@ namespace AICompanion.UI
         }
     }
 }
+
+

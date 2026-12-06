@@ -100,6 +100,18 @@ namespace AICompanion.Core
 
         /// <summary>The morning after they slept together: they woke up side by side.</summary>
         MorningTogether = 21,
+
+        /// <summary>Phase 4: he just gave her a gift; she loves it.</summary>
+        GiftLoved = 22,
+
+        /// <summary>Phase 4: he just gave her a gift; she likes it.</summary>
+        GiftLiked = 23,
+
+        /// <summary>Phase 4: he just gave her a gift she isn't fond of.</summary>
+        GiftDisliked = 24,
+
+        /// <summary>Phase 4: he moved one of her gifts to another spot.</summary>
+        GiftMoved = 25,
     }
 
     /// <summary>
@@ -208,8 +220,8 @@ namespace AICompanion.Core
 
         /// <summary>
         /// How likely she is to come over: 0.5 at affection 0, ±0.4 across the affection range,
-        /// moved by her mood, kept within 0.05 and 0.95. Intimate counts as Content: 18+ stays out
-        /// of the room.
+        /// moved by her mood, kept within 0.05 and 0.95. Intimate (only while the 18+ gate is open)
+        /// draws her to him most (JUH-280).
         /// </summary>
         public static float Chance(float affection, CompanionMood mood)
         {
@@ -224,6 +236,8 @@ namespace AICompanion.Core
         {
             switch (mood)
             {
+                case CompanionMood.Intimate:
+                    return 0.3f;
                 case CompanionMood.Affectionate:
                     return 0.25f;
                 case CompanionMood.Happy:

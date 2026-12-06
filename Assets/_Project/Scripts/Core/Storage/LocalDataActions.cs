@@ -181,6 +181,7 @@ namespace AICompanion.Core
             DeleteAll(secrets, result);
             DeleteAll(raw, result);
             DeleteAll(junk, result);
+            TryDeleteDirectory(Path.Combine(root, "personas", "history"));
             TryDeleteDirectory(Path.Combine(root, "personas"));
             TryDeleteDirectory(Path.Combine(root, "portraits"));
             TryDeleteDirectory(Path.Combine(root, "phone-link"));
@@ -254,7 +255,13 @@ namespace AICompanion.Core
             ConsiderDirectory(root, root, aes, secrets, raw, junk);
             var personas = Path.Combine(root, "personas");
             if (Directory.Exists(personas) && !IsReparse(personas))
+            {
                 ConsiderDirectory(root, personas, aes, secrets, raw, junk);
+                // JUH-278: her earlier versions (JUH-154).
+                var history = Path.Combine(personas, "history");
+                if (Directory.Exists(history) && !IsReparse(history))
+                    ConsiderDirectory(root, history, aes, secrets, raw, junk);
+            }
             var portraits = Path.Combine(root, "portraits");
             if (Directory.Exists(portraits) && !IsReparse(portraits))
                 ConsiderTree(root, portraits, aes, secrets, raw, junk);

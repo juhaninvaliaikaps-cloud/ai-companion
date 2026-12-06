@@ -19,4 +19,10 @@ namespace AICompanion.AI
 
         Task<ChatResult> StreamChat(ChatRequest request, Action<string> onDelta, CancellationToken cancellationToken);
     }
+
+    /// <summary>JUH-288: providers that can tell the prompt budget their real context size.</summary>
+    public interface IChatContextSize
+    {
+        int ContextTokens { get; }
+    }
 }

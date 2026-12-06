@@ -3,6 +3,355 @@
     1494,
     1052
   ],
+  "room": {
+    "grid": [
+      16,
+      9
+    ],
+    "floorPx": {
+      "x": 94,
+      "y": 265,
+      "w": 1313,
+      "h": 679
+    },
+    "windowPx": {
+      "x": 399,
+      "y": 91,
+      "w": 225,
+      "h": 106
+    },
+    "herEntry": [
+      4,
+      8
+    ],
+    "playerEntry": [
+      5,
+      8
+    ],
+    "walls": [
+      {
+        "x": 952,
+        "y": 265,
+        "w": 48,
+        "h": 80,
+        "note": "low wall, entry divider"
+      },
+      {
+        "x": 952,
+        "y": 344,
+        "w": 190,
+        "h": 36,
+        "note": "low wall"
+      },
+      {
+        "x": 1247,
+        "y": 344,
+        "w": 160,
+        "h": 36,
+        "note": "low wall"
+      }
+    ],
+    "blocks": [
+      {
+        "x": 10,
+        "y": 0,
+        "w": 1,
+        "h": 1,
+        "note": "solid vertical section of the entry divider"
+      }
+    ],
+    "slots": [
+      {
+        "activity": "Sit",
+        "piece": "room_rug",
+        "stand": [
+          6,
+          4
+        ],
+        "facing": "Down",
+        "pose": "sit",
+        "min": 20,
+        "max": 45,
+        "playerSits": true,
+        "poseTile": [
+          6,
+          4
+        ]
+      },
+      {
+        "activity": "Read",
+        "piece": "room_bed",
+        "stand": [
+          2,
+          3
+        ],
+        "facing": "Left",
+        "pose": "read_bed",
+        "min": 40,
+        "max": 90,
+        "playerSits": false,
+        "posePx": [
+          215,
+          359
+        ]
+      },
+      {
+        "activity": "Read",
+        "piece": "room_hearth_cushion_oatmeal",
+        "stand": [
+          12,
+          4
+        ],
+        "facing": "Right",
+        "pose": "read_fireplace_cushion",
+        "min": 40,
+        "max": 90,
+        "playerSits": false,
+        "posePx": [
+          1182,
+          621
+        ]
+      },
+      {
+        "activity": "HearthSit",
+        "piece": "room_hearth_cushion_oatmeal",
+        "stand": [
+          12,
+          4
+        ],
+        "facing": "Right",
+        "pose": "",
+        "min": 0,
+        "max": 0,
+        "playerSits": true,
+        "posePx": [
+          1182,
+          621
+        ]
+      },
+      {
+        "activity": "HearthSitRed",
+        "piece": "room_hearth_cushion_terracotta",
+        "stand": [
+          14,
+          5
+        ],
+        "facing": "Up",
+        "pose": "",
+        "min": 0,
+        "max": 0,
+        "playerSits": true,
+        "posePx": [
+          1274,
+          646
+        ]
+      },
+      {
+        "activity": "SitWithYouHearth",
+        "piece": "room_hearth_cushion_oatmeal",
+        "stand": [
+          12,
+          4
+        ],
+        "facing": "Right",
+        "pose": "sit",
+        "min": 0,
+        "max": 0,
+        "playerSits": false,
+        "posePx": [
+          1182,
+          621
+        ]
+      },
+      {
+        "activity": "UsePc",
+        "piece": "room_desk_chair",
+        "stand": [
+          8,
+          2
+        ],
+        "facing": "Up",
+        "pose": "use_pc",
+        "min": 40,
+        "max": 90,
+        "playerSits": true,
+        "posePx": [
+          753,
+          421
+        ]
+      },
+      {
+        "activity": "LookWindow",
+        "piece": "",
+        "stand": [
+          5,
+          0
+        ],
+        "facing": "Up",
+        "pose": "look_window",
+        "min": 12,
+        "max": 25,
+        "playerSits": false,
+        "poseTile": [
+          5,
+          0
+        ]
+      },
+      {
+        "activity": "Wardrobe",
+        "piece": "room_wardrobe",
+        "stand": [
+          2,
+          5
+        ],
+        "facing": "Left",
+        "pose": "wardrobe",
+        "min": 6,
+        "max": 10,
+        "playerSits": false,
+        "posePx": [
+          243,
+          712
+        ]
+      },
+      {
+        "activity": "Hobby",
+        "piece": "room_hobby_piano",
+        "stand": [
+          13,
+          7
+        ],
+        "facing": "Right",
+        "pose": "hobby_piano",
+        "min": 30,
+        "max": 70,
+        "playerSits": false,
+        "posePx": [
+          1269,
+          850
+        ]
+      },
+      {
+        "activity": "Hobby",
+        "piece": "room_hobby_squat_rack",
+        "stand": [
+          13,
+          7
+        ],
+        "facing": "Right",
+        "pose": "hobby_squat_rack",
+        "min": 30,
+        "max": 70,
+        "playerSits": false,
+        "posePx": [
+          1364,
+          877
+        ]
+      },
+      {
+        "activity": "Hobby",
+        "piece": "room_hobby_easel",
+        "stand": [
+          13,
+          7
+        ],
+        "facing": "Right",
+        "pose": "",
+        "min": 30,
+        "max": 70,
+        "playerSits": false,
+        "posePx": [
+          1364,
+          877
+        ]
+      },
+      {
+        "activity": "Hobby",
+        "piece": "room_hobby_guitar_stand",
+        "stand": [
+          13,
+          7
+        ],
+        "facing": "Right",
+        "pose": "",
+        "min": 30,
+        "max": 70,
+        "playerSits": false,
+        "posePx": [
+          1364,
+          877
+        ]
+      },
+      {
+        "activity": "Hobby",
+        "piece": "room_hobby_plant_table",
+        "stand": [
+          13,
+          7
+        ],
+        "facing": "Right",
+        "pose": "",
+        "min": 30,
+        "max": 70,
+        "playerSits": false,
+        "posePx": [
+          1364,
+          877
+        ]
+      },
+      {
+        "activity": "Hobby",
+        "piece": "room_hobby_telescope",
+        "stand": [
+          13,
+          7
+        ],
+        "facing": "Right",
+        "pose": "",
+        "min": 30,
+        "max": 70,
+        "playerSits": false,
+        "posePx": [
+          1364,
+          877
+        ]
+      },
+      {
+        "activity": "Sleep",
+        "piece": "room_bed",
+        "stand": [
+          2,
+          3
+        ],
+        "facing": "Up",
+        "pose": "sleep",
+        "min": 0,
+        "max": 0,
+        "playerSits": false,
+        "posePx": [
+          215,
+          344
+        ]
+      },
+      {
+        "activity": "SitWithYou",
+        "piece": "room_rug",
+        "stand": [
+          5,
+          4
+        ],
+        "facing": "Down",
+        "pose": "sit",
+        "min": 0,
+        "max": 0,
+        "playerSits": false,
+        "poseTile": [
+          5,
+          4
+        ]
+      }
+    ]
+  },
   "furniture": [
     {
       "id": "room_wall_shelf_left",
@@ -20,7 +369,8 @@
         174
       ],
       "placement": "wall",
-      "walkable": true
+      "walkable": true,
+      "label": "Wall shelf"
     },
     {
       "id": "room_wall_shelf_right",
@@ -38,7 +388,8 @@
         192
       ],
       "placement": "wall",
-      "walkable": true
+      "walkable": true,
+      "label": "Wall shelf"
     },
     {
       "id": "room_bed",
@@ -56,7 +407,22 @@
         475
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "spots": [
+        {
+          "id": "default",
+          "blocks": [
+            {
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 3,
+              "note": "bed and lamp near the wall"
+            }
+          ]
+        }
+      ],
+      "label": "Bed"
     },
     {
       "id": "room_bed_together",
@@ -93,7 +459,8 @@
         348
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "label": "Floor lamp"
     },
     {
       "id": "room_desk_pc",
@@ -111,7 +478,22 @@
         370
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "spots": [
+        {
+          "id": "default",
+          "blocks": [
+            {
+              "x": 7,
+              "y": 0,
+              "w": 2,
+              "h": 2,
+              "note": "desk and its chair"
+            }
+          ]
+        }
+      ],
+      "label": "Computer desk"
     },
     {
       "id": "room_desk_chair",
@@ -129,7 +511,8 @@
         436
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "label": "Desk chair"
     },
     {
       "id": "room_rug",
@@ -147,7 +530,8 @@
         742
       ],
       "placement": "floor",
-      "walkable": true
+      "walkable": true,
+      "label": "Rug"
     },
     {
       "id": "room_pouf",
@@ -165,7 +549,21 @@
         541
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "spots": [
+        {
+          "id": "default",
+          "blocks": [
+            {
+              "x": 7,
+              "y": 3,
+              "w": 1,
+              "h": 1
+            }
+          ]
+        }
+      ],
+      "label": "Pouf"
     },
     {
       "id": "room_wardrobe",
@@ -183,7 +581,21 @@
         810
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "spots": [
+        {
+          "id": "default",
+          "blocks": [
+            {
+              "x": 0,
+              "y": 3,
+              "w": 2,
+              "h": 4
+            }
+          ]
+        }
+      ],
+      "label": "Wardrobe"
     },
     {
       "id": "room_entry_shoe_rack",
@@ -201,7 +613,8 @@
         293
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "label": "Shoe rack"
     },
     {
       "id": "room_entry_doormat",
@@ -219,7 +632,8 @@
         326
       ],
       "placement": "floor",
-      "walkable": true
+      "walkable": true,
+      "label": "Doormat"
     },
     {
       "id": "room_entry_coat_hooks",
@@ -237,7 +651,8 @@
         245
       ],
       "placement": "wall",
-      "walkable": true
+      "walkable": true,
+      "label": "Coat hooks"
     },
     {
       "id": "room_piano_bench",
@@ -255,7 +670,21 @@
         862
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "spots": [
+        {
+          "id": "default",
+          "blocks": [
+            {
+              "x": 14,
+              "y": 7,
+              "w": 1,
+              "h": 1
+            }
+          ]
+        }
+      ],
+      "label": "Piano bench"
     },
     {
       "id": "room_hobby_piano",
@@ -273,7 +702,22 @@
         911
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "spots": [
+        {
+          "id": "default",
+          "blocks": [
+            {
+              "x": 15,
+              "y": 5,
+              "w": 1,
+              "h": 4,
+              "note": "the hobby piece"
+            }
+          ]
+        }
+      ],
+      "label": "Piano"
     },
     {
       "id": "room_hearth_cushion_oatmeal",
@@ -291,7 +735,8 @@
         630
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "label": "Floor cushion"
     },
     {
       "id": "room_hearth_cushion_terracotta",
@@ -309,7 +754,8 @@
         650
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "label": "Red floor cushion"
     },
     {
       "id": "room_book_plant_bench",
@@ -327,7 +773,21 @@
         938
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "spots": [
+        {
+          "id": "default",
+          "blocks": [
+            {
+              "x": 9,
+              "y": 8,
+              "w": 3,
+              "h": 1
+            }
+          ]
+        }
+      ],
+      "label": "Book bench"
     },
     {
       "id": "room_fireplace_unlit",
@@ -345,7 +805,29 @@
         589
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "spots": [
+        {
+          "id": "default",
+          "blocks": [
+            {
+              "x": 14,
+              "y": 1,
+              "w": 2,
+              "h": 3,
+              "note": "hearth and chimney"
+            },
+            {
+              "x": 13,
+              "y": 4,
+              "w": 3,
+              "h": 1,
+              "note": "cushions and hearth edge"
+            }
+          ]
+        }
+      ],
+      "label": "Fireplace"
     },
     {
       "id": "room_fireplace_lit",
@@ -409,7 +891,22 @@
         2
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "spots": [
+        {
+          "id": "default",
+          "blocks": [
+            {
+              "x": 15,
+              "y": 5,
+              "w": 1,
+              "h": 4,
+              "note": "the hobby piece"
+            }
+          ]
+        }
+      ],
+      "label": "Squat rack"
     },
     {
       "id": "room_hobby_squat_rack_empty",
@@ -454,7 +951,22 @@
         2
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "spots": [
+        {
+          "id": "default",
+          "blocks": [
+            {
+              "x": 15,
+              "y": 5,
+              "w": 1,
+              "h": 4,
+              "note": "the hobby piece"
+            }
+          ]
+        }
+      ],
+      "label": "Easel"
     },
     {
       "id": "room_hobby_guitar_stand",
@@ -476,7 +988,22 @@
         2
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "spots": [
+        {
+          "id": "default",
+          "blocks": [
+            {
+              "x": 15,
+              "y": 5,
+              "w": 1,
+              "h": 4,
+              "note": "the hobby piece"
+            }
+          ]
+        }
+      ],
+      "label": "Guitar"
     },
     {
       "id": "room_hobby_plant_table",
@@ -498,7 +1025,22 @@
         2
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "spots": [
+        {
+          "id": "default",
+          "blocks": [
+            {
+              "x": 15,
+              "y": 5,
+              "w": 1,
+              "h": 4,
+              "note": "the hobby piece"
+            }
+          ]
+        }
+      ],
+      "label": "Plant table"
     },
     {
       "id": "room_hobby_telescope",
@@ -520,7 +1062,118 @@
         2
       ],
       "placement": "floor",
-      "walkable": false
+      "walkable": false,
+      "spots": [
+        {
+          "id": "default",
+          "blocks": [
+            {
+              "x": 15,
+              "y": 5,
+              "w": 1,
+              "h": 4,
+              "note": "the hobby piece"
+            }
+          ]
+        }
+      ],
+      "label": "Telescope"
+    },
+    {
+      "id": "gift_potted_plant",
+      "label": "Potted plant",
+      "gift": true,
+      "giftName": "the plant",
+      "giftPhrase": "a small potted plant",
+      "giftPlural": false,
+      "giftWords": [
+        "plant",
+        "houseplant",
+        "greenery",
+        "gardening",
+        "garden",
+        "potted"
+      ],
+      "file": "furniture/room_potted_plant.png",
+      "sizePx": [
+        52,
+        63
+      ],
+      "anchorPx": [
+        26,
+        59
+      ],
+      "placement": "surface",
+      "walkable": false,
+      "spots": [
+        {
+          "id": "bench",
+          "anchorRoomPx": [
+            921,
+            900
+          ],
+          "on": "room_book_plant_bench",
+          "label": "on the bench"
+        },
+        {
+          "id": "desk",
+          "anchorRoomPx": [
+            690,
+            285
+          ],
+          "on": "room_desk_pc",
+          "label": "on your desk"
+        }
+      ]
+    },
+    {
+      "id": "gift_bouquet",
+      "label": "Flowers",
+      "gift": true,
+      "giftName": "the flowers",
+      "giftPhrase": "a bouquet of tulips and daisies",
+      "giftPlural": true,
+      "giftWords": [
+        "flowers",
+        "flower",
+        "tulips",
+        "tulip",
+        "daisies",
+        "daisy",
+        "bouquet",
+        "florist"
+      ],
+      "file": "furniture/room_gift_bouquet.png",
+      "sizePx": [
+        47,
+        72
+      ],
+      "anchorPx": [
+        23,
+        71
+      ],
+      "placement": "surface",
+      "walkable": false,
+      "spots": [
+        {
+          "id": "bench",
+          "anchorRoomPx": [
+            921,
+            900
+          ],
+          "on": "room_book_plant_bench",
+          "label": "on the bench"
+        },
+        {
+          "id": "desk",
+          "anchorRoomPx": [
+            690,
+            285
+          ],
+          "on": "room_desk_pc",
+          "label": "on your desk"
+        }
+      ]
     }
   ]
 }

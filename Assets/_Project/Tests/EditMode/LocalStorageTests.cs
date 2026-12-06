@@ -429,6 +429,122 @@ namespace AICompanion.Tests.EditMode
             Assert.IsFalse(source.Contains("PlayerPrefs"));
         }
 
+        // ---- JUH-278: persona pictures, lorebooks and history are part of wipe and export ----------
+
+        [Test]
+        public void Inventory_CoversEveryPersonaFile()
+        {
+            Assert.IsTrue(LocalDataInventory.IsEncryptedFile("personas/friend.json"));
+            Assert.IsTrue(LocalDataInventory.IsEncryptedFile("personas/friend.picture"));
+            Assert.IsTrue(LocalDataInventory.IsEncryptedFile("personas/friend.lorebook"));
+            Assert.IsTrue(LocalDataInventory.IsEncryptedFile("personas/history/friend.json.20261205T120000000.bak"));
+            Assert.IsTrue(LocalDataInventory.IsEncryptedFile("personas/history/friend.json.20261205T120000000-2.bak"));
+            Assert.IsFalse(LocalDataInventory.IsEncryptedFile("personas/friend.txt"));
+            Assert.IsFalse(LocalDataInventory.IsEncryptedFile("personas/history/notes.txt"));
+            Assert.IsFalse(LocalDataInventory.IsEncryptedFile("personas/other/friend.json"));
+            Assert.IsFalse(LocalDataInventory.IsEncryptedFile("personas/history/deeper/friend.json.1.bak"));
+        }
+
+        [Test]
+        public void Wipe_RemovesPersonaPicturesLorebooksAndHistory()
+        {
+            var root = NewRoot();
+            var personas = Path.Combine(root, "personas");
+            var history = Path.Combine(personas, "history");
+            Directory.CreateDirectory(history);
+            Assert.IsTrue(ProtectedLocalFile.Write(Path.Combine(personas, "zephyr.json"), "{\"id\":\"zephyr\"}"));
+            Assert.IsTrue(ProtectedLocalFile.Write(Path.Combine(personas, "zephyr.picture"), "AQID"));
+            Assert.IsTrue(ProtectedLocalFile.Write(Path.Combine(personas, "zephyr.lorebook"), "{\"entries\":[]}"));
+            var old = Path.Combine(history, "zephyr.json.20261205T120000000.bak");
+            Assert.IsTrue(ProtectedLocalFile.Write(old, "{\"id\":\"zephyr\",\"note\":\"ZephyrOld\"}"));
+
+            var wiped = LocalDataActions.Wipe(root);
+            Assert.IsTrue(wiped.Ok);
+            Assert.IsFalse(File.Exists(Path.Combine(personas, "zephyr.picture")));
+            Assert.IsFalse(File.Exists(Path.Combine(personas, "zephyr.lorebook")));
+            Assert.IsFalse(File.Exists(old));
+            // InstallKeyFile.RootFor treats personas/history as its own root, so the history has its
+            // own key file next to it. Before JUH-278 the wipe left both, so old versions stayed readable.
+            Assert.IsFalse(File.Exists(Path.Combine(history, InstallKeyFile.FileName)));
+            Assert.IsFalse(Directory.Exists(personas), "the personas folder is gone, history included");
+        }
+
+        [Test]
+        public void Export_IncludesPersonaPicturesLorebooksAndHistory()
+        {
+            var root = NewRoot();
+            var personas = Path.Combine(root, "personas");
+            var history = Path.Combine(personas, "history");
+            Directory.CreateDirectory(history);
+            Assert.IsTrue(ProtectedLocalFile.Write(Path.Combine(personas, "zephyr.picture"), "ZephyrPicture"));
+            Assert.IsTrue(ProtectedLocalFile.Write(Path.Combine(personas, "zephyr.lorebook"), "ZephyrLore"));
+            Assert.IsTrue(ProtectedLocalFile.Write(Path.Combine(history, "zephyr.json.20261205T120000000.bak"), "ZephyrOld"));
+
+            var dest = Path.Combine(Path.GetDirectoryName(root), "export");
+            var exported = LocalDataActions.ExportFolder(root, dest);
+            Assert.IsTrue(exported.Ok);
+            Assert.AreEqual("ZephyrPicture", File.ReadAllText(Path.Combine(dest, "personas", "zephyr.picture")));
+            Assert.AreEqual("ZephyrLore", File.ReadAllText(Path.Combine(dest, "personas", "zephyr.lorebook")));
+            Assert.AreEqual("ZephyrOld", File.ReadAllText(Path.Combine(dest, "personas", "history", "zephyr.json.20261205T120000000.bak")));
+        }
+
+        /// <summary>
+        /// Every class that writes an encrypted file, with a sample of the file it writes. A new writer
+        /// fails this test until its file is in <see cref="LocalDataInventory"/> (wipe and export) and listed
+        /// here. Null means the user picks the path (an export), so it isn't app data.
+        /// </summary>
+        static readonly System.Collections.Generic.Dictionary<string, string[]> Writers = new System.Collections.Generic.Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            { "CharacterSheetStore.cs", new[] { "sheet.json", "sheet-friend.json" } },
+            { "CompanionMoodStore.cs", new[] { "mood.json", "mood-friend.json" } },
+            { "DesireState.cs", new[] { "desire-friend.json" } },
+            { "HerSecrets.cs", new[] { "her-secrets-friend.json" } },
+            { "InnocenceState.cs", new[] { "innocence-friend.json" } },
+            { "IntimateSecrets.cs", new[] { "intimate-secrets-friend.json" } },
+            { "RelationshipStore.cs", new[] { "relationship-friend.json" } },
+            { "RoomGifts.cs", new[] { "room-gifts-friend.json", "room-places-friend.json" } },
+            { "RoomMorning.cs", new[] { "room-friend.json" } },
+            { "HomeChoice.cs", new[] { "home.json", "home-friend.json" } },
+            { "VoiceReading.cs", new[] { "voice.json", "voice-friend.json" } },
+            { "MemoryStore.cs", new[] { "memory.json", "memory-friend.json", "timeline-friend.json" } },
+            { "PersonalityStore.cs", new[] { "personality.json" } },
+            { "RelationshipTimeline.cs", new[] { "timeline.json", "timeline-friend.json" } },
+            { "SessionHandoff.cs", new[] { "pending-session.json", "pending-session-friend.json" } },
+            { "CompanionSettings.cs", new[] { "settings.json", "chat-history.json", "chat-history-friend.json" } },
+            { "DesktopToolPermissions.cs", new[] { "desktop-tool-actions.json" } },
+            { "LorebookFiles.cs", new[] { "personas/friend.lorebook" } },
+            { "PersonaCatalog.cs", new[] { "personas/friend.json" } },
+            { "PersonaDefinition.cs", new[] { "personas/friend.picture" } },
+            { "PersonaHistory.cs", new[] { "personas/history/friend.json.20261205T120000000.bak" } },
+            { "SettingsPanel.cs", null },
+            { "ProtectedLocalFile.cs", null },
+        };
+
+        [Test]
+        public void SourceScan_EveryEncryptedWriterIsPartOfWipeAndExport()
+        {
+            foreach (var writer in Writers)
+            {
+                if (writer.Value == null)
+                    continue;
+                foreach (var sample in writer.Value)
+                    Assert.IsTrue(LocalDataInventory.IsEncryptedFile(sample), writer.Key + " writes " + sample + ", which wipe and export don't cover");
+            }
+
+            var scripts = Path.Combine(Application.dataPath, "_Project", "Scripts");
+            var unknown = new System.Collections.Generic.List<string>();
+            foreach (var file in Directory.GetFiles(scripts, "*.cs", SearchOption.AllDirectories))
+            {
+                var text = File.ReadAllText(file);
+                if (text.IndexOf("ProtectedLocalFile.Write(", StringComparison.Ordinal) < 0)
+                    continue;
+                if (!Writers.ContainsKey(Path.GetFileName(file)))
+                    unknown.Add(file.Substring(scripts.Length + 1));
+            }
+
+            Assert.IsEmpty(unknown, "new encrypted writers: add their files to LocalDataInventory (wipe and export) and to Writers here:\n" + string.Join("\n", unknown));
+        }
+
         [Test]
         public void Paths_TreatPersonasAsPartOfTheProjectLeiaRoot()
         {

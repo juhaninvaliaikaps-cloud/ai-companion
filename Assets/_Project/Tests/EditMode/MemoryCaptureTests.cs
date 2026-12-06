@@ -109,6 +109,21 @@ namespace AICompanion.Tests.EditMode
             Assert.AreEqual(0, _store.Count);
         }
 
+        /// <summary>JUH-277: a private capture is marked so the cloud provider would refuse it as a backstop.</summary>
+        [Test]
+        public void Capture_PrivateRequest_CarriesTheCloudBackstop()
+        {
+            var local = new ScriptedProvider(ChatDefaults.LocalId, "[]");
+            MemoryCapture.CaptureAsync(local, "my sister lives in Oulu", "Oh, nice.", privateMode: true, store: _store).GetAwaiter().GetResult();
+            Assert.IsNotNull(local.Last);
+            Assert.IsTrue(local.Last.BlockCloud, "private capture");
+
+            var publicLocal = new ScriptedProvider(ChatDefaults.LocalId, "[]");
+            MemoryCapture.CaptureAsync(publicLocal, "my sister lives in Oulu", "Oh, nice.", privateMode: false, store: _store).GetAwaiter().GetResult();
+            Assert.IsNotNull(publicLocal.Last);
+            Assert.IsFalse(publicLocal.Last.BlockCloud, "public capture");
+        }
+
         [Test]
         public void Capture_KeepsPrivateFactsLocal()
         {
@@ -163,9 +178,12 @@ namespace AICompanion.Tests.EditMode
 
             public int Calls { get; private set; }
 
+            public ChatRequest Last { get; private set; }
+
             public Task<ChatResult> StreamChat(ChatRequest request, Action<string> onDelta, CancellationToken cancellationToken)
             {
                 Calls++;
+                Last = request;
                 if (onDelta != null)
                     onDelta(_reply);
 
