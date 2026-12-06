@@ -65,7 +65,27 @@ namespace AICompanion.UI
         /// </summary>
         string PersonaPromptFor(bool chatMessage, bool interaction, bool localRoute, bool light)
         {
-            var prompt = CompanionMoodPrompt.AppendCurrent(settings != null ? settings.systemPrompt : string.Empty);
+            return PersonaPromptForCondensed(chatMessage, interaction, localRoute, light, false);
+        }
+
+        /// <summary>
+        /// JUH-291: the same prompt, with the condensed persona when a Light local chat message asks for it. Every
+        /// other prompt (vision, games, cloud) keeps the full persona.
+        /// </summary>
+        string PersonaPromptWith(bool chatMessage, bool interaction, bool condensedPersona)
+        {
+            return PersonaPromptForCondensed(chatMessage, interaction, false, false, condensedPersona);
+        }
+
+        string PersonaPromptForCondensed(bool chatMessage, bool interaction, bool localRoute, bool light, bool condensedPersona)
+        {
+            var basePrompt = settings != null ? settings.systemPrompt : string.Empty;
+            string condensed;
+            if (condensedPersona && PersonaCondensedCache.TryRead(
+                    PersonaCondensedCache.PersonasFolder(UserDataFolder.ApplicationData), MemoryRuntime.PersonaId,
+                    basePrompt, out condensed))
+                basePrompt = condensed;
+            var prompt = CompanionMoodPrompt.AppendCurrent(basePrompt);
             // JUH-171: how she carries herself, from her temperament sliders, so a mood or the
             // relationship line colours her manner instead of replacing it. Only until the voice
             // reading exists: its block (at the end) says it in full.

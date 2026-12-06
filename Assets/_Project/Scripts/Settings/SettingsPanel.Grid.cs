@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AICompanion.Core;
 
 namespace AICompanion.Settings
 {
@@ -79,6 +80,7 @@ namespace AICompanion.Settings
             PersonaStore.Delete(PersonasFolderPath, entry.Persona.Id);
             PersonaPictureStore.Delete(PersonasFolderPath, entry.Persona.Id);
             LorebookStore.Delete(PersonasFolderPath, entry.Persona.Id);
+            PersonaCondensedCache.Clear(PersonasFolderPath, entry.Persona.Id);
             if (entry.BuiltIn)
                 PersonaHiding.Hide(PersonasFolderPath, entry.Persona.Id);
 

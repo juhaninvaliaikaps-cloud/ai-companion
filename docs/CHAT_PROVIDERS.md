@@ -103,3 +103,17 @@ Error messages name the slot "Cloud AI" ("Cloud AI took too long to answer").
 ## Tests
 
 `ChatProviderTests` feeds a fake transport. It does not open a socket and does not need `XAI_API_KEY`. `ChatConversationTests` does the same for the transcript. CI stays green without a key. Speech uses the same key and is described in [VOICE.md](VOICE.md).
+
+## Local model size (JUH-291)
+
+The private Ollama route has a **Local model size** setting next to the local model choice:
+
+- **Light (4096)**: short local rules, the condensed persona, 5 memories and at least 6 messages (3 exchanges) of history.
+- **Normal (8192)**: the default and the existing prompt, with 8 memories.
+- **Large (16384)**: the full persona, 12 memories and at least 12 messages of history.
+
+The setting is saved in `CompanionSettings` and passed through `SettingsApplicator` to `ChatSettings.localContext`. `ChatProviderRegistry` hands it to `OllamaProviderConfig.ContextSize`, which the provider reads on every request and sends as `num_ctx`, so a change applies on the next message. The prompt budget uses the same size. The first reply after a change is slower while Ollama reloads the model.
+
+The size only shapes a local chat message. Cloud requests, vision, games and readings keep the full prompt. The memory count travels as `ChatTurnOptions.MemoryCount` and `ChatRequest.MemoryCount`, which `MemoryChatProvider` uses instead of `MemoryStore.MaxSearchResults`.
+
+**Condensed persona.** On the first Light message for a persona, the app asks the local model to condense her description (`PersonaCondenser`, gate-closed, never cloud). It runs on the main thread after the chat request is sent. The result is saved encrypted as `personas/<id>.condensed` (`PersonaCondensedCache`), keyed by a hash of the full description, so an edited persona is condensed again. Until the cache exists, Light uses the full description. Deleting the persona deletes the cache, and wipe and export include it. A failure logs one line without any persona text. Privacy routing is unchanged.

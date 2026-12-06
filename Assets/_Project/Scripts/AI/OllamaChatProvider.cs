@@ -18,7 +18,13 @@ namespace AICompanion.AI
 
         public int ContextTokens
         {
-            get { return _config.ContextTokens > 0 ? _config.ContextTokens : DefaultContextTokens; }
+            get
+            {
+                var live = _config.ContextSize != null ? _config.ContextSize() : 0;
+                if (live > 0)
+                    return live;
+                return _config.ContextTokens > 0 ? _config.ContextTokens : DefaultContextTokens;
+            }
         }
 
         readonly OllamaProviderConfig _config;
@@ -61,7 +67,7 @@ namespace AICompanion.AI
                 request.MaxTokens,
                 request.SystemPrompt,
                 request.Messages,
-                _config.ContextTokens > 0 ? _config.ContextTokens : DefaultContextTokens,
+                ContextTokens,
                 request.Roleplay);
 
             var http = new ChatHttpRequest
@@ -123,6 +129,8 @@ namespace AICompanion.AI
         public Func<float> TimeoutSeconds;
         public IChatTransport Transport;
         public int ContextTokens = OllamaChatProvider.DefaultContextTokens;
+        /// <summary>JUH-291: read the setting when the request is made, so a change applies next message.</summary>
+        public Func<int> ContextSize;
     }
 
     /// <summary>Pure JSON-lines request builder for Ollama's native chat endpoint.</summary>

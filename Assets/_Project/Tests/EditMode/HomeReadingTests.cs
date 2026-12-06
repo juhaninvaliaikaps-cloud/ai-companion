@@ -308,6 +308,43 @@ namespace AICompanion.Tests.EditMode
             }
         }
 
+        /// <summary>
+        /// JUH-291 + JUH-279: a Light local turn carries both the condensed persona and the trimmed
+        /// home block; the cloud turn carries neither.
+        /// </summary>
+        [Test]
+        public void ChatPanel_LightLocalTurn_GetsCondensedPersonaAndTrimmedHome_CloudGetsNeither()
+        {
+            var previousPersona = MemoryRuntime.PersonaId;
+            MemoryRuntime.SwitchPersona("condensed-test");
+            var folder = PersonaCondensedCache.PersonasFolder(UserDataFolder.ApplicationData);
+            Assert.IsTrue(PersonaCondensedCache.Save(folder, "condensed-test", string.Empty, "CONDENSED PERSONA"));
+            HomeNow.Set("shared", "local", "shared light", "local light", "test-lighthouse", HomeFramings.MovedIn);
+            var host = new GameObject("Light prompt test");
+            host.SetActive(false);
+            try
+            {
+                var chat = host.AddComponent<AICompanion.UI.ChatPanel>();
+                var build = typeof(AICompanion.UI.ChatPanel).GetMethod(
+                    "PersonaPromptForCondensed",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                Assert.IsNotNull(build, "ChatPanel.PersonaPromptForCondensed(...)");
+                var light = (string)build.Invoke(chat, new object[] { true, false, true, true, true });
+                var cloud = (string)build.Invoke(chat, new object[] { true, false, false, false, false });
+                StringAssert.Contains("CONDENSED PERSONA", light);
+                StringAssert.Contains("local light", light);
+                StringAssert.DoesNotContain("CONDENSED PERSONA", cloud);
+                StringAssert.DoesNotContain("local light", cloud);
+                StringAssert.Contains("shared", cloud);
+            }
+            finally
+            {
+                PersonaCondensedCache.Clear(folder, "condensed-test");
+                MemoryRuntime.SwitchPersona(previousPersona);
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+        }
+
         /// <summary>Every request ChatPanel builds picks its home block by route; none uses the route-less prompt.</summary>
         [Test]
         public void ChatPanel_EveryRequestChoosesItsRoutesHomeBlock()

@@ -71,7 +71,8 @@ namespace AICompanion.Core
                 return false;
             return file.EndsWith(".json", StringComparison.Ordinal)
                 || file.EndsWith(".picture", StringComparison.Ordinal)
-                || file.EndsWith(".lorebook", StringComparison.Ordinal);
+                || file.EndsWith(".lorebook", StringComparison.Ordinal)
+                || file.EndsWith(".condensed", StringComparison.Ordinal);
         }
 
         public static bool IsSecretFile(string relativePath)
@@ -106,6 +107,12 @@ namespace AICompanion.Core
                 || name.EndsWith(".held", StringComparison.Ordinal)
                 || name.IndexOf(".writing.", StringComparison.Ordinal) >= 0
                 || name.IndexOf(".held.", StringComparison.Ordinal) >= 0;
+        }
+
+        /// <summary>JUH-291: the encrypted condensed-persona cache next to the persona.</summary>
+        public static bool IsCondensedName(string fileName)
+        {
+            return Normalize(fileName).EndsWith(".condensed", StringComparison.Ordinal);
         }
 
         public static bool IsMemoryName(string fileName)

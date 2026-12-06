@@ -291,11 +291,10 @@ namespace AICompanion.Core
         public static string LocalLightBlock => _localLightBlock;
 
         /// <summary>Local contexts this small use the Light block (JUH-291's Light profile is 4096 tokens).</summary>
-        public const int LightContextTokens = 4096;
-
         public static bool IsLight(int contextTokens)
         {
-            return contextTokens > 0 && contextTokens <= LightContextTokens;
+            // One definition of Light: the JUH-291 local prompt profile decides it.
+            return contextTokens > 0 && LocalPromptProfile.For(contextTokens).ShortRules;
         }
 
         public static string PackId => _packId;

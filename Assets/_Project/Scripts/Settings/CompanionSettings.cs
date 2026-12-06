@@ -41,6 +41,9 @@ namespace AICompanion.Settings
         /// </summary>
         public string BaseUrl = ChatDefaults.BaseUrl;
         public string LocalModel = ChatDefaults.LocalModel;
+
+        /// <summary>JUH-291: 4096 (Light), 8192 (Normal) or 16384 (Large); default Normal.</summary>
+        public int LocalContext = 8192;
         public string LocalBaseUrl = ChatDefaults.LocalBaseUrl;
         public float TimeoutSeconds = ChatDefaults.TimeoutSeconds;
         public string AvatarSource = AvatarSourceNames.Auto;
@@ -364,6 +367,7 @@ namespace AICompanion.Settings
             Model = CleanToken(Model, ChatDefaults.Model, MaxModelLength);
             BaseUrl = CleanUrl(BaseUrl, ChatDefaults.BaseUrl);
             LocalModel = CleanToken(LocalModel, ChatDefaults.LocalModel, MaxModelLength);
+            LocalContext = LocalPromptProfile.Normalize(LocalContext);
             LocalVisionModel = CleanToken(LocalVisionModel, string.Empty, MaxModelLength);
             RoomLatitudeMode = string.Equals(RoomLatitudeMode, AICompanion.Core.RoomLatitude.Manual,
                 StringComparison.OrdinalIgnoreCase)
@@ -777,6 +781,8 @@ namespace AICompanion.Settings
             if (TryString(json, "privateModel", out text))
                 settings.PrivateModel = text;
             double number;
+            if (TryNumber(json, "localContext", out number))
+                settings.LocalContext = LocalPromptProfile.Normalize((int)number);
             if (TryNumber(json, "timeoutSeconds", out number))
                 settings.TimeoutSeconds = (float)number;
             if (TryString(json, "avatarSource", out text))
@@ -1043,6 +1049,7 @@ namespace AICompanion.Settings
             String(sb, "model", source.Model);
             String(sb, "baseUrl", source.BaseUrl);
             String(sb, "localModel", source.LocalModel);
+            Number(sb, "localContext", LocalPromptProfile.Normalize(source.LocalContext), false);
             String(sb, "localBaseUrl", source.LocalBaseUrl);
             String(sb, "privateEndpointType", source.PrivateEndpointType);
             String(sb, "privateBaseUrl", source.PrivateBaseUrl);

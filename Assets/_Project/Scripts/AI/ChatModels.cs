@@ -87,6 +87,12 @@ namespace AICompanion.AI
         /// </summary>
         public bool Roleplay;
 
+        /// <summary>
+        /// JUH-291: how many saved memories the memory layer may add to this request; -1 keeps
+        /// <c>MemoryStore.MaxSearchResults</c>. The local route sets it from the model size.
+        /// </summary>
+        public int MemoryCount = -1;
+
         // Local handoff from the memory decorator to this exchange. Providers serialize only chat fields.
         public System.Action<AICompanion.Core.ChatMemorySources> MemorySources;
 
@@ -116,6 +122,12 @@ namespace AICompanion.AI
 
         /// <summary>JUH-288: trim older history to this many characters; -1 keeps the conversation default.</summary>
         public int MaxHistoryCharacters = -1;
+
+        /// <summary>JUH-291: keep at least this many messages when a budgeted profile trims history.</summary>
+        public int MinHistoryMessages = -1;
+
+        /// <summary>JUH-291: how many saved memories this turn may carry; -1 keeps the default.</summary>
+        public int MemoryCount = -1;
     }
 
     public enum ChatErrorKind
