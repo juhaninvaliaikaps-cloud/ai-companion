@@ -38,13 +38,27 @@ namespace AICompanion.NewUI
         {
             var first = -1;
             var second = -1;
+            var phrases = new string[links.Count];
             for (var i = 0; i < links.Count; i++)
             {
                 var link = links[i];
-                var at = ChatMemoryLink.UniquePosition(part, link.phrase);
+                var phrase = link.phrase;
+                var at = ChatMemoryLink.UniquePosition(part, phrase,
+                    link.clash ? 600 : ChatMemoryLink.MaxPhraseLength);
+                if (at < 0 && link.clash)
+                {
+                    // A clash can wrap a whole reply or a long sentence. If the visual
+                    // splitter produced a smaller part, gold the whole part that belongs
+                    // to that phrase; hover still uses the full clash text.
+                    phrase = ClashAnchor(part, link.phrase);
+                    if (phrase != null)
+                        at = ChatMemoryLink.UniquePosition(part, phrase, 600);
+                }
                 if (at < 0 || (!link.clash && MemoryRuntime.ResolveLink(link, _memoryPrivate) == null))
                     continue;
-                if (first < 0 || at < ChatMemoryLink.UniquePosition(part, links[first].phrase))
+                phrases[i] = phrase;
+                if (first < 0 || at < ChatMemoryLink.UniquePosition(part, phrases[first],
+                    links[first].clash ? 600 : ChatMemoryLink.MaxPhraseLength))
                 {
                     second = first;
                     first = i;
@@ -65,8 +79,9 @@ namespace AICompanion.NewUI
 
             void Append(int index)
             {
-                var phrase = links[index].phrase;
-                var at = ChatMemoryLink.UniquePosition(part, phrase);
+                var phrase = phrases[index];
+                var at = ChatMemoryLink.UniquePosition(part, phrase,
+                    links[index].clash ? 600 : ChatMemoryLink.MaxPhraseLength);
                 if (at < atEnd)
                     return;
                 output.Append(HappiUiKit.Literal(part.Substring(atEnd, at - atEnd)));
@@ -79,6 +94,33 @@ namespace AICompanion.NewUI
                 output.Append(links[index].clash ? "</color></link>" : "</u></color></link>");
                 atEnd = at + phrase.Length;
             }
+        }
+
+        static string ClashAnchor(string part, string phrase)
+        {
+            if (string.IsNullOrEmpty(part) || string.IsNullOrEmpty(phrase))
+                return null;
+            var trimmed = part.Trim();
+            if (trimmed.Length > 0 && phrase.IndexOf(trimmed, System.StringComparison.Ordinal) >= 0)
+                return trimmed;
+
+            var best = string.Empty;
+            for (var start = 0; start < part.Length; start++)
+            {
+                for (var length = best.Length + 1; start + length <= part.Length; length++)
+                {
+                    var candidate = part.Substring(start, length);
+                    if (candidate.IndexOfAny(new[] { '\r', '\n', '<', '>' }) >= 0)
+                        break;
+                    if (phrase.IndexOf(candidate, System.StringComparison.Ordinal) < 0)
+                        break;
+                    if (length > best.Length)
+                        best = candidate;
+                }
+            }
+
+            best = best.Trim();
+            return best.Length >= 4 ? best : null;
         }
 
         void BindMemoryLinks(TextMeshProUGUI text, ChatLine line)

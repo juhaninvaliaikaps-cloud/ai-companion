@@ -1977,7 +1977,19 @@ namespace AICompanion.NewUI
                 return line != null ? line.Text : string.Empty;
             if (line.Kind != ChatLineKind.Assistant && line.Kind != ChatLineKind.User)
                 return ChatLineColors.Format(line, HappiUiKit.Literal(line.Text));
-            var segments = VnScriptParser.Parse(line.Text, true).Segments;
+            var split = true;
+            if (line.MemoryLinks != null)
+            {
+                for (var i = 0; i < line.MemoryLinks.Count; i++)
+                {
+                    if (line.MemoryLinks[i].clash)
+                    {
+                        split = false;
+                        break;
+                    }
+                }
+            }
+            var segments = VnScriptParser.Parse(line.Text, split).Segments;
             return VnRender.Dialogue(segments, segments.Count, -1, _theme, false,
                 _ribbonLatest != null && line.MemoryLinks != null ? part => FormatMemoryLinks(part, line.MemoryLinks) : null);
         }

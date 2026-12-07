@@ -22,8 +22,13 @@ namespace AICompanion.Core
 
         public static int UniquePosition(string text, string phrase)
         {
+            return UniquePosition(text, phrase, MaxPhraseLength);
+        }
+
+        public static int UniquePosition(string text, string phrase, int maxLength)
+        {
             if (string.IsNullOrEmpty(text) || string.IsNullOrWhiteSpace(phrase) ||
-                phrase.Length > MaxPhraseLength || phrase.IndexOfAny(InvalidPhraseCharacters) >= 0)
+                phrase.Length > maxLength || phrase.IndexOfAny(InvalidPhraseCharacters) >= 0)
                 return -1;
 
             var position = text.IndexOf(phrase, StringComparison.Ordinal);

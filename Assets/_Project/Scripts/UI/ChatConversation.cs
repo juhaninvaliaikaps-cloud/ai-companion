@@ -780,6 +780,56 @@ namespace AICompanion.UI
             }
         }
 
+        static string ClashShape(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+                return "empty";
+            var open2 = Count(text, "[[clash:");
+            var open1 = Count(text, "[clash:") - open2;
+            var close2 = Count(text, "[[/clash]]");
+            var close1 = Count(text, "[/clash]") - close2;
+            var ids = new List<string>();
+            var at = 0;
+            while (at < text.Length && ids.Count < 3)
+            {
+                var hit = text.IndexOf("clash:", at, StringComparison.OrdinalIgnoreCase);
+                if (hit < 0)
+                    break;
+                var start = hit + "clash:".Length;
+                var end = start;
+                while (end < text.Length && text[end] != ']' && text[end] != '\n' && text[end] != '\r')
+                    end++;
+                var id = text.Substring(start, end - start).Trim();
+                if (id.Length > 0 && id.Length <= 64)
+                    ids.Add(id);
+                at = end > start ? end : start;
+            }
+
+            var first = text.IndexOf("[[clash:", StringComparison.OrdinalIgnoreCase);
+            if (first < 0)
+                first = text.IndexOf("[clash:", StringComparison.OrdinalIgnoreCase);
+            var close = text.IndexOf("[[/clash]]", StringComparison.OrdinalIgnoreCase);
+            if (close < 0)
+                close = text.IndexOf("[/clash", StringComparison.OrdinalIgnoreCase);
+            var phrase = first >= 0 ? text.Substring(Math.Min(text.Length, first + 8), Math.Max(0, (close >= 0 ? close : text.Length) - Math.Min(text.Length, first + 8))) : string.Empty;
+            var newline = phrase.IndexOf('\n') >= 0;
+            return "open2=" + open2 + " open1=" + open1 + " close2=" + close2 + " close1=" + close1
+                + " ids=" + (ids.Count == 0 ? "(none)" : string.Join(",", ids))
+                + " phraseLen=" + Math.Min(phrase.Length, 999) + " newline=" + newline;
+        }
+
+        static int Count(string text, string value)
+        {
+            var count = 0;
+            var at = 0;
+            while ((at = text.IndexOf(value, at, StringComparison.OrdinalIgnoreCase)) >= 0)
+            {
+                count++;
+                at += value.Length;
+            }
+            return count;
+        }
+
         ChatResult Apply(Task<ChatResult> pending)
         {
             try
@@ -823,7 +873,17 @@ namespace AICompanion.UI
                     // JUH-170: a bare trailing heat="hot" line is model drift, not chat text.
                     var looseHeat = AnimationCueParser.StripLooseHeat(ref visible);
                     if (clash != null && !string.Equals(clash.clashId, ClashAllowedId, StringComparison.Ordinal))
+                    {
+                        UnityEngine.Debug.Log("Clash: wrote " + clash.clashId + " but allowed is " + (string.IsNullOrEmpty(ClashAllowedId) ? "(none)" : ClashAllowedId));
                         clash = null;
+                    }
+                    else if (clash != null)
+                        UnityEngine.Debug.Log("Clash: gold " + clash.clashId);
+                    else if (_filter.Text.IndexOf("clash", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        UnityEngine.Debug.Log("Clash: marker text present but no valid link");
+                        UnityEngine.Debug.Log("Clash: raw shape " + ClashShape(_filter.Text));
+                    }
                     // A memory marker nested inside the clash span is not part of its phrase.
                     if (clash != null)
                         clash.phrase = MemoryCiteMarkup.Strip(clash.phrase, null);
