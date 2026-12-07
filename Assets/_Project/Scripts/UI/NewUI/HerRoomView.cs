@@ -187,6 +187,11 @@ namespace AICompanion.NewUI
         readonly Dictionary<string, RawImage> _pieceImages = new Dictionary<string, RawImage>(StringComparer.Ordinal);
         readonly Dictionary<string, RawImage> _giftImages = new Dictionary<string, RawImage>(StringComparer.Ordinal);
         readonly RoomDoor _door = new RoomDoor();
+
+        // JUH-300: places and doors from the pack that owns this room. The layer covers the room
+        // while the user is somewhere else; the room keeps running underneath.
+        HomeVisit _visit;
+        HerRoomPlaceLayer _places;
         OverlayWindow _overlay;
         HappiSettingsView _settingsView;
         HappiWheelHost _wheel;
@@ -496,6 +501,10 @@ namespace AICompanion.NewUI
             _placer = new HerRoomPlacer();
             _placer.Build(_content);
 
+            _places = new HerRoomPlaceLayer();
+            _places.Build(_content);
+            _places.DoorClicked = OnPlaceDoor;
+
             _canvas.gameObject.SetActive(false);
             _built = true;
 
@@ -786,6 +795,8 @@ namespace AICompanion.NewUI
 
             if (doorEvent == RoomDoorEvent.Closed)
             {
+                _visit?.Reset();
+                _places?.Hide();
                 _canvas.gameObject.SetActive(false);
                 ReleaseWallpaper();
                 HerRoomNow.Reset();
@@ -803,6 +814,7 @@ namespace AICompanion.NewUI
             {
                 PublishScene();
                 PlaceFigures();
+                SyncPlace();
                 return;
             }
 
@@ -836,6 +848,7 @@ namespace AICompanion.NewUI
                 ObserveMoments();
                 PublishScene();
                 PlaceFigures();
+                SyncPlace();
                 return;
             }
 
@@ -880,6 +893,7 @@ namespace AICompanion.NewUI
             ObserveMoments();
             PublishScene();
             PlaceFigures();
+            SyncPlace();
         }
 
         /// <summary>
@@ -1000,6 +1014,7 @@ namespace AICompanion.NewUI
             var tint = lit ? RoomLitLights.Ambient(light, hour) : light.Tint;
             for (var i = 0; i < _tinted.Count; i++)
                 _tinted[i].color = tint;
+            _places?.Tint(tint);
             _sky.color = RoomLighting.SkyTint(light.Sky);
             _beam.Set(sun, hour, _layout);
             _fireOn = _hearthOverride ?? (season == RoomSeason.Winter && (hour >= 17f || hour < 6f));
@@ -1173,6 +1188,19 @@ namespace AICompanion.NewUI
             }
 
             PlaceShadow();
+            // JUH-300: she is drawn here only while the room is her place. He is drawn here only while it is shown.
+            // After PlaceShadow, which turns her shadow back on.
+            if (_visit != null && _visit.HerPlace != HomeVisit.RoomPlace(_visit.Pack))
+            {
+                _her.enabled = false;
+                if (_herShadow != null)
+                    _herShadow.enabled = false;
+                if (_herContactShadow != null)
+                    _herContactShadow.enabled = false;
+            }
+
+            if (_visit != null && !_visit.ShownIsRoom)
+                _player.enabled = false;
             PlaceBubble(side);
             if (_fireOn)
                 UpdateHearth();
@@ -1777,13 +1805,104 @@ namespace AICompanion.NewUI
             var right = eventData.button == PointerEventData.InputButton.Right;
             if (!_door.IsOpen || (!left && !right))
                 return;
-            Vector2 local;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_content, eventData.position, eventData.pressEventCamera, out local))
+            Vector2 point;
+            if (!PicturePoint(_content, eventData, out point))
                 return;
-            var r = _content.rect;
-            var point = new Vector2((local.x - r.xMin) / r.width, 1f - (local.y - r.yMin) / r.height);
+            // JUH-300: a left click on a door leaves this room. Placing and the bed keep the click.
+            if (left && !_placing.Active && (_bed == null || !_bed.Busy) && TryLeave(point))
+                return;
 
             UseFloorPoint(point, right);
+        }
+
+        static bool PicturePoint(RectTransform rect, PointerEventData eventData, out Vector2 point)
+        {
+            point = default;
+            Vector2 local;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, eventData.position, eventData.pressEventCamera, out local))
+                return false;
+            var r = rect.rect;
+            if (r.width <= 0f || r.height <= 0f)
+                return false;
+            point = new Vector2((local.x - r.xMin) / r.width, 1f - (local.y - r.yMin) / r.height);
+            return true;
+        }
+
+        void EnsureVisit()
+        {
+            if (_visit != null)
+                return;
+            var keeper = GetComponent<HomeKeeper>();
+            if (keeper == null)
+                return;
+            _visit = HomeVisit.Begin(HomeVisit.PackForRoom(keeper.Packs, RoomArt + "room_shell"));
+        }
+
+        /// <summary>Moves the user through the door under this point. False when the point is not a door.</summary>
+        bool TryLeave(Vector2 point)
+        {
+            EnsureVisit();
+            if (_visit == null || !_visit.ShownIsRoom)
+                return false;
+            var door = _visit.DoorAt(_visit.UserPlace, point);
+            if (door == null || !_visit.MoveUser(door.id))
+                return false;
+            Arrive(door.id);
+            return true;
+        }
+
+        void OnPlaceDoor(string doorId)
+        {
+            if (_visit == null || !_visit.MoveUser(doorId))
+                return;
+            Arrive(doorId);
+        }
+
+        /// <summary>The shown place just changed. The room place puts him by the door he came through; any other place covers the room.</summary>
+        void Arrive(string doorId)
+        {
+            Debug.Log("Her room: place " + _visit.UserPlace + " (door " + doorId + ").");
+            if (_visit.ShownIsRoom)
+            {
+                _places?.Hide();
+                var point = _layout.PointOf(_layout.PlayerEntry);
+                Rect spot;
+                var door = _visit.Find(doorId);
+                if (door != null && HomeVisit.TrySpot(door, _visit.UserPlace, out spot))
+                    point = spot.center;
+                var tile = _layout.NearestFree(point);
+                _playerUse.Cancel();
+                _bedOfferPending = false;
+                if (_bed != null)
+                    _bed.SetOffer(false);
+                var center = _layout.PointOf(_layout.Columns * 0.5f, _layout.Rows * 0.5f);
+                _playerWalk.Place(tile, FacingToward(_layout.FeetOf(tile.X, tile.Y), center));
+                return;
+            }
+
+            // He has left the room, so the walk he was on stops where it was. She keeps her routine.
+            _playerUse.Cancel();
+            _bedOfferPending = false;
+            if (_bed != null)
+                _bed.SetOffer(false);
+            _playerWalk.Place(_playerWalk.Tile, _playerWalk.Facing);
+            _places?.Show(_visit, _shell.color, _playerArt.Idle[0], _herArt.Idle[0], _content.rect.height * FigureFrame);
+        }
+
+        void SyncPlace()
+        {
+            if (_places == null || !_places.Active)
+                return;
+            _places.Refresh(_shell.color, _content.rect.height * FigureFrame);
+        }
+
+        static RoomFacing FacingToward(Vector2 from, Vector2 to)
+        {
+            var dx = to.x - from.x;
+            var dy = to.y - from.y;
+            if (Mathf.Abs(dx) > Mathf.Abs(dy))
+                return dx >= 0f ? RoomFacing.Right : RoomFacing.Left;
+            return dy >= 0f ? RoomFacing.Down : RoomFacing.Up;
         }
 
         bool HappiHasHearth()
@@ -1872,6 +1991,8 @@ namespace AICompanion.NewUI
 
         void ReadArrows()
         {
+            if (_places != null && _places.Active)
+                return;
             if (_playerWalk.Walking || !CanTakeKeys())
                 return;
             if (_playerUse.Doing != RoomActivity.None && (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.RightArrow)

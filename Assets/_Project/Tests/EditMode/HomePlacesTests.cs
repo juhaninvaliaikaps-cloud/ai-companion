@@ -1,0 +1,178 @@
+using System.Collections.Generic;
+using System.IO;
+using AICompanion.Core;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace AICompanion.Tests.EditMode
+{
+    /// <summary>
+    /// JUH-300: places and doors in a home pack, and moving through a door.
+    /// The cabin is pack data. These tests check the format, a refused door, and that she and the
+    /// user can be in different places.
+    /// </summary>
+    public sealed class HomePlacesTests
+    {
+        static string CabinFolder => Path.Combine(Application.streamingAssetsPath, "Packs", "lapland-cabin");
+
+        static HomePack Cabin()
+        {
+            var load = HomePacks.Load(CabinFolder, path => Resources.Load(path) != null);
+            Assert.IsTrue(load.Ok, string.Join("\n", load.Problems));
+            return load.Pack;
+        }
+
+        static void AssertRefused(HomePackManifest manifest, string expected)
+        {
+            var problems = HomePacks.Validate(manifest, "lapland-cabin", path => Resources.Load(path) != null);
+            CollectionAssert.Contains(problems, expected, "got:\n" + string.Join("\n", problems));
+        }
+
+        [Test]
+        public void Cabin_HasTheRoomTheYardAndTheSauna_LinkedByTwoDoors()
+        {
+            var pack = Cabin();
+            var m = pack.Manifest;
+            Assert.AreEqual(3, m.places.Length);
+            Assert.AreEqual("main-room", m.places[0].id);
+            Assert.AreEqual("HerRoom/v2/room_shell", m.places[0].art);
+            Assert.AreEqual("yard", m.places[1].id);
+            Assert.AreEqual("sauna", m.places[2].id);
+            Assert.IsNotNull(Resources.Load<Texture2D>(m.places[1].art));
+            Assert.IsNotNull(Resources.Load<Texture2D>(m.places[2].art));
+            Assert.AreEqual(2, m.doors.Length);
+            Assert.AreEqual("main-room", HomeVisit.RoomPlace(pack));
+
+            var visit = HomeVisit.Begin(pack);
+            Assert.AreEqual("main-room", visit.UserPlace);
+            Assert.AreEqual("main-room", visit.HerPlace);
+            Assert.IsTrue(visit.ShownIsRoom);
+            Assert.AreEqual(pack, HomeVisit.PackForRoom(new List<HomePack> { pack }, m.room.layout));
+            Assert.IsNull(HomeVisit.PackForRoom(new List<HomePack> { pack }, "HerRoom/somewhere-else"));
+        }
+
+        [Test]
+        public void CabinDoor_IsTheEntryDoor_AndNotTheFloor()
+        {
+            var pack = Cabin();
+            var visit = HomeVisit.Begin(pack);
+            var door = visit.DoorAt("main-room", new Vector2(0.817f, 0.156f));
+            Assert.IsNotNull(door);
+            Assert.AreEqual("cabin-door", door.id);
+            Assert.IsNull(visit.DoorAt("main-room", new Vector2(0.50f, 0.55f)), "a click on the floor still walks");
+            Assert.IsNull(visit.DoorAt("main-room", new Vector2(0.80f, 0.31f)), "the mat under the door is not the door");
+        }
+
+        [Test]
+        public void SteppingThroughADoor_MovesTheUser_AndLeavesHer()
+        {
+            var visit = HomeVisit.Begin(Cabin());
+            Assert.IsTrue(visit.MoveUser("cabin-door"));
+            Assert.AreEqual("yard", visit.UserPlace);
+            Assert.AreEqual("main-room", visit.HerPlace, "she stays where she was");
+            Assert.IsFalse(visit.ShownIsRoom);
+
+            Assert.IsTrue(visit.MoveUser("sauna-door"));
+            Assert.AreEqual("sauna", visit.UserPlace);
+            Assert.AreEqual("main-room", visit.HerPlace);
+
+            Assert.IsFalse(visit.MoveHer("sauna-door"), "she is not on either side of that door");
+            Assert.AreEqual("main-room", visit.HerPlace);
+
+            Assert.IsTrue(visit.MoveHer("cabin-door"));
+            Assert.AreEqual("yard", visit.HerPlace);
+            Assert.AreEqual("sauna", visit.UserPlace, "he stays in the sauna");
+
+            Assert.IsTrue(visit.MoveUser("sauna-door"));
+            Assert.AreEqual("yard", visit.UserPlace);
+            Assert.AreEqual("yard", visit.HerPlace);
+
+            visit.Reset();
+            Assert.AreEqual("main-room", visit.UserPlace);
+            Assert.AreEqual("main-room", visit.HerPlace);
+            Assert.IsNull(visit.UserDoor);
+        }
+
+        [Test]
+        public void Arriving_StandsJustInsideTheDoor_OnAFreeTile()
+        {
+            var pack = Cabin();
+            var visit = HomeVisit.Begin(pack);
+            visit.MoveUser("cabin-door");
+            Rect spot;
+            Assert.IsTrue(HomeVisit.TrySpot(visit.Find("cabin-door"), "yard", out spot));
+            var feet = visit.StandUser();
+            Assert.Less(feet.y, spot.center.y, "the yard door is at the bottom, so he stands up into the yard");
+
+            var layout = RoomLayout.V2(RoomHobby.Piano);
+            Assert.IsNotNull(layout);
+            Rect roomSpot;
+            Assert.IsTrue(HomeVisit.TrySpot(visit.Find("cabin-door"), "main-room", out roomSpot));
+            var tile = layout.NearestFree(roomSpot.center);
+            Assert.IsTrue(layout.IsFree(tile));
+            var doorDist = (layout.FeetOf(tile.X, tile.Y) - roomSpot.center).sqrMagnitude;
+            var entry = layout.PlayerEntry;
+            var entryDist = (layout.FeetOf(entry.X, entry.Y) - roomSpot.center).sqrMagnitude;
+            Assert.Less(doorDist, entryDist, "he comes in by the door, not at the front of the room");
+        }
+
+        [Test]
+        public void ANewPlace_IsData_AndABrokenDoorIsRefused()
+        {
+            var m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
+            var places = new List<HomePlace>(m.places);
+            places.Add(new HomePlace { id = "kitchen", name = "the kitchen", art = "HerRoom/places/sauna" });
+            m.places = places.ToArray();
+            var doors = new List<HomeDoor>(m.doors);
+            doors.Add(new HomeDoor
+            {
+                id = "kitchen-door",
+                from = "main-room",
+                to = "kitchen",
+                fromSpot = new[] { 0.05f, 0.80f, 0.04f, 0.10f },
+                toSpot = new[] { 0.40f, 0.78f, 0.20f, 0.16f },
+            });
+            m.doors = doors.ToArray();
+            CollectionAssert.IsEmpty(HomePacks.Validate(m, "lapland-cabin", path => Resources.Load(path) != null));
+
+            m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
+            m.places[1].art = "HerRoom/places/not-a-picture";
+            AssertRefused(m, "pack.json: place 'yard' art 'HerRoom/places/not-a-picture' wasn't found");
+
+            m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
+            m.places[1].art = string.Empty;
+            AssertRefused(m, "pack.json: place 'yard' also uses the room picture; only 'main-room' can");
+
+            m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
+            m.doors[0].to = "kitchen";
+            AssertRefused(m, "pack.json: door 'cabin-door' goes to 'kitchen', which isn't a place");
+
+            m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
+            m.doors[0].to = m.doors[0].from;
+            AssertRefused(m, "pack.json: door 'cabin-door' starts and ends at 'main-room'");
+
+            m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
+            m.doors[0].fromSpot = new[] { 0f, 0f, 1f, 1.2f };
+            AssertRefused(m, "pack.json: door 'cabin-door' fromSpot should be x, y, width and height inside the picture (each from 0 to 1)");
+
+            m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
+            m.doors[1].id = m.doors[0].id;
+            AssertRefused(m, "pack.json: door 'cabin-door' is listed twice");
+
+            m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
+            m.doors = new HomeDoor[0];
+            m.places = new[] { new HomePlace { id = "only", name = "the only room" } };
+            CollectionAssert.IsEmpty(HomePacks.Validate(m, "lapland-cabin"), "a home with one place and no doors still loads");
+        }
+
+        [Test]
+        public void NearestFree_SkipsABlockedTile()
+        {
+            var layout = new RoomLayout(4, 3, 0f, 0f, 1f, 1f, 0f, 0f, 0.1f, 0.1f, new RoomTile(0, 2), new RoomTile(1, 2));
+            layout.Block(0, 0, 1, 1);
+            var tile = layout.NearestFree(new Vector2(0.1f, 0.1f));
+            Assert.IsTrue(layout.IsFree(tile));
+            Assert.AreEqual(new RoomTile(1, 0), tile);
+        }
+    }
+}

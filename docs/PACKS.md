@@ -2,7 +2,7 @@
 
 A **home pack** is a place she can live with the user, such as the Lapland cabin. A pack is just data in a folder. The engine knows nothing about cabins, pirate ships or villages. It reads whatever packs it finds, and it refuses a broken pack with a message that says what to fix.
 
-This page is for writing packs. Phase 1 (JUH-279) covers the home choice, the framing, the "where you live" prompt block and the move-in memory. Events, extra places, NPCs and errands come in later phases, and this format will grow with them.
+This page is for writing packs. Phase 1 (JUH-279) covers the home choice, the framing, the "where you live" prompt block and the move-in memory. Phase 3 adds life in the home. Phase 4 adds places and doors. NPCs and errands come in a later phase, and this format will grow with them.
 
 ## Where packs live
 
@@ -35,7 +35,8 @@ The cabin, pack #1, is the reference: [`Assets/StreamingAssets/Packs/lapland-cab
 | `description` | The card text on her profile. | Required, at most 400 characters. |
 | `home` | The home as a phrase after "at". | Required. `"the cabin in Lapland"` shows as "Living with you at the cabin in Lapland". |
 | `where` | The "where you live" lines, in the second person. The chat prompt carries these. | At least one line. Each line at most 240 characters, and **90 words in all**, so the block fits the local model. |
-| `places` | The home's places, each `{ "id", "name" }`. | At least one. Ids are unique and use the same characters as `id`. Phase 1 has one place: the room. |
+| `places` | The home's places, each `{ "id", "name", "art" }`. | At least one. Ids are unique and use the same characters as `id`. `art` is a Resources path without the extension. Empty, or the same as `room.layout`, means this place is the pack's room (one place only). Any other path is that place's picture, and it must be in the build. |
+| `doors` | Doors between places, each `{ "id", "from", "to", "fromSpot", "toSpot" }`. | Optional. Ids are unique. `from` and `to` are two different place ids. Each spot is `x, y, width, height` as fractions of that place's picture (x to the right, y down), inside the picture. See More places. |
 | `rhythm` | The home's day, each `{ "from": "07:00", "to": "09:00", "text" }`. | Times are `HH:mm`, and a stretch may run past midnight. Checked now, read from phase 3 (life in the home). |
 | `room` | Which room the home uses: `{ "layout", "catalog" }`, as Resources paths without the extension. | Both must exist in the build: the art ships in the base build, not in the pack folder (see Ownership). The cabin uses today's Her Room: `HerRoom/v2/room_shell` and `HerRoom/v2/room_catalog`. |
 | `framings` | The three framings' words (see below). | All three, once each. |
@@ -152,6 +153,32 @@ All of this is optional: a pack without these fields works as in phases 1 and 2.
 - **Shared house:** the events, needs and last away moment belong to the house, shared by every persona who lives there, in one encrypted `homeworld-<pack id>.json`. Her memories of them are hers alone.
 - **The block:** a "Now at home:" line after her reading's lines and before the closing rule: the season, the polar night or day line, the active event, and the need line while it shows. Under the Light local profile (a 4096-token local context) the need line is dropped first, then the daylight line, so at most two lines stay.
 
+## More places (phase 4)
+
+A home can have more than one place, linked by doors. The cabin is the reference: its main room is today's Her Room, and it also has a yard and a sauna. The kitchen is not in the pack yet. Adding it later is another place and another door in `pack.json`, plus a picture in the build. No code change.
+
+```json
+"places": [
+  { "id": "main-room", "name": "the cabin's main room", "art": "HerRoom/v2/room_shell" },
+  { "id": "yard", "name": "the yard", "art": "HerRoom/places/yard" },
+  { "id": "sauna", "name": "the sauna", "art": "HerRoom/places/sauna" }
+],
+"doors": [
+  { "id": "cabin-door", "from": "main-room", "to": "yard",
+    "fromSpot": [0.780, 0.072, 0.074, 0.168], "toSpot": [0.400, 0.780, 0.200, 0.160] },
+  { "id": "sauna-door", "from": "yard", "to": "sauna",
+    "fromSpot": [0.060, 0.140, 0.160, 0.200], "toSpot": [0.400, 0.780, 0.200, 0.160] }
+]
+```
+
+- **The room place** is the one whose `art` is empty or equal to `room.layout`. The existing room draws it: walking, the desktop door, the clock tint, the lighting and the activities. Only one place can be the room.
+- **Any other place** is its picture. The yard and the sauna ship as flat placeholders (`Resources/HerRoom/places/`). Replacing a placeholder with finished art is a change to that place's `art` path (and the door spots, if the doors moved). The picture still has to be in the build: a pack folder carries only `pack.json`.
+- **A door** works from either side. `fromSpot` is the clickable rectangle in the `from` place, and `toSpot` is the one in the `to` place. In the cabin room the spot sits on the closed door in the entry, up and to the right, above the floor, so a click on the floor still walks.
+- **Who is where.** Opening the room starts both of them in the room place. A left click on a door moves the user and switches the picture. She stays where she is, so he can be in the yard while she is in the room. She is drawn only in her own place. Closing the room puts both back in the room place; the visit is not saved.
+- **The picture** uses the room's clock tint. The lamp, the sun and the activities stay with the room, and they are as they were when he comes back.
+
+A pack with no `doors`, and places that have no `art`, still loads. That is a phase 1 pack.
+
 ## Checklist for a new pack
 
 1. Copy `Packs/lapland-cabin/` to a new folder and rename the folder to your pack's id.
@@ -161,4 +188,5 @@ All of this is optional: a pack without these fields works as in phases 1 and 2.
 5. Point `room` at the room your pack uses.
 6. Start the app and read Player.log. "packs N found, 0 refused" means it loaded. A refused pack has a `pack.json: ...` line that says what to fix.
 7. Optional (phase 3): add `coordinates`, the `seasons` and `daylight` lines, `events`, `needs` and `away` moments. Write every line in the second person, as the home now, and the need's action line as `*User …*`.
-8. To check a pack without starting the app, run the EditMode test `HomePackTests.Cabin_IsPackOne_AndPassesItsChecks_WithItsRoomFound` with your folder in place of the cabin's.
+8. Optional (phase 4): add `places` and `doors`. One place uses the room picture. Every other place has an `art` path that is already in the build. Each door names two places and a spot in each.
+9. To check a pack without starting the app, run the EditMode test `HomePackTests.Cabin_IsPackOne_AndPassesItsChecks_WithItsRoomFound` with your folder in place of the cabin's.

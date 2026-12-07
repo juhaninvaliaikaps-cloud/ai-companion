@@ -13,7 +13,34 @@
   "places": [
     {
       "id": "main-room",
-      "name": "the cabin's main room"
+      "name": "the cabin's main room",
+      "art": "HerRoom/v2/room_shell"
+    },
+    {
+      "id": "yard",
+      "name": "the yard",
+      "art": "HerRoom/places/yard"
+    },
+    {
+      "id": "sauna",
+      "name": "the sauna",
+      "art": "HerRoom/places/sauna"
+    }
+  ],
+  "doors": [
+    {
+      "id": "cabin-door",
+      "from": "main-room",
+      "to": "yard",
+      "fromSpot": [0.780, 0.072, 0.074, 0.168],
+      "toSpot": [0.400, 0.780, 0.200, 0.160]
+    },
+    {
+      "id": "sauna-door",
+      "from": "yard",
+      "to": "sauna",
+      "fromSpot": [0.060, 0.140, 0.160, 0.200],
+      "toSpot": [0.400, 0.780, 0.200, 0.160]
     }
   ],
   "rhythm": [
