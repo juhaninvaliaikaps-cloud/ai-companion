@@ -827,6 +827,8 @@ namespace AICompanion.UI
                     }
                     else if (clash != null)
                         UnityEngine.Debug.Log("Clash: gold " + clash.clashId);
+                    else if (_filter.Text.IndexOf("clash", StringComparison.OrdinalIgnoreCase) >= 0)
+                        UnityEngine.Debug.Log("Clash: marker text present but no valid link");
                     // A memory marker nested inside the clash span is not part of its phrase.
                     if (clash != null)
                         clash.phrase = MemoryCiteMarkup.Strip(clash.phrase, null);
