@@ -147,6 +147,12 @@ Desktop.ini
 /Assets/**/[Pp]ortraits/*.jpg.meta
 /Assets/**/[Pp]ortraits/*.jpeg.meta
 
+# JUH-299 sauna source art. Kept on disk for the test scene; do not commit until asked.
+/Assets/HerRoom/Sauna/*.psd
+/Assets/HerRoom/Sauna/*.png
+/Assets/HerRoom/Sauna/*.jpg
+/Assets/HerRoom/Sauna/*.jpeg
+
 # Local secrets. The xAI key lives outside the repo. See docs/CHAT_PROVIDERS.md.
 /Config/appsettings.json
 /Config/*.local.json
