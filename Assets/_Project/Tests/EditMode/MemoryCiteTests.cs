@@ -83,13 +83,15 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
-        public void Verify_RejectsWhatTheUserSaidThisSession()
+        public void Verify_AcceptsWhatTheUserAlsoSaidThisSession()
         {
             var sources = Sources("The neighbour restores a teal Vespa.");
             var spans = new List<MemoryCiteSpan> { new MemoryCiteSpan { Alias = 1, Phrase = "your teal Vespa" } };
 
-            Assert.IsNull(sources.Verify("How is your teal Vespa?", spans,
-                new[] { "I bought a teal Vespa today.", "Guess what I rode?" }, null));
+            var links = sources.Verify("How is your teal Vespa?", spans,
+                new[] { "I bought a teal Vespa today.", "Guess what I rode?" }, null);
+            Assert.AreEqual(1, links.Length);
+            Assert.AreEqual("id1", links[0].id);
         }
 
         [Test]

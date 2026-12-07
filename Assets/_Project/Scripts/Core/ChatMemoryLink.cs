@@ -124,10 +124,6 @@ namespace AICompanion.Core
                 trace?.Invoke("inline: no citation span");
                 return null;
             }
-            var spoken = new HashSet<string>(StringComparer.Ordinal);
-            if (userTexts != null)
-                foreach (var text in userTexts)
-                    AddStems(text, spoken);
             var links = new List<ChatMemoryLink>();
             for (var s = 0; s < spans.Count && links.Count < 2; s++)
             {
@@ -146,20 +142,17 @@ namespace AICompanion.Core
                 }
                 var cited = Stems(_items[span.Alias - 1].Text);
                 var details = new List<string>();
-                var heard = 0;
                 foreach (Match match in Words.Matches(phrase))
                 {
                     var stem = Stem(match.Value);
                     if (stem == null || !cited.Contains(stem))
                         continue;
-                    if (spoken.Contains(stem))
-                        heard++;
-                    else if (!details.Contains(stem))
+                    if (!details.Contains(stem))
                         details.Add(stem);
                 }
                 if (details.Count == 0)
                 {
-                    trace?.Invoke($"{slot} r{span.Alias}: rejected, " + (heard > 0 ? "shared detail was said by the user this session" : "no shared distinctive detail"));
+                    trace?.Invoke($"{slot} r{span.Alias}: rejected, no shared distinctive detail");
                     continue;
                 }
                 var score = details.Count;
