@@ -787,6 +787,7 @@ namespace AICompanion.NewUI
             var catalog = _settings.PersonaCatalogNow();
             Section("Personas");
             Note("Each persona keeps her own chat, memories, mood and relationship.");
+            Note("Click a persona's name to rename it in this menu only. It does not change her name or anything in chat.");
             // JUH-154: a grid of persona cards instead of the plain list; the setup name stays a row.
             var choices = _settings.Personas.Choices();
             if (choices.Count > 0 && choices[0].IsSetupName)
@@ -909,6 +910,7 @@ namespace AICompanion.NewUI
 
         string _gridMenuId;
         string _gridDeleteId;
+        string _renamingPersonaId;
 
         void BuildPersonaGrid()
         {
@@ -984,10 +986,38 @@ namespace AICompanion.NewUI
                 HappiUiKit.Stretch(initial.rectTransform, 0f, 0f, 0f, 0f);
             }
 
-            var name = HappiUiKit.Text(button.Rect, "Name", HappiUiKit.Literal(card.Name), _theme.FontBody * _s, _theme.Text, TextAlignmentOptions.Center, true);
-            name.textWrappingMode = TextWrappingModes.NoWrap;
-            name.overflowMode = TextOverflowModes.Ellipsis;
-            HappiUiKit.Place(name.rectTransform, pad, pad + size + 2f * _s, width - 2f * pad, 20f * _s);
+            var shownName = PersonaMenuNames.Display(id, card.Name);
+            if (string.Equals(_renamingPersonaId, id, StringComparison.OrdinalIgnoreCase))
+            {
+                var rename = HappiUiKit.Input(button.Rect, "Rename persona", shownName, _theme.FontBody * _s, false);
+                rename.text = shownName;
+                rename.caretPosition = rename.text.Length;
+                HappiUiKit.Place((RectTransform)rename.transform, pad, pad + size + 2f * _s, width - 2f * pad, 22f * _s);
+                rename.onEndEdit.AddListener(value => CommitPersonaMenuName(id, value));
+                rename.onSubmit.AddListener(value => CommitPersonaMenuName(id, value));
+                rename.ActivateInputField();
+                rename.Select();
+            }
+            else
+            {
+                var name = HappiUiKit.Text(button.Rect, "Name", HappiUiKit.Literal(shownName), _theme.FontBody * _s, _theme.Text, TextAlignmentOptions.Center, true);
+                name.textWrappingMode = TextWrappingModes.NoWrap;
+                name.overflowMode = TextOverflowModes.Ellipsis;
+                HappiUiKit.Place(name.rectTransform, pad, pad + size + 2f * _s, width - 2f * pad, 20f * _s);
+
+                var rename = HappiUiKit.Button(button.Rect, "Rename name", string.Empty, _theme.FontSmall * _s, () =>
+                {
+                    if (_building)
+                        return;
+                    _renamingPersonaId = id;
+                    _rebuild = true;
+                });
+                rename.Button.transition = Selectable.Transition.None;
+                var renameImage = rename.Rect.GetComponent<Image>();
+                if (renameImage != null)
+                    renameImage.color = Color.clear;
+                HappiUiKit.Place(rename.Rect, pad, pad + size + 2f * _s, width - 2f * pad, 20f * _s);
+            }
             var tagline = HappiUiKit.Text(button.Rect, "Tagline", HappiUiKit.Literal(card.Tagline), _theme.FontSmall * 0.9f * _s, _theme.TextMuted, TextAlignmentOptions.Top, false);
             tagline.overflowMode = TextOverflowModes.Ellipsis;
             HappiUiKit.Place(tagline.rectTransform, pad, pad + size + 22f * _s, width - 2f * pad, height - size - 26f * _s - pad);
@@ -1029,12 +1059,21 @@ namespace AICompanion.NewUI
         }
 
         /// <summary>The "⋯" menu of one card, shown under its row: Open in Studio, Duplicate, Delete.</summary>
+        void CommitPersonaMenuName(string id, string value)
+        {
+            if (_building || string.IsNullOrWhiteSpace(id))
+                return;
+            PersonaMenuNames.Set(id, value);
+            _renamingPersonaId = null;
+            _rebuild = true;
+        }
+
         void BuildPersonaMenu(PersonaCard card)
         {
             var id = card.Id;
             if (string.Equals(_gridDeleteId, id, StringComparison.OrdinalIgnoreCase))
             {
-                Note("Delete " + card.Name + "? This can't be undone.");
+                Note("Delete " + PersonaMenuNames.Display(id, card.Name) + "? This can't be undone.");
                 Button("Confirm delete", () =>
                 {
                     string message;
@@ -1047,7 +1086,7 @@ namespace AICompanion.NewUI
                 return;
             }
 
-            Section(card.Name);
+            Section(PersonaMenuNames.Display(id, card.Name));
             if ((card.Actions & PersonaCardActions.OpenInStudio) != 0)
                 Button("Open in Studio", () => { _gridMenuId = null; OpenStudio(id); });
             if ((card.Actions & PersonaCardActions.Duplicate) != 0)
