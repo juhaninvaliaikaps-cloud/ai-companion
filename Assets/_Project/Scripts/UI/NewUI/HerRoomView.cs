@@ -1886,14 +1886,23 @@ namespace AICompanion.NewUI
             if (_bed != null)
                 _bed.SetOffer(false);
             _playerWalk.Place(_playerWalk.Tile, _playerWalk.Facing);
-            _places?.Show(_visit, _shell.color, _playerArt.Idle[0], _herArt.Idle[0], _content.rect.height * FigureFrame);
+            _places?.Show(_visit, _shell.color, _playerArt.Idle[0], _herArt.Idle[0], _content.rect.height * FigureFrame,
+                ShownPicture());
         }
 
         void SyncPlace()
         {
             if (_places == null || !_places.Active)
                 return;
-            _places.Refresh(_shell.color, _content.rect.height * FigureFrame);
+            _places.Refresh(_shell.color, _content.rect.height * FigureFrame, ShownPicture());
+        }
+
+        /// <summary>The shown place's picture. The adult one only while the 18+ gate is open and the pack names it.</summary>
+        string ShownPicture()
+        {
+            if (_visit == null)
+                return string.Empty;
+            return HomeVisit.Picture(_visit.Place(_visit.UserPlace), IntimateExpressions.Active);
         }
 
         static RoomFacing FacingToward(Vector2 from, Vector2 to)

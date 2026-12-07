@@ -29,18 +29,21 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
-        public void Cabin_HasTheRoomTheYardAndTheSauna_LinkedByTwoDoors()
+        public void Cabin_HasTheRoomTheYardTheSaunaAndTheKitchen()
         {
             var pack = Cabin();
             var m = pack.Manifest;
-            Assert.AreEqual(3, m.places.Length);
+            Assert.AreEqual(4, m.places.Length);
             Assert.AreEqual("main-room", m.places[0].id);
             Assert.AreEqual("HerRoom/v2/room_shell", m.places[0].art);
             Assert.AreEqual("yard", m.places[1].id);
             Assert.AreEqual("sauna", m.places[2].id);
+            Assert.AreEqual("kitchen", m.places[3].id);
             Assert.IsNotNull(Resources.Load<Texture2D>(m.places[1].art));
             Assert.IsNotNull(Resources.Load<Texture2D>(m.places[2].art));
-            Assert.AreEqual(2, m.doors.Length);
+            Assert.IsNotNull(Resources.Load<Texture2D>(m.places[3].art));
+            Assert.AreEqual(3, m.doors.Length);
+            Assert.IsTrue(string.IsNullOrEmpty(m.places[2].adultArt), "the sauna ships with no adult picture");
             Assert.AreEqual("main-room", HomeVisit.RoomPlace(pack));
 
             var visit = HomeVisit.Begin(pack);
@@ -61,6 +64,10 @@ namespace AICompanion.Tests.EditMode
             Assert.AreEqual("cabin-door", door.id);
             Assert.IsNull(visit.DoorAt("main-room", new Vector2(0.50f, 0.55f)), "a click on the floor still walks");
             Assert.IsNull(visit.DoorAt("main-room", new Vector2(0.80f, 0.31f)), "the mat under the door is not the door");
+            var kitchen = visit.DoorAt("main-room", new Vector2(0.070f, 0.842f));
+            Assert.IsNotNull(kitchen);
+            Assert.AreEqual("kitchen-door", kitchen.id);
+            Assert.IsNull(visit.DoorAt("main-room", new Vector2(0.16f, 0.85f)), "the floor beside the lower door still walks");
         }
 
         [Test]
@@ -121,14 +128,14 @@ namespace AICompanion.Tests.EditMode
         {
             var m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
             var places = new List<HomePlace>(m.places);
-            places.Add(new HomePlace { id = "kitchen", name = "the kitchen", art = "HerRoom/places/sauna" });
+            places.Add(new HomePlace { id = "pantry", name = "the pantry", art = "HerRoom/places/sauna" });
             m.places = places.ToArray();
             var doors = new List<HomeDoor>(m.doors);
             doors.Add(new HomeDoor
             {
-                id = "kitchen-door",
+                id = "pantry-door",
                 from = "main-room",
-                to = "kitchen",
+                to = "pantry",
                 fromSpot = new[] { 0.05f, 0.80f, 0.04f, 0.10f },
                 toSpot = new[] { 0.40f, 0.78f, 0.20f, 0.16f },
             });
@@ -144,8 +151,8 @@ namespace AICompanion.Tests.EditMode
             AssertRefused(m, "pack.json: place 'yard' also uses the room picture; only 'main-room' can");
 
             m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
-            m.doors[0].to = "kitchen";
-            AssertRefused(m, "pack.json: door 'cabin-door' goes to 'kitchen', which isn't a place");
+            m.doors[0].to = "cellar";
+            AssertRefused(m, "pack.json: door 'cabin-door' goes to 'cellar', which isn't a place");
 
             m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
             m.doors[0].to = m.doors[0].from;
@@ -163,6 +170,28 @@ namespace AICompanion.Tests.EditMode
             m.doors = new HomeDoor[0];
             m.places = new[] { new HomePlace { id = "only", name = "the only room" } };
             CollectionAssert.IsEmpty(HomePacks.Validate(m, "lapland-cabin"), "a home with one place and no doors still loads");
+        }
+
+        [Test]
+        public void AdultArt_IsUsedOnlyWhileTheGateIsOpen_AndMissingMeansTheOrdinaryPicture()
+        {
+            var sauna = Cabin().Manifest.places[2];
+            Assert.AreEqual(sauna.art, HomeVisit.Picture(sauna, false));
+            Assert.AreEqual(sauna.art, HomeVisit.Picture(sauna, true), "no adult path: the gate still shows the ordinary picture");
+
+            sauna.adultArt = "HerRoom/places/kitchen";
+            Assert.AreEqual(sauna.art, HomeVisit.Picture(sauna, false), "the gate is closed, so the adult picture stays hidden");
+            Assert.AreEqual("HerRoom/places/kitchen", HomeVisit.Picture(sauna, true));
+            sauna.adultArt = "  ";
+            Assert.AreEqual(sauna.art, HomeVisit.Picture(sauna, true), "a blank path counts as missing");
+
+            var m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
+            m.places[2].adultArt = "HerRoom/places/not-in-the-build";
+            AssertRefused(m, "pack.json: place 'sauna' adultArt 'HerRoom/places/not-in-the-build' wasn't found");
+
+            m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
+            m.places[0].adultArt = "HerRoom/places/sauna";
+            AssertRefused(m, "pack.json: place 'main-room' is the room, so it has no adultArt");
         }
 
         [Test]

@@ -25,6 +25,7 @@ namespace AICompanion.NewUI
         readonly List<DoorWidget> _doors = new List<DoorWidget>(4);
         readonly Dictionary<string, Texture> _art = new Dictionary<string, Texture>(StringComparer.Ordinal);
         HomeVisit _visit;
+        string _shownArt = string.Empty;
         float _frame = -1f;
 
         public bool Active => _root != null && _root.activeSelf;
@@ -63,17 +64,18 @@ namespace AICompanion.NewUI
                 _root.SetActive(false);
         }
 
-        /// <summary>Shows <paramref name="visit"/>'s place. <paramref name="frame"/> is the character frame in pixels.</summary>
-        public void Show(HomeVisit visit, Color tint, Texture player, Texture her, float frame)
+        /// <summary>Shows <paramref name="visit"/>'s place. <paramref name="artPath"/> is the picture <see cref="HomeVisit.Picture"/> chose. <paramref name="frame"/> is the character frame in pixels.</summary>
+        public void Show(HomeVisit visit, Color tint, Texture player, Texture her, float frame, string artPath)
         {
             if (_root == null || visit == null)
                 return;
             _visit = visit;
             _root.SetActive(true);
             _root.transform.SetAsLastSibling();
-            var place = visit.Place(visit.UserPlace);
-            _shell.texture = Load(place != null ? place.art : null);
+            _shownArt = artPath ?? string.Empty;
+            _shell.texture = Load(_shownArt);
             _shell.color = tint;
+            var place = visit.Place(visit.UserPlace);
             _caption.text = place != null ? place.name : string.Empty;
             _caption.fontSize = HappiTheme.Current.FontBody;
             _frame = -1f;
@@ -86,13 +88,19 @@ namespace AICompanion.NewUI
             _caption.transform.parent.SetAsLastSibling();
         }
 
-        /// <summary>The clock tint and the frame size. No allocations: Update calls this.</summary>
-        public void Refresh(Color tint, float frame)
+        /// <summary>The clock tint, the frame size, and a picture change when the gate opens or closes. No allocations: Update calls this.</summary>
+        public void Refresh(Color tint, float frame, string artPath)
         {
             if (!Active)
                 return;
             _root.transform.SetAsLastSibling();
             _shell.color = tint;
+            artPath = artPath ?? string.Empty;
+            if (_shownArt != artPath)
+            {
+                _shownArt = artPath;
+                _shell.texture = Load(_shownArt);
+            }
             if (Mathf.Abs(_frame - frame) < 0.5f)
                 return;
             _frame = frame;

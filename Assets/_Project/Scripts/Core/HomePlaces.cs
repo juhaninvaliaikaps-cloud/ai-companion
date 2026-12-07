@@ -63,6 +63,23 @@ namespace AICompanion.Core
             HerPlace = start;
         }
 
+        /// <summary>
+        /// The picture for a place. While the 18+ gate is open and <see cref="HomePlace.adultArt"/> is set,
+        /// that path. Otherwise <see cref="HomePlace.art"/>. An empty adult path keeps the ordinary picture
+        /// either way. The gate is <see cref="IntimateExpressions.Active"/>, the one
+        /// <see cref="AvatarInteractionDefinition.Adult"/> requires.
+        /// </summary>
+        public static string Picture(HomePlace place, bool adultGateOpen)
+        {
+            if (place == null)
+                return string.Empty;
+            var art = place.art != null ? place.art.Trim() : string.Empty;
+            if (!adultGateOpen)
+                return art;
+            var adult = place.adultArt != null ? place.adultArt.Trim() : string.Empty;
+            return adult.Length == 0 ? art : adult;
+        }
+
         /// <summary>Both start in the room place, or in the first place when the pack has no room place.</summary>
         public static HomeVisit Begin(HomePack pack)
         {

@@ -665,11 +665,12 @@ The cabin's words are Claude's draft for Jussi to edit: four season lines, polar
 
 ## More places (JUH-279 phase 4, JUH-300)
 
-The cabin room, the yard and the sauna are places in the cabin pack, linked by doors. Places and doors are pack data (docs/PACKS.md, "More places"). The engine names no home. The kitchen is not in the pack: adding it is another place, another door and a picture.
+The cabin room, the yard, the sauna and the kitchen are places in the cabin pack, linked by doors. Places and doors are pack data (docs/PACKS.md, "More places"). The engine names no home.
 
 - **The cabin room** is the existing v2 room. Its `art` is `HerRoom/v2/room_shell`, the same path as `room.layout`, so the room view draws it as before: walking, the desktop door, the clock tint, the lighting and the activities.
-- **The yard and the sauna** are placeholder pictures in `Resources/HerRoom/places/`. Swapping in finished art is a change to the place's `art` path.
-- **Doors.** A left click on the closed door in the entry (up and to the right, above the floor) steps out into the yard. The yard's lower door comes back. The yard's upper-left door opens the sauna, and the sauna's lower door comes back. The clickable spot is the pack's, so a click on the floor still walks, and the lower-left door painted on the shell is not a door until a place uses it.
+- **The yard, the sauna and the kitchen** are placeholder pictures in `Resources/HerRoom/places/`. Swapping in finished art is a change to the place's `art` path.
+- **The sauna and the 18+ gate.** The picture in the pack is the towels-on sauna. `adultArt` is empty, so that picture stays up with the gate closed and with the gate open. A nude picture can be named in `adultArt` and is then used only while the gate is open (`IntimateExpressions.Active`, the gate `AvatarInteractionDefinition.Adult` requires). That file is local only and is not in this repository.
+- **Doors.** A left click on the closed door in the entry (up and to the right, above the floor) steps out into the yard. The yard's lower door comes back. The yard's upper-left door opens the sauna, and the sauna's lower door comes back. The closed door at the lower left of the shell opens the kitchen, and the kitchen's lower door comes back. The clickable spot is the pack's, so a click on the floor still walks.
 - **She and the user.** Opening the room starts both in the cabin room. Stepping through a door moves the user and switches the picture. She stays, so the yard can be empty while she keeps her routine in the room. She is drawn only in the place she is in. Coming back puts him on the free tile nearest the door. Closing the room returns both to the cabin room for the next open. The visit is not saved.
 - **Logs:** the place id and the door id only, for example `Her room: place yard (door cabin-door).`
-- **Tests:** `HomePlacesTests` covers the pack's places and doors, a refused door, adding a place as data, the two of them in different places, and arriving on a free tile by the door.
+- **Tests:** `HomePlacesTests` covers the pack's places and doors, a refused door, adding a place as data, the two of them in different places, arriving on a free tile by the door, and the adult picture (used only with the gate open, and missing on the cabin).

@@ -25,6 +25,11 @@
       "id": "sauna",
       "name": "the sauna",
       "art": "HerRoom/places/sauna"
+    },
+    {
+      "id": "kitchen",
+      "name": "the kitchen",
+      "art": "HerRoom/places/kitchen"
     }
   ],
   "doors": [
@@ -40,6 +45,13 @@
       "from": "yard",
       "to": "sauna",
       "fromSpot": [0.060, 0.140, 0.160, 0.200],
+      "toSpot": [0.400, 0.780, 0.200, 0.160]
+    },
+    {
+      "id": "kitchen-door",
+      "from": "main-room",
+      "to": "kitchen",
+      "fromSpot": [0.058, 0.789, 0.023, 0.107],
       "toSpot": [0.400, 0.780, 0.200, 0.160]
     }
   ],

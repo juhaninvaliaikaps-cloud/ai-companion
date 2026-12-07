@@ -82,6 +82,12 @@ namespace AICompanion.Core
         public string id = string.Empty;
         public string name = string.Empty;
         public string art = string.Empty;
+
+        /// <summary>
+        /// Optional picture used only while the 18+ gate is open. Empty means there is none, and
+        /// <see cref="art"/> is used either way. The picture stays off the shared pack.
+        /// </summary>
+        public string adultArt = string.Empty;
     }
 
     /// <summary>
@@ -461,6 +467,7 @@ namespace AICompanion.Core
                     problem("place '" + place.id + "' has no name");
 
                 var art = place.art != null ? place.art.Trim() : string.Empty;
+                var adult = place.adultArt != null ? place.adultArt.Trim() : string.Empty;
                 var usesRoom = art.Length == 0 || (!string.IsNullOrEmpty(roomLayout) && art == roomLayout);
                 if (usesRoom)
                 {
@@ -468,9 +475,14 @@ namespace AICompanion.Core
                         problem("place '" + place.id + "' also uses the room picture; only '" + roomPlace + "' can");
                     else
                         roomPlace = place.id;
+                    if (adult.Length > 0)
+                        problem("place '" + place.id + "' is the room, so it has no adultArt");
                 }
                 else if (resourceExists != null && !resourceExists(art))
                     problem("place '" + place.id + "' art '" + art + "' wasn't found");
+
+                if (!usesRoom && adult.Length > 0 && resourceExists != null && !resourceExists(adult))
+                    problem("place '" + place.id + "' adultArt '" + adult + "' wasn't found");
             }
         }
 

@@ -35,7 +35,7 @@ The cabin, pack #1, is the reference: [`Assets/StreamingAssets/Packs/lapland-cab
 | `description` | The card text on her profile. | Required, at most 400 characters. |
 | `home` | The home as a phrase after "at". | Required. `"the cabin in Lapland"` shows as "Living with you at the cabin in Lapland". |
 | `where` | The "where you live" lines, in the second person. The chat prompt carries these. | At least one line. Each line at most 240 characters, and **90 words in all**, so the block fits the local model. |
-| `places` | The home's places, each `{ "id", "name", "art" }`. | At least one. Ids are unique and use the same characters as `id`. `art` is a Resources path without the extension. Empty, or the same as `room.layout`, means this place is the pack's room (one place only). Any other path is that place's picture, and it must be in the build. |
+| `places` | The home's places, each `{ "id", "name", "art", "adultArt" }`. | At least one. Ids are unique and use the same characters as `id`. `art` is a Resources path without the extension. Empty, or the same as `room.layout`, means this place is the pack's room (one place only). Any other path is that place's picture, and it must be in the build. `adultArt` is optional and empty by default: a second picture, used only while the 18+ gate is open. The room place cannot have one. A path that is set must be in the build. |
 | `doors` | Doors between places, each `{ "id", "from", "to", "fromSpot", "toSpot" }`. | Optional. Ids are unique. `from` and `to` are two different place ids. Each spot is `x, y, width, height` as fractions of that place's picture (x to the right, y down), inside the picture. See More places. |
 | `rhythm` | The home's day, each `{ "from": "07:00", "to": "09:00", "text" }`. | Times are `HH:mm`, and a stretch may run past midnight. Checked now, read from phase 3 (life in the home). |
 | `room` | Which room the home uses: `{ "layout", "catalog" }`, as Resources paths without the extension. | Both must exist in the build: the art ships in the base build, not in the pack folder (see Ownership). The cabin uses today's Her Room: `HerRoom/v2/room_shell` and `HerRoom/v2/room_catalog`. |
@@ -155,25 +155,29 @@ All of this is optional: a pack without these fields works as in phases 1 and 2.
 
 ## More places (phase 4)
 
-A home can have more than one place, linked by doors. The cabin is the reference: its main room is today's Her Room, and it also has a yard and a sauna. The kitchen is not in the pack yet. Adding it later is another place and another door in `pack.json`, plus a picture in the build. No code change.
+A home can have more than one place, linked by doors. The cabin is the reference: its main room is today's Her Room, and it also has a yard, a sauna and a kitchen.
 
 ```json
 "places": [
   { "id": "main-room", "name": "the cabin's main room", "art": "HerRoom/v2/room_shell" },
   { "id": "yard", "name": "the yard", "art": "HerRoom/places/yard" },
-  { "id": "sauna", "name": "the sauna", "art": "HerRoom/places/sauna" }
+  { "id": "sauna", "name": "the sauna", "art": "HerRoom/places/sauna" },
+  { "id": "kitchen", "name": "the kitchen", "art": "HerRoom/places/kitchen" }
 ],
 "doors": [
   { "id": "cabin-door", "from": "main-room", "to": "yard",
     "fromSpot": [0.780, 0.072, 0.074, 0.168], "toSpot": [0.400, 0.780, 0.200, 0.160] },
   { "id": "sauna-door", "from": "yard", "to": "sauna",
-    "fromSpot": [0.060, 0.140, 0.160, 0.200], "toSpot": [0.400, 0.780, 0.200, 0.160] }
+    "fromSpot": [0.060, 0.140, 0.160, 0.200], "toSpot": [0.400, 0.780, 0.200, 0.160] },
+  { "id": "kitchen-door", "from": "main-room", "to": "kitchen",
+    "fromSpot": [0.058, 0.789, 0.023, 0.107], "toSpot": [0.400, 0.780, 0.200, 0.160] }
 ]
 ```
 
 - **The room place** is the one whose `art` is empty or equal to `room.layout`. The existing room draws it: walking, the desktop door, the clock tint, the lighting and the activities. Only one place can be the room.
-- **Any other place** is its picture. The yard and the sauna ship as flat placeholders (`Resources/HerRoom/places/`). Replacing a placeholder with finished art is a change to that place's `art` path (and the door spots, if the doors moved). The picture still has to be in the build: a pack folder carries only `pack.json`.
-- **A door** works from either side. `fromSpot` is the clickable rectangle in the `from` place, and `toSpot` is the one in the `to` place. In the cabin room the spot sits on the closed door in the entry, up and to the right, above the floor, so a click on the floor still walks.
+- **Any other place** is its picture. The yard, the sauna and the kitchen ship as flat placeholders (`Resources/HerRoom/places/`). Replacing a placeholder with finished art is a change to that place's `art` path (and the door spots, if the doors moved). The picture still has to be in the build: a pack folder carries only `pack.json`.
+- **The sauna's adult picture.** `adultArt` is optional and the cabin leaves it empty. While the 18+ gate is closed, and while the path is empty, the place shows `art`: the towels-on sauna, a little suggestive and never sexual. While the gate is open (`IntimateExpressions.Active`, the same gate `AvatarInteractionDefinition.Adult` requires) and `adultArt` names a picture, that picture is shown instead. It is local only. The nude picture is not in this repository: add the file on your own PC and set the path there. A path that is set and missing is refused, the same as `art`. The room place cannot have an `adultArt`.
+- **A door** works from either side. `fromSpot` is the clickable rectangle in the `from` place, and `toSpot` is the one in the `to` place. In the cabin room one spot sits on the closed door in the entry, up and to the right, and the other on the closed door at the lower left. Both are above or on the door itself, so a click on the floor still walks.
 - **Who is where.** Opening the room starts both of them in the room place. A left click on a door moves the user and switches the picture. She stays where she is, so he can be in the yard while she is in the room. She is drawn only in her own place. Closing the room puts both back in the room place; the visit is not saved.
 - **The picture** uses the room's clock tint. The lamp, the sun and the activities stay with the room, and they are as they were when he comes back.
 
