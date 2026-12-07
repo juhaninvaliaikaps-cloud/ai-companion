@@ -821,7 +821,12 @@ namespace AICompanion.UI
                     var spans = new List<MemoryCiteSpan>();
                     var visible = MemoryCiteMarkup.Strip(TemperamentClashMarkup.Strip(_filter.Text, out var clash), spans);
                     if (clash != null && !string.Equals(clash.clashId, ClashAllowedId, StringComparison.Ordinal))
+                    {
+                        UnityEngine.Debug.Log("Clash: wrote " + clash.clashId + " but allowed is " + (string.IsNullOrEmpty(ClashAllowedId) ? "(none)" : ClashAllowedId));
                         clash = null;
+                    }
+                    else if (clash != null)
+                        UnityEngine.Debug.Log("Clash: gold " + clash.clashId);
                     // A memory marker nested inside the clash span is not part of its phrase.
                     if (clash != null)
                         clash.phrase = MemoryCiteMarkup.Strip(clash.phrase, null);

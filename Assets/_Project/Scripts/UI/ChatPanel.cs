@@ -641,6 +641,7 @@ namespace AICompanion.UI
                 _exchange.ClashPersonaId = clashPersona;
                 _exchange.ClashTurn = clashTurn;
                 _exchange.ClashAllowedId = clash != null ? clash.Id : string.Empty;
+                Debug.Log("Clash: allowed " + (clash != null ? clash.Id : "(none)") + " turn " + clashTurn);
                 if (clash != null)
                     _exchange.TurnReminder += "\n" + TemperamentClashTurn.Instruction(clash.Id);
             }
