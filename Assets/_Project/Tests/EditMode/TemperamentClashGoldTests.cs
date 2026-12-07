@@ -34,6 +34,17 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void Strip_AcceptsAFullSentenceAsTheGoldPhrase()
+        {
+            var phrase = new string('a', 150);
+            var clean = TemperamentClashMarkup.Strip(
+                "Before [[clash:hints-not-demands]]" + phrase + "[[/clash]] after", out var link);
+            Assert.AreEqual("Before " + phrase + " after", clean);
+            Assert.IsNotNull(link);
+            Assert.AreEqual(phrase, link.phrase);
+        }
+
+        [Test]
         public void Strip_NoMarkerMeansNoGold()
         {
             var clean = TemperamentClashMarkup.Strip("Just a normal line.", out var link);

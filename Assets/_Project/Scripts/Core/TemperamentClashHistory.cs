@@ -192,8 +192,11 @@ namespace AICompanion.Core
         // An id longer than this, or one that crosses a bracket or a line break, is not a header.
         const int MaxHeader = 64;
 
+        // A clash can wrap a full sentence, which is often longer than a memory phrase.
+        const int MaxClashPhraseLength = 600;
+
         // How far past a well-formed header the close tag may be and still make a gold line.
-        const int PhraseWindow = ChatMemoryLink.MaxPhraseLength + 16;
+        const int PhraseWindow = MaxClashPhraseLength + 16;
 
         /// <summary>
         /// Removes every clash marker fragment and returns the first well-formed, approved
@@ -339,7 +342,7 @@ namespace AICompanion.Core
             if (link == null)
             {
                 var clash = TemperamentClashes.ById(body.Substring(idStart, headerEnd - idStart).Trim());
-                if (clash != null && phrase.Length > 0 && phrase.Length <= ChatMemoryLink.MaxPhraseLength
+                if (clash != null && phrase.Length > 0 && phrase.Length <= MaxClashPhraseLength
                     && phrase.IndexOfAny(BadPhrase) < 0)
                 {
                     link = new ChatMemoryLink
