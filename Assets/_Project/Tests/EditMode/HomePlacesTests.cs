@@ -68,6 +68,14 @@ namespace AICompanion.Tests.EditMode
             Assert.IsNotNull(kitchen);
             Assert.AreEqual("kitchen-door", kitchen.id);
             Assert.IsNull(visit.DoorAt("main-room", new Vector2(0.16f, 0.85f)), "the floor beside the lower door still walks");
+            Rect kitchenSpot;
+            Assert.IsTrue(HomeVisit.TrySpot(kitchen, "kitchen", out kitchenSpot));
+            Assert.AreEqual(0.868f, kitchenSpot.x, 0.001f);
+            Assert.AreEqual(0.617f, kitchenSpot.y, 0.001f);
+            Assert.AreEqual(0.083f, kitchenSpot.width, 0.001f);
+            Assert.AreEqual(0.283f, kitchenSpot.height, 0.001f);
+            Assert.AreEqual("kitchen-door", visit.DoorAt("kitchen", kitchenSpot.center).id);
+            Assert.IsNull(visit.DoorAt("kitchen", new Vector2(0.45f, 0.50f)), "the empty kitchen floor is not a door");
         }
 
         [Test]
