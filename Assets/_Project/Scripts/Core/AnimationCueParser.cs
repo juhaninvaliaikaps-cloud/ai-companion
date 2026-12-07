@@ -161,6 +161,51 @@ namespace AICompanion.Core
             return Scan(reply ?? string.Empty, true).Text;
         }
 
+        static readonly Regex LooseHeatLine = new Regex(
+            @"^[ \t]*heat[ \t]*=[ \t]*[""']?(?<value>[a-z0-9]+)[""']?[ \t]*\r?\n?",
+            RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.Compiled);
+
+        /// <summary>
+        /// JUH-170: small models sometimes write a bare heat="hot" line after the reply instead
+        /// of putting it in the animation tag. Strip that whole line and return its heat, so it
+        /// cannot show in chat or silently skip the desire update. Ordinary prose is untouched.
+        /// </summary>
+        public static DesireHeat StripLooseHeat(ref string text)
+        {
+            var heat = DesireHeat.None;
+            if (string.IsNullOrEmpty(text))
+                return heat;
+            text = LooseHeatLine.Replace(text, match =>
+            {
+                if (heat == DesireHeat.None)
+                    heat = DesireHeats.Parse(match.Groups["value"].Value);
+                return string.Empty;
+            });
+            return heat;
+        }
+
+        /// <summary>
+        /// Streaming version: strip complete bare heat lines, and hold an unfinished
+        /// trailing line that could still become one. The held tail is released by the
+        /// caller on flush, where <see cref="StripLooseHeat"/> handles an exact line.
+        /// </summary>
+        public static string HoldLooseHeat(string text, out DesireHeat heat)
+        {
+            heat = DesireHeat.None;
+            if (string.IsNullOrEmpty(text))
+                return string.Empty;
+
+            var cut = text.LastIndexOf('\n');
+            var complete = cut >= 0 ? text.Substring(0, cut + 1) : string.Empty;
+            var tail = cut >= 0 ? text.Substring(cut + 1) : text;
+            heat = StripLooseHeat(ref complete);
+
+            var probe = tail.TrimStart();
+            var couldBeHeat = probe.StartsWith("heat", StringComparison.OrdinalIgnoreCase)
+                || probe.StartsWith("hea", StringComparison.OrdinalIgnoreCase);
+            return couldBeHeat ? complete : complete + tail;
+        }
+
         /// <summary>
         /// Lowercase letters, digits, and underscores only. Anything else is dropped,
         /// so a gesture value can never carry markup into a lookup.
