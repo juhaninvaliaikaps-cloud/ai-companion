@@ -1872,6 +1872,8 @@ namespace AICompanion.NewUI
         void Arrive(string doorId)
         {
             Debug.Log("Her room: place " + _visit.UserPlace + " (door " + doorId + ").");
+            // JUH-303: the yard has its own sounds. The old place fades out and the new one fades in.
+            AmbienceManager.SetPlaceOn(gameObject, HomeAmbience.For(_visit));
             if (_visit.ShownIsRoom)
             {
                 _places?.Hide();
