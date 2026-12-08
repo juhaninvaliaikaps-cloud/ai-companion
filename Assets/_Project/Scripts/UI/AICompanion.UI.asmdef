@@ -3,6 +3,7 @@
     "rootNamespace": "AICompanion.UI",
     "references": [
         "AICompanion.Core",
+        "AICompanion.Audio",
         "AICompanion.AI",
         "AICompanion.AnimationDirector",
         "AICompanion.Memory",

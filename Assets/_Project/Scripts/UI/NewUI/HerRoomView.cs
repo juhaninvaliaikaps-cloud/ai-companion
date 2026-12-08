@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using AICompanion.Audio;
 using AICompanion.Core;
 using AICompanion.Memory;
 using AICompanion.NewUI.Wheel;
@@ -331,12 +332,14 @@ namespace AICompanion.NewUI
             var walk = GetComponent<IWalkRequest>();
             walk?.RequestStop();
             _canvas.gameObject.SetActive(true);
+            AmbienceManager.SetPlaceOn(gameObject, "cabin_main");
         }
 
         public void Close()
         {
             EndPlacing();
             _door.Close();
+            AmbienceManager.SetPlaceOn(gameObject, string.Empty);
         }
 
         bool Build()

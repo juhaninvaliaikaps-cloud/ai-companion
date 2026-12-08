@@ -3,6 +3,7 @@
     "rootNamespace": "AICompanion.Voice",
     "references": [
         "AICompanion.Core",
+        "AICompanion.Audio",
         "AICompanion.AI",
         "com.whisper.unity",
         "UnityEngine.UnityWebRequestModule"
