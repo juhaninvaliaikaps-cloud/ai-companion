@@ -13,5 +13,64 @@ MonoBehaviour:
   m_Name: CabinMain
   m_EditorClassIdentifier:
   placeId: main-room
-  loops: []
-  oneShots: []
+  loops:
+  - clip: {fileID: 8300000, guid: 96776d845f3644ba8d081dbd1254351e, type: 3}
+    volume: 1
+    nature: 0
+  oneShots:
+  - clip: {fileID: 8300000, guid: 76de94919ac44f9baa0a5320842b139c, type: 3}
+    minSeconds: 90
+    maxSeconds: 240
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 1
+    maxPitch: 1
+    nature: 0
+  - clip: {fileID: 8300000, guid: 916c1ede5ef9442387f88b224a515c1c, type: 3}
+    minSeconds: 90
+    maxSeconds: 240
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 1
+    maxPitch: 1
+    nature: 0
+  - clip: {fileID: 8300000, guid: 6c3d741fda674cc8b6f61ca9afe67179, type: 3}
+    minSeconds: 90
+    maxSeconds: 240
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 1
+    maxPitch: 1
+    nature: 0
+  - clip: {fileID: 8300000, guid: b29df02d310f43eba00fd77cdcdee6cb, type: 3}
+    minSeconds: 90
+    maxSeconds: 240
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 1
+    maxPitch: 1
+    nature: 0
+  - clip: {fileID: 8300000, guid: db2110dccbe649efa29cfaf3ca4c0893, type: 3}
+    minSeconds: 90
+    maxSeconds: 240
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 1
+    maxPitch: 1
+    nature: 0
+  - clip: {fileID: 8300000, guid: 89c672e322be491cab5cecbfc26cb5e6, type: 3}
+    minSeconds: 90
+    maxSeconds: 240
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 1
+    maxPitch: 1
+    nature: 0
+  - clip: {fileID: 8300000, guid: 82489ae99df240fe96950d22801c7fae, type: 3}
+    minSeconds: 90
+    maxSeconds: 240
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 1
+    maxPitch: 1
+    nature: 0
