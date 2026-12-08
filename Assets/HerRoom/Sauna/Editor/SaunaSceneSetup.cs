@@ -151,7 +151,7 @@ namespace Happi.Sauna.Editor
 
             var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
-                "steam", "body_underlay", "arm_upper", "arm_fore", "arm_hand"
+                "steam", "shadow", "body_underlay", "arm_upper", "arm_fore", "arm_hand"
             };
             var names = new List<string>();
             var changed = false;
@@ -251,7 +251,7 @@ namespace Happi.Sauna.Editor
 
             foreach (var required in new[]
             {
-                "background", "window_sky", "steam", "body_underlay", "hair", "body_skin", "towel",
+                "background", "window_sky", "shadow", "steam", "body_underlay", "hair", "body_skin", "towel",
                 "arm_upper", "arm_fore", "arm_hand", "head_face"
             })
             {
@@ -617,6 +617,7 @@ namespace Happi.Sauna.Editor
         static string[] InfluenceFor(string layer)
         {
             if (NameIs(layer, "body_skin") || NameIs(layer, "towel") || NameIs(layer, "head_face") || NameIs(layer, "hair")
+                || NameIs(layer, "shadow")
                 || NameIs(layer, "arm_upper") || NameIs(layer, "arm_fore") || NameIs(layer, "arm_hand"))
                 return new[] { "seat", "chest" };
             return Array.Empty<string>();
