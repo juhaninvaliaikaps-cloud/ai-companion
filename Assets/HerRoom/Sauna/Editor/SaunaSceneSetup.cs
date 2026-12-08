@@ -69,7 +69,7 @@ namespace Happi.Sauna.Editor
                 LogSkin(sprites, report);
                 var clip = CreateBreathClip(prefab);
                 var controller = CreateController(clip);
-                var sweat = CreateSweatMaterial();
+                var sweat = CreateSweatMaterial(sprites);
                 var heat = CreateHeatMaterial();
                 var rendererIndex = CreateHeatRenderer(heat, report);
                 CreateScene(prefab, controller, sweat, rendererIndex, report);
@@ -720,10 +720,11 @@ namespace Happi.Sauna.Editor
 
             clip.ClearCurves();
             clip.frameRate = 30f;
-            SetPositionWave(clip, prefab, "chest", 0.055f, 0f);
-            SetPositionWave(clip, prefab, "neck", 0.02f, 0.15f);
-            SetPositionWave(clip, prefab, "head", 0.012f, 0.25f);
-            SetScaleWave(clip, prefab, "chest", 0.012f);
+            // Chest leads by about 45 pixels. Neck and head stay close so the towel, skin and face move as one piece.
+            SetPositionWave(clip, prefab, "chest", 0.45f, 0f);
+            SetPositionWave(clip, prefab, "neck", 0.38f, 0.15f);
+            SetPositionWave(clip, prefab, "head", 0.05f, 0.25f);
+            SetScaleWave(clip, prefab, "chest", 0.02f);
             SetEulerWave(clip, prefab, "neck", 0.5f, 0.2f);
             SetEulerWave(clip, prefab, "head", 0.35f, 0.35f);
             SetEulerWave(clip, prefab, "hair_left", 1.4f, 0.7f);
@@ -807,7 +808,7 @@ namespace Happi.Sauna.Editor
             return controller;
         }
 
-        static Material CreateSweatMaterial()
+        static Material CreateSweatMaterial(Sprite[] sprites)
         {
             var shader = Shader.Find("Happi/SaunaSweat");
             if (shader == null)
@@ -819,8 +820,21 @@ namespace Happi.Sauna.Editor
                 AssetDatabase.CreateAsset(material, SweatMatPath);
             }
             material.shader = shader;
-            material.SetFloat("_Intensity", 0.6f);
-            material.SetFloat("_Speed", 0.12f);
+            material.SetFloat("_Speed", 0.09f);
+            material.SetFloat("_DripPixels", 28f);
+            var body = sprites.FirstOrDefault(item => NameIs(item.name, "body_skin"));
+            if (body != null && body.texture != null && body.texture.width > 0 && body.texture.height > 0)
+            {
+                var rect = body.textureRect;
+                float width = body.texture.width;
+                float height = body.texture.height;
+                material.SetVector("_TexelSize", new Vector4(1f / width, 1f / height, width, height));
+                material.SetVector("_UvRect", new Vector4(
+                    rect.x / width,
+                    rect.y / height,
+                    (rect.x + rect.width) / width,
+                    (rect.y + rect.height) / height));
+            }
             EditorUtility.SetDirty(material);
             return material;
         }
@@ -925,7 +939,7 @@ namespace Happi.Sauna.Editor
 
             foreach (var renderer in character.GetComponentsInChildren<SpriteRenderer>(true))
             {
-                if (NameIs(renderer.gameObject.name, "body_skin") || NameIs(renderer.gameObject.name, "head_face"))
+                if (NameIs(renderer.gameObject.name, "body_skin"))
                     renderer.sharedMaterial = sweat;
             }
 

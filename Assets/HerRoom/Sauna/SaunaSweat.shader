@@ -4,8 +4,10 @@ Shader "Happi/SaunaSweat"
     {
         [PerRendererData] _MainTex ("Sprite", 2D) = "white" {}
         _Color ("Tint", Color) = (1, 1, 1, 1)
-        _Intensity ("Intensity", Range(0, 1.5)) = 0.6
-        _Speed ("Speed", Float) = 0.12
+        _Speed ("Speed", Float) = 0.09
+        _DripPixels ("Drip Pixels", Float) = 28
+        _TexelSize ("Texel Size", Vector) = (0, 0, 0, 0)
+        _UvRect ("Sprite UV Rect", Vector) = (0, 0, 0, 0)
     }
 
     SubShader
@@ -38,8 +40,10 @@ Shader "Happi/SaunaSweat"
             CBUFFER_START(UnityPerMaterial)
                 float4 _MainTex_ST;
                 float4 _Color;
-                float _Intensity;
                 float _Speed;
+                float _DripPixels;
+                float4 _TexelSize;
+                float4 _UvRect;
             CBUFFER_END
 
             struct Attributes
@@ -53,30 +57,61 @@ Shader "Happi/SaunaSweat"
             {
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
-                float2 localXY : TEXCOORD1;
                 float4 color : COLOR;
             };
 
-            float Hash(float2 id)
+            float Luma(float3 color)
             {
-                return frac(sin(dot(id, float2(127.1, 311.7))) * 43758.5453);
+                return dot(color, float3(0.2126, 0.7152, 0.0722));
             }
 
-            // Sized in object units so a drop stays a few pixels wide. Adding time slides it downward.
-            float Droplets(float2 localXY, float time, float spacing, float threshold)
+            // 1 when uv is inside the body sprite, inset so a neighbor tap cannot read another atlas island.
+            float Inside(float2 uv)
             {
-                float2 guv = localXY / spacing;
-                guv.y += time;
-                float2 id = floor(guv);
-                float2 f = frac(guv);
-                float present = step(threshold, Hash(id));
-                float2 center = float2(lerp(0.3, 0.7, Hash(id + 19.2)), 0.62);
-                float2 delta = (f - center) * spacing;
-                float drop = saturate(1.0 - length(delta / float2(0.045, 0.07)));
-                drop = pow(drop, 1.6);
-                float trail = saturate(1.0 - abs(delta.x) / 0.012);
-                trail *= saturate(-delta.y) * saturate(delta.y + 0.16) * 0.65;
-                return (drop + trail) * present;
+                float ready = step(_UvRect.x + 0.00001, _UvRect.z) * step(0.0000001, _TexelSize.y);
+                float2 inset = _TexelSize.xy * 4.0;
+                float2 lo = _UvRect.xy + inset;
+                float2 hi = _UvRect.zw - inset;
+                float inb = step(lo.x, uv.x) * step(uv.x, hi.x) * step(lo.y, uv.y) * step(uv.y, hi.y);
+                return ready * inb;
+            }
+
+            // Narrow bright bead already painted on lit skin. Both sides must be skin, so rims and hair edges stay put.
+            float Spike(float2 uv, out float3 color, out float3 excess)
+            {
+                float4 sampleColor = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
+                float4 left = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv + float2(_TexelSize.x * 3.0, 0));
+                float4 right = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv - float2(_TexelSize.x * 3.0, 0));
+                color = sampleColor.rgb;
+                float3 skin = (left.rgb + right.rgb) * 0.5;
+                excess = max(sampleColor.rgb - skin, 0);
+                float luma = Luma(sampleColor.rgb);
+                float lumaLeft = Luma(left.rgb);
+                float lumaRight = Luma(right.rgb);
+                float sideMin = min(lumaLeft, lumaRight);
+                float sideMax = max(lumaLeft, lumaRight);
+                float white = step(0.01, excess.r) * step(0.01, excess.g) * step(0.008, excess.b);
+                float onSkin = step(0.55, sampleColor.a) * step(0.5, left.a) * step(0.5, right.a);
+                return step(sideMax + 0.04, luma)
+                    * step(0.11, sideMin)
+                    * step(sideMax - sideMin, 0.14)
+                    * step(0.18, luma)
+                    * white
+                    * onSkin;
+            }
+
+            float Drop(float2 uv, out float3 color, out float3 excess)
+            {
+                float spike = Spike(uv, color, excess);
+                float3 unusedColor;
+                float3 unusedExcess;
+                float support = Spike(uv + float2(0, _TexelSize.y), unusedColor, unusedExcess);
+                support = max(support, Spike(uv - float2(0, _TexelSize.y), unusedColor, unusedExcess));
+                support = max(support, Spike(uv + float2(0, _TexelSize.y * 2.0), unusedColor, unusedExcess));
+                support = max(support, Spike(uv - float2(0, _TexelSize.y * 2.0), unusedColor, unusedExcess));
+                spike *= support;
+                excess *= spike;
+                return spike;
             }
 
             Varyings vert(Attributes input)
@@ -84,21 +119,37 @@ Shader "Happi/SaunaSweat"
                 Varyings output;
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 output.uv = TRANSFORM_TEX(input.uv, _MainTex);
-                output.localXY = input.positionOS.xy;
                 output.color = input.color * _Color;
                 return output;
             }
 
             half4 frag(Varyings input) : SV_Target
             {
-                half4 sprite = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv) * input.color;
-                float time = _Time.y * _Speed;
-                float sweat = Droplets(input.localXY, time, 0.42, 0.72);
-                sweat += Droplets(input.localXY + float2(0.19, 0.07), time * 0.7 + 3.0, 0.55, 0.84) * 0.7;
-                float mask = smoothstep(0.2, 0.55, sprite.a);
-                float glint = saturate(sweat) * mask * _Intensity;
-                half3 color = sprite.rgb + glint * half3(1.0, 0.97, 0.94);
-                return half4(color, sprite.a);
+                float4 sprite = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
+                if (Inside(input.uv) < 0.5)
+                    return half4(sprite.rgb * input.color.rgb, sprite.a * input.color.a);
+
+                // One slow pass downward, then the painted bead eases back on so nothing new is added.
+                float cycle = frac(_Time.y * _Speed);
+                float travel = cycle * _DripPixels;
+                float weight = 1.0 - smoothstep(0.82, 0.98, cycle);
+                float2 above = input.uv + float2(0, travel * _TexelSize.y);
+
+                float3 colorHere;
+                float3 excessHere;
+                Drop(input.uv, colorHere, excessHere);
+
+                float3 colorAbove;
+                float3 excessAbove;
+                float3 incoming = 0;
+                if (Inside(above) > 0.5)
+                {
+                    Drop(above, colorAbove, excessAbove);
+                    incoming = excessAbove;
+                }
+
+                float3 rgb = max(colorHere - excessHere * weight + incoming * weight, 0);
+                return half4(rgb * input.color.rgb, sprite.a * input.color.a);
             }
             ENDHLSL
         }
