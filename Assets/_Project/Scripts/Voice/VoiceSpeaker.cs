@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using AICompanion.AI;
+using AICompanion.Audio;
 using AICompanion.Core;
 using UnityEngine;
 
@@ -785,6 +786,7 @@ namespace AICompanion.Voice
             _source.loop = false;
             _source.spatialBlend = 0f;
             _source.dopplerLevel = 0f;
+            AudioRouting.Route(_source, AudioBus.HappiVoice);
         }
 
         struct DecodedClip

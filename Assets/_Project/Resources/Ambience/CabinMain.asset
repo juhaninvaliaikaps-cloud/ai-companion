@@ -1,0 +1,188 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a9c9afaf8af4b829abb96cb723f5fca, type: 3}
+  m_Name: CabinMain
+  m_EditorClassIdentifier:
+  placeId: main-room
+  loops:
+  - clip: {fileID: 8300000, guid: 96776d845f3644ba8d081dbd1254351e, type: 3}
+    volume: 1
+    nature: 0
+  conditionalLoops:
+  - condition: fireplace
+    clips:
+    - {fileID: 8300000, guid: fac215a11256434897ebf664a34ff6a5, type: 3}
+    - {fileID: 8300000, guid: cdc181cd22da4d918502efa36c841829, type: 3}
+    volume: 1
+    nature: 0
+  - condition: thunderstorm
+    clips:
+    - {fileID: 8300000, guid: ed45c9cb689845a398e914c4a1a3ee42, type: 3}
+    - {fileID: 8300000, guid: f63c1b840b6f4303af3f23acaf23089c, type: 3}
+    - {fileID: 8300000, guid: efa095fd1b244e738eeaeee63adb0421, type: 3}
+    - {fileID: 8300000, guid: bc056cf68cc64e5bbd295b75d02e6eab, type: 3}
+    volume: 1
+    nature: 1
+  oneShots:
+  - clip: {fileID: 8300000, guid: 76de94919ac44f9baa0a5320842b139c, type: 3}
+    minSeconds: 90
+    maxSeconds: 240
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 1
+    maxPitch: 1
+    nature: 0
+    condition: 
+    music: 1
+  - clip: {fileID: 8300000, guid: 916c1ede5ef9442387f88b224a515c1c, type: 3}
+    minSeconds: 90
+    maxSeconds: 240
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 1
+    maxPitch: 1
+    nature: 0
+    condition: 
+    music: 1
+  - clip: {fileID: 8300000, guid: 6c3d741fda674cc8b6f61ca9afe67179, type: 3}
+    minSeconds: 90
+    maxSeconds: 240
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 1
+    maxPitch: 1
+    nature: 0
+    condition: 
+    music: 1
+  - clip: {fileID: 8300000, guid: b29df02d310f43eba00fd77cdcdee6cb, type: 3}
+    minSeconds: 90
+    maxSeconds: 240
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 1
+    maxPitch: 1
+    nature: 0
+    condition: 
+    music: 1
+  - clip: {fileID: 8300000, guid: db2110dccbe649efa29cfaf3ca4c0893, type: 3}
+    minSeconds: 90
+    maxSeconds: 240
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 1
+    maxPitch: 1
+    nature: 0
+    condition: 
+    music: 1
+  - clip: {fileID: 8300000, guid: 89c672e322be491cab5cecbfc26cb5e6, type: 3}
+    minSeconds: 90
+    maxSeconds: 240
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 1
+    maxPitch: 1
+    nature: 0
+    condition: 
+    music: 1
+  - clip: {fileID: 8300000, guid: 82489ae99df240fe96950d22801c7fae, type: 3}
+    minSeconds: 90
+    maxSeconds: 240
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 1
+    maxPitch: 1
+    nature: 0
+    condition: 
+    music: 1
+  - clip: {fileID: 8300000, guid: 28cf74f75d0d45e8b6708b42f85af800, type: 3}
+    minSeconds: 60
+    maxSeconds: 180
+    minVolume: 0.6
+    maxVolume: 1
+    minPitch: 0.95
+    maxPitch: 1.05
+    nature: 0
+    condition: fireplace
+    music: 0
+  - clip: {fileID: 8300000, guid: 897fb3d323df4df88db71ac915263a7b, type: 3}
+    minSeconds: 20
+    maxSeconds: 60
+    minVolume: 0.6
+    maxVolume: 1
+    minPitch: 0.9
+    maxPitch: 1.1
+    nature: 1
+    condition: snowstorm
+    music: 0
+  - clip: {fileID: 8300000, guid: e7e1fb303c1e47eeae5b061429df5750, type: 3}
+    minSeconds: 20
+    maxSeconds: 60
+    minVolume: 0.6
+    maxVolume: 1
+    minPitch: 0.9
+    maxPitch: 1.1
+    nature: 1
+    condition: snowstorm
+    music: 0
+  - clip: {fileID: 8300000, guid: 650a88ab5e36467ea7e4b36ba8fcc739, type: 3}
+    minSeconds: 20
+    maxSeconds: 60
+    minVolume: 0.6
+    maxVolume: 1
+    minPitch: 0.9
+    maxPitch: 1.1
+    nature: 1
+    condition: snowstorm
+    music: 0
+  - clip: {fileID: 8300000, guid: 18df291e62ee42d38436b8841f22615e, type: 3}
+    minSeconds: 15
+    maxSeconds: 45
+    minVolume: 0.6
+    maxVolume: 1
+    minPitch: 0.9
+    maxPitch: 1.1
+    nature: 1
+    condition: thaw
+    music: 0
+  - clip: {fileID: 8300000, guid: abd522f2b848444a86831fa711b9cee4, type: 3}
+    minSeconds: 15
+    maxSeconds: 45
+    minVolume: 0.6
+    maxVolume: 1
+    minPitch: 0.9
+    maxPitch: 1.1
+    nature: 1
+    condition: thaw
+    music: 0
+  - clip: {fileID: 8300000, guid: c6366f5350fa4f0d8fe55b846d7341c0, type: 3}
+    minSeconds: 15
+    maxSeconds: 45
+    minVolume: 0.6
+    maxVolume: 1
+    minPitch: 0.9
+    maxPitch: 1.1
+    nature: 1
+    condition: thaw
+    music: 0
+  - clip: {fileID: 8300000, guid: 620c1e0e4958427c9c3bc7989d5cd221, type: 3}
+    minSeconds: 40
+    maxSeconds: 120
+    minVolume: 0.6
+    maxVolume: 1
+    minPitch: 0.9
+    maxPitch: 1.1
+    nature: 1
+    condition: hard-frost
+    music: 0
+  door:
+  - {fileID: 8300000, guid: 8b7d7d997ab44a49929686ffc1eaf6fb, type: 3}
+  - {fileID: 8300000, guid: 8b611e9bc1ad48dfbaef835ae3bd06f5, type: 3}

@@ -675,3 +675,9 @@ The cabin room, the yard, the dressing room, the sauna and the kitchen are place
 - **She and the user.** Opening the room starts both in the cabin room. Stepping through a door moves the user and switches the picture. She stays, so the yard can be empty while she keeps her routine in the room. She is drawn only in the place she is in. Coming back puts him on the free tile nearest the door. Closing the room returns both to the cabin room for the next open. The visit is not saved.
 - **Logs:** the place id and the door id only, for example `Her room: place yard (door cabin-door).`
 - **Tests:** `HomePlacesTests` covers the pack's places and doors, a refused door, adding a place as data, the two of them in different places, arriving on a free tile by the door, the adult picture (used only with the gate open, and missing on the cabin), and the yard's four pictures against the solar clock.
+
+## Sound
+
+Her Room sets `main-room` ambience while it is open and clears it on close. The room tone fades over 2 s. The fire crackle follows the hearth (winter evenings and nights, or a click), and the cabin's active weather event adds rain, wind, drips or a frost crack. The door glyph plays a door sound when it starts to open or close. Place assets, the 2 s crossfade, random one-shots and the mixer groups are described in [AUDIO.md](AUDIO.md).
+
+The places of JUH-300 are on this branch now, but the ambience still follows only the cabin room: `HerRoomView.Open` and `Close` set `main-room`, and walking to the yard or the kitchen leaves the cabin playing. The kitchen, sauna and yard assets exist and are ready; their switch is JUH-303 (#298), which sets the place as the room view arrives at each place.

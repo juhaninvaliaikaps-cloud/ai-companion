@@ -3,6 +3,7 @@
     "rootNamespace": "AICompanion.Settings",
     "references": [
         "AICompanion.Core",
+        "AICompanion.Audio",
         "AICompanion.GameCompanion",
         "AICompanion.AI",
         "AICompanion.Overlay",
