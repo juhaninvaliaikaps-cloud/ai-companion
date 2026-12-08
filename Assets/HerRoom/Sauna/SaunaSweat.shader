@@ -4,8 +4,8 @@ Shader "Happi/SaunaSweat"
     {
         [PerRendererData] _MainTex ("Sprite", 2D) = "white" {}
         _Color ("Tint", Color) = (1, 1, 1, 1)
-        _Speed ("Speed", Float) = 0.09
-        _DripPixels ("Drip Pixels", Float) = 28
+        _Speed ("Speed", Float) = 0.08
+        _DripPixels ("Drip Pixels", Float) = 40
         _TexelSize ("Texel Size", Vector) = (0, 0, 0, 0)
         _UvRect ("Sprite UV Rect", Vector) = (0, 0, 0, 0)
     }
@@ -65,6 +65,11 @@ Shader "Happi/SaunaSweat"
                 return dot(color, float3(0.2126, 0.7152, 0.0722));
             }
 
+            float3 ToGamma(float3 color)
+            {
+                return pow(saturate(color), 0.454545);
+            }
+
             // 1 when uv is inside the body sprite, inset so a neighbor tap cannot read another atlas island.
             float Inside(float2 uv)
             {
@@ -76,28 +81,27 @@ Shader "Happi/SaunaSweat"
                 return ready * inb;
             }
 
-            // Narrow bright bead already painted on lit skin. Both sides must be skin, so rims and hair edges stay put.
+            // Narrow bright bead already painted on lit skin. Measured in gamma, where the beads are visible.
             float Spike(float2 uv, out float3 color, out float3 excess)
             {
                 float4 sampleColor = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
                 float4 left = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv + float2(_TexelSize.x * 3.0, 0));
                 float4 right = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv - float2(_TexelSize.x * 3.0, 0));
                 color = sampleColor.rgb;
-                float3 skin = (left.rgb + right.rgb) * 0.5;
-                excess = max(sampleColor.rgb - skin, 0);
-                float luma = Luma(sampleColor.rgb);
-                float lumaLeft = Luma(left.rgb);
-                float lumaRight = Luma(right.rgb);
-                float sideMin = min(lumaLeft, lumaRight);
-                float sideMax = max(lumaLeft, lumaRight);
-                float white = step(0.01, excess.r) * step(0.01, excess.g) * step(0.008, excess.b);
-                float onSkin = step(0.55, sampleColor.a) * step(0.5, left.a) * step(0.5, right.a);
-                return step(sideMax + 0.04, luma)
-                    * step(0.11, sideMin)
-                    * step(sideMax - sideMin, 0.14)
-                    * step(0.18, luma)
-                    * white
-                    * onSkin;
+                float3 gamma = ToGamma(sampleColor.rgb);
+                float3 gammaLeft = ToGamma(left.rgb);
+                float3 gammaRight = ToGamma(right.rgb);
+                float3 gammaSkin = (gammaLeft + gammaRight) * 0.5;
+                float3 gammaExcess = max(gamma - gammaSkin, 0);
+                excess = max(sampleColor.rgb - (left.rgb + right.rgb) * 0.5, 0);
+                float luma = Luma(gamma);
+                float sideMin = min(Luma(gammaLeft), Luma(gammaRight));
+                float sideMax = max(Luma(gammaLeft), Luma(gammaRight));
+                float white = step(0.012, gammaExcess.r) * step(0.012, gammaExcess.g) * step(0.01, gammaExcess.b);
+                float onSkin = step(0.5, sampleColor.a) * step(0.45, left.a) * step(0.45, right.a);
+                float spike = step(sideMax + 0.045, luma) * step(0.36, sideMin) * step(sideMax - sideMin, 0.22) * step(0.45, luma) * white * onSkin;
+                excess *= spike;
+                return spike;
             }
 
             float Drop(float2 uv, out float3 color, out float3 excess)
