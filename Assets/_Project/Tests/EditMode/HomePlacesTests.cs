@@ -118,6 +118,18 @@ namespace AICompanion.Tests.EditMode
             Assert.IsTrue(HomeVisit.TrySpot(visit.Find("cabin-door"), "yard", out spot));
             var feet = visit.StandUser();
             Assert.Less(feet.y, spot.center.y, "the yard door is at the bottom, so he stands up into the yard");
+            Assert.AreEqual(0.549f, spot.x, 0.001f);
+            Assert.AreEqual(0.826f, spot.y, 0.001f);
+            Assert.AreEqual(0.035f, spot.width, 0.001f);
+            Assert.AreEqual(0.037f, spot.height, 0.001f);
+            Rect sauna;
+            Assert.IsTrue(HomeVisit.TrySpot(visit.Find("sauna-door"), "yard", out sauna));
+            Assert.AreEqual(0.220f, sauna.x, 0.001f);
+            Assert.AreEqual(0.597f, sauna.y, 0.001f);
+            Assert.AreEqual(0.026f, sauna.width, 0.001f);
+            Assert.AreEqual(0.065f, sauna.height, 0.001f);
+            Assert.AreEqual("sauna-door", visit.DoorAt("yard", sauna.center).id);
+            Assert.IsNull(visit.DoorAt("yard", new Vector2(0.50f, 0.45f)), "empty snow is not a door");
 
             var layout = RoomLayout.V2(RoomHobby.Piano);
             Assert.IsNotNull(layout);
