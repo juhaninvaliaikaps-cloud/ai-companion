@@ -105,6 +105,7 @@ namespace AICompanion.NewUI
         float[] _depths;
         int[] _order;
         float _nextLight;
+        RoomDayPart _dayPart = RoomDayPart.Day;
         RectTransform _doorway;
         Image _doorwayImage;
         RectTransform _doorPanel;
@@ -1008,13 +1009,14 @@ namespace AICompanion.NewUI
             }
 
             var light = RoomClock.At(now, sun);
+            _dayPart = RoomClock.Part(now, sun);
             var hour = (float)now.TimeOfDay.TotalHours;
             var lit = LitOn;
             // JUH-259: in the lit look the tint is the ambient light under the lamp and the sun.
             var tint = lit ? RoomLitLights.Ambient(light, hour) : light.Tint;
             for (var i = 0; i < _tinted.Count; i++)
                 _tinted[i].color = tint;
-            _places?.Tint(tint);
+            _places?.Tint(PlaceTint());
             _sky.color = RoomLighting.SkyTint(light.Sky);
             _beam.Set(sun, hour, _layout);
             _fireOn = _hearthOverride ?? (season == RoomSeason.Winter && (hour >= 17f || hour < 6f));
@@ -1886,7 +1888,7 @@ namespace AICompanion.NewUI
             if (_bed != null)
                 _bed.SetOffer(false);
             _playerWalk.Place(_playerWalk.Tile, _playerWalk.Facing);
-            _places?.Show(_visit, _shell.color, _playerArt.Idle[0], _herArt.Idle[0], _content.rect.height * FigureFrame,
+            _places?.Show(_visit, PlaceTint(), _playerArt.Idle[0], _herArt.Idle[0], _content.rect.height * FigureFrame,
                 ShownPicture());
         }
 
@@ -1894,15 +1896,27 @@ namespace AICompanion.NewUI
         {
             if (_places == null || !_places.Active)
                 return;
-            _places.Refresh(_shell.color, _content.rect.height * FigureFrame, ShownPicture());
+            _places.Refresh(PlaceTint(), _content.rect.height * FigureFrame, ShownPicture());
         }
 
-        /// <summary>The shown place's picture. The adult one only while the 18+ gate is open and the pack names it.</summary>
+        /// <summary>The shown place's picture. The adult one only while the 18+ gate is open and the pack names it. A place with day pictures uses the solar part from the last <see cref="Light"/>.</summary>
         string ShownPicture()
         {
             if (_visit == null)
                 return string.Empty;
-            return HomeVisit.Picture(_visit.Place(_visit.UserPlace), IntimateExpressions.Active);
+            return HomeVisit.Picture(_visit.Place(_visit.UserPlace), IntimateExpressions.Active, _dayPart);
+        }
+
+        /// <summary>
+        /// The cabin tint, except for a place whose pictures already include the time of day.
+        /// Those stay white so the clock does not darken them a second time.
+        /// </summary>
+        Color PlaceTint()
+        {
+            if (_visit == null || _visit.ShownIsRoom)
+                return _shell.color;
+            var place = _visit.Place(_visit.UserPlace);
+            return HomeVisit.KeepsOwnLight(place, IntimateExpressions.Active) ? Color.white : _shell.color;
         }
 
         static RoomFacing FacingToward(Vector2 from, Vector2 to)

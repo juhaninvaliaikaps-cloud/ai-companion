@@ -64,20 +64,70 @@ namespace AICompanion.Core
         }
 
         /// <summary>
-        /// The picture for a place. While the 18+ gate is open and <see cref="HomePlace.adultArt"/> is set,
-        /// that path. Otherwise <see cref="HomePlace.art"/>. An empty adult path keeps the ordinary picture
-        /// either way. The gate is <see cref="IntimateExpressions.Active"/>, the one
-        /// <see cref="AvatarInteractionDefinition.Adult"/> requires.
+        /// The picture for a place at day. While the 18+ gate is open and <see cref="HomePlace.adultArt"/>
+        /// is set, that path. Otherwise a place with <see cref="HomePlace.dayPictures"/> uses its day
+        /// picture, and a place without them uses <see cref="HomePlace.art"/>. The gate is
+        /// <see cref="IntimateExpressions.Active"/>, the one <see cref="AvatarInteractionDefinition.Adult"/> requires.
         /// </summary>
         public static string Picture(HomePlace place, bool adultGateOpen)
+        {
+            return Picture(place, adultGateOpen, RoomDayPart.Day);
+        }
+
+        /// <summary>
+        /// The picture for a place at <paramref name="part"/> of the day. An open 18+ gate with
+        /// <see cref="HomePlace.adultArt"/> set still wins. Otherwise a place that names
+        /// <see cref="HomePlace.dayPictures"/> uses that part's picture. A place without them
+        /// keeps <see cref="HomePlace.art"/>.
+        /// </summary>
+        public static string Picture(HomePlace place, bool adultGateOpen, RoomDayPart part)
         {
             if (place == null)
                 return string.Empty;
             var art = place.art != null ? place.art.Trim() : string.Empty;
+            if (adultGateOpen)
+            {
+                var adult = place.adultArt != null ? place.adultArt.Trim() : string.Empty;
+                if (adult.Length > 0)
+                    return adult;
+            }
+
+            var timed = DayPicture(place.dayPictures, part);
+            return timed.Length > 0 ? timed : art;
+        }
+
+        /// <summary>
+        /// True when the shown picture already has its light, so the clock tint must not multiply it.
+        /// An adult picture replaces the time pictures and is tinted like any other single picture.
+        /// </summary>
+        public static bool KeepsOwnLight(HomePlace place, bool adultGateOpen)
+        {
+            if (!HasDayPictures(place != null ? place.dayPictures : null))
+                return false;
             if (!adultGateOpen)
-                return art;
+                return true;
             var adult = place.adultArt != null ? place.adultArt.Trim() : string.Empty;
-            return adult.Length == 0 ? art : adult;
+            return adult.Length == 0;
+        }
+
+        static bool HasDayPictures(HomeDayPictures pictures)
+        {
+            return pictures != null
+                && !string.IsNullOrWhiteSpace(pictures.dawn)
+                && !string.IsNullOrWhiteSpace(pictures.day)
+                && !string.IsNullOrWhiteSpace(pictures.dusk)
+                && !string.IsNullOrWhiteSpace(pictures.night);
+        }
+
+        static string DayPicture(HomeDayPictures pictures, RoomDayPart part)
+        {
+            if (!HasDayPictures(pictures))
+                return string.Empty;
+            var path = part == RoomDayPart.Dawn ? pictures.dawn
+                : part == RoomDayPart.Dusk ? pictures.dusk
+                : part == RoomDayPart.Night ? pictures.night
+                : pictures.day;
+            return path != null ? path.Trim() : string.Empty;
         }
 
         /// <summary>Both start in the room place, or in the first place when the pack has no room place.</summary>

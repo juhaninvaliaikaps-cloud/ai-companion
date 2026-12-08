@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using AICompanion.Core;
@@ -240,6 +241,61 @@ namespace AICompanion.Tests.EditMode
             m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
             m.places[0].adultArt = "HerRoom/places/sauna";
             AssertRefused(m, "pack.json: place 'main-room' is the room, so it has no adultArt");
+        }
+
+        [Test]
+        public void Yard_FollowsTheSolarDay_AndKeepsItsOwnLight()
+        {
+            var pack = Cabin();
+            var yard = pack.Manifest.places[1];
+            var kitchen = pack.Manifest.places[3];
+            Assert.AreEqual("HerRoom/places/yard_dawn", HomeVisit.Picture(yard, false, RoomDayPart.Dawn));
+            Assert.AreEqual("HerRoom/places/yard_day", HomeVisit.Picture(yard, false, RoomDayPart.Day));
+            Assert.AreEqual("HerRoom/places/yard_dusk", HomeVisit.Picture(yard, false, RoomDayPart.Dusk));
+            Assert.AreEqual("HerRoom/places/yard_night", HomeVisit.Picture(yard, false, RoomDayPart.Night));
+            Assert.IsNotNull(Resources.Load<Texture2D>(yard.dayPictures.dawn));
+            Assert.IsNotNull(Resources.Load<Texture2D>(yard.dayPictures.day));
+            Assert.IsNotNull(Resources.Load<Texture2D>(yard.dayPictures.dusk));
+            Assert.IsNotNull(Resources.Load<Texture2D>(yard.dayPictures.night));
+            Assert.IsTrue(HomeVisit.KeepsOwnLight(yard, false));
+            Assert.IsFalse(HomeVisit.KeepsOwnLight(kitchen, false), "the kitchen has one picture, so the clock still tints it");
+            Assert.AreEqual(kitchen.art, HomeVisit.Picture(kitchen, false, RoomDayPart.Night));
+
+            yard.adultArt = "HerRoom/places/kitchen";
+            Assert.AreEqual("HerRoom/places/kitchen", HomeVisit.Picture(yard, true, RoomDayPart.Night), "an adult picture replaces the time pictures");
+            Assert.IsFalse(HomeVisit.KeepsOwnLight(yard, true));
+            Assert.AreEqual("HerRoom/places/yard_night", HomeVisit.Picture(yard, false, RoomDayPart.Night));
+
+            var sun = RoomDaylight.ForDate(new DateTime(2026, 3, 21), 60.17, 24.94, TimeSpan.FromHours(2));
+            Assert.IsTrue(sun.HasSunrise);
+            var rise = (float)sun.SunriseHour;
+            var set = (float)sun.SunsetHour;
+            Assert.Greater(set - rise, 4f, "the equinox at this latitude has a day between the shoulders");
+            Assert.AreEqual(RoomDayPart.Night, RoomClock.PartHour(rise - 2f, sun));
+            Assert.AreEqual(RoomDayPart.Dawn, RoomClock.PartHour(rise - 1f, sun));
+            Assert.AreEqual(RoomDayPart.Dawn, RoomClock.PartHour(rise + 1f, sun));
+            Assert.AreEqual(RoomDayPart.Day, RoomClock.PartHour(rise + 2f, sun));
+            Assert.AreEqual(RoomDayPart.Day, RoomClock.PartHour(set - 2f, sun));
+            Assert.AreEqual(RoomDayPart.Dusk, RoomClock.PartHour(set - 1f, sun));
+            Assert.AreEqual(RoomDayPart.Dusk, RoomClock.PartHour(set + 1f, sun));
+            Assert.AreEqual(RoomDayPart.Night, RoomClock.PartHour(set + 2f, sun));
+
+            var polarNight = new RoomSun { PolarNight = true };
+            var polarDay = new RoomSun { PolarDay = true };
+            Assert.AreEqual(RoomDayPart.Night, RoomClock.PartHour(12f, polarNight));
+            Assert.AreEqual(RoomDayPart.Day, RoomClock.PartHour(3f, polarDay));
+
+            var m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
+            m.places[1].dayPictures.night = string.Empty;
+            AssertRefused(m, "pack.json: place 'yard' dayPictures needs dawn, day, dusk and night");
+
+            m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
+            m.places[1].dayPictures.dusk = "HerRoom/places/not-in-the-build";
+            AssertRefused(m, "pack.json: place 'yard' dusk 'HerRoom/places/not-in-the-build' wasn't found");
+
+            m = JsonUtility.FromJson<HomePackManifest>(File.ReadAllText(Path.Combine(CabinFolder, HomePacks.ManifestName)));
+            m.places[0].dayPictures = m.places[1].dayPictures;
+            AssertRefused(m, "pack.json: place 'main-room' is the room, so it has no dayPictures");
         }
 
         [Test]

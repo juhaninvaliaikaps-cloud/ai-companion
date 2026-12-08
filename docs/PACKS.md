@@ -35,7 +35,7 @@ The cabin, pack #1, is the reference: [`Assets/StreamingAssets/Packs/lapland-cab
 | `description` | The card text on her profile. | Required, at most 400 characters. |
 | `home` | The home as a phrase after "at". | Required. `"the cabin in Lapland"` shows as "Living with you at the cabin in Lapland". |
 | `where` | The "where you live" lines, in the second person. The chat prompt carries these. | At least one line. Each line at most 240 characters, and **90 words in all**, so the block fits the local model. |
-| `places` | The home's places, each `{ "id", "name", "art", "adultArt" }`. | At least one. Ids are unique and use the same characters as `id`. `art` is a Resources path without the extension. Empty, or the same as `room.layout`, means this place is the pack's room (one place only). Any other path is that place's picture, and it must be in the build. `adultArt` is optional and empty by default: a second picture, used only while the 18+ gate is open. The room place cannot have one. A path that is set must be in the build. |
+| `places` | The home's places, each `{ "id", "name", "art", "adultArt", "dayPictures" }`. | At least one. Ids are unique and use the same characters as `id`. `art` is a Resources path without the extension. Empty, or the same as `room.layout`, means this place is the pack's room (one place only). Any other path is that place's picture, and it must be in the build. `adultArt` is optional and empty by default: a second picture, used only while the 18+ gate is open. The room place cannot have one. A path that is set must be in the build. `dayPictures` is optional: `{ "dawn", "day", "dusk", "night" }`, all four or none. The room place cannot have them. |
 | `doors` | Doors between places, each `{ "id", "from", "to", "fromSpot", "toSpot" }`. | Optional. Ids are unique. `from` and `to` are two different place ids. Each spot is `x, y, width, height` as fractions of that place's picture (x to the right, y down), inside the picture. See More places. |
 | `rhythm` | The home's day, each `{ "from": "07:00", "to": "09:00", "text" }`. | Times are `HH:mm`, and a stretch may run past midnight. Checked now, read from phase 3 (life in the home). |
 | `room` | Which room the home uses: `{ "layout", "catalog" }`, as Resources paths without the extension. | Both must exist in the build: the art ships in the base build, not in the pack folder (see Ownership). The cabin uses today's Her Room: `HerRoom/v2/room_shell` and `HerRoom/v2/room_catalog`. |
@@ -160,7 +160,9 @@ A home can have more than one place, linked by doors. The cabin is the reference
 ```json
 "places": [
   { "id": "main-room", "name": "the cabin's main room", "art": "HerRoom/v2/room_shell" },
-  { "id": "yard", "name": "the yard", "art": "HerRoom/places/yard" },
+  { "id": "yard", "name": "the yard", "art": "HerRoom/places/yard_day",
+    "dayPictures": { "dawn": "HerRoom/places/yard_dawn", "day": "HerRoom/places/yard_day",
+      "dusk": "HerRoom/places/yard_dusk", "night": "HerRoom/places/yard_night" } },
   { "id": "sauna", "name": "the sauna", "art": "HerRoom/places/sauna" },
   { "id": "kitchen", "name": "the kitchen", "art": "HerRoom/places/kitchen" },
   { "id": "dressing-room", "name": "the dressing room", "art": "HerRoom/places/dressing-room" }
@@ -182,7 +184,7 @@ A home can have more than one place, linked by doors. The cabin is the reference
 - **The sauna's adult picture.** `adultArt` is optional and the cabin leaves it empty. While the 18+ gate is closed, and while the path is empty, the place shows `art`, the approved sauna. While the gate is open (`IntimateExpressions.Active`, the same gate `AvatarInteractionDefinition.Adult` requires) and `adultArt` names a picture, that picture is shown instead. It is local only. The nude picture is not in this repository: add the file on your own PC and set the path there. A path that is set and missing is refused, the same as `art`. The room place cannot have an `adultArt`.
 - **A door** works from either side. `fromSpot` is the clickable rectangle in the `from` place, and `toSpot` is the one in the `to` place. In the cabin room one spot sits on the closed door in the entry, up and to the right, and the other on the closed door at the lower left. Both are above or on the door itself, so a click on the floor still walks.
 - **Who is where.** Opening the room starts both of them in the room place. A left click on a door moves the user and switches the picture. She stays where she is, so he can be in the yard while she is in the room. She is drawn only in her own place. Closing the room puts both back in the room place; the visit is not saved.
-- **The picture** uses the room's clock tint. The lamp, the sun and the activities stay with the room, and they are as they were when he comes back.
+- **The picture** uses the room's clock tint, unless the place names `dayPictures`. Those four pictures already include dawn, day, dusk and night, so the yard is drawn at full colour and the clock does not tint it again. The part of the day is the cabin's solar clock: dawn is the 1.5 hours either side of sunrise, dusk the 1.5 hours either side of sunset, day is the stretch between, and the rest is night. Polar day is the day picture. Polar night is the night picture. The dressing room, the sauna and the kitchen have one picture each, so they still take the clock tint. The lamp, the sun and the activities stay with the room, and they are as they were when he comes back.
 
 A pack with no `doors`, and places that have no `art`, still loads. That is a phase 1 pack.
 
