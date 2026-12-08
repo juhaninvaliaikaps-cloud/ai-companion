@@ -727,6 +727,14 @@ namespace Happi.Sauna.Editor
             }
         }
 
+        static float Smooth01(float from, float to, float value)
+        {
+            if (Mathf.Approximately(from, to))
+                return 0f;
+            var t = Mathf.Clamp01((value - from) / (to - from));
+            return t * t * (3f - 2f * t);
+        }
+
         // PSD y grows downward. Full chest rise at the upper chest, half at the head, zero at the hips and hands.
         static BoneWeight SharedBreathWeight(float psdY)
         {
