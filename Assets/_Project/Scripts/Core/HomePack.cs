@@ -88,6 +88,23 @@ namespace AICompanion.Core
         /// <see cref="art"/> is used either way. The picture stays off the shared pack.
         /// </summary>
         public string adultArt = string.Empty;
+
+        /// <summary>
+        /// Optional dawn, day, dusk and night pictures. When all four are set, the place shows
+        /// the one for the current part of the day and is not tinted again: the pictures already
+        /// have their light. Empty means <see cref="art"/> is used and the clock tint applies.
+        /// </summary>
+        public HomeDayPictures dayPictures;
+    }
+
+    /// <summary>Four pictures of one place, one for each part of the day. Paths are Resources paths without the extension.</summary>
+    [Serializable]
+    public sealed class HomeDayPictures
+    {
+        public string dawn = string.Empty;
+        public string day = string.Empty;
+        public string dusk = string.Empty;
+        public string night = string.Empty;
     }
 
     /// <summary>
@@ -483,7 +500,44 @@ namespace AICompanion.Core
 
                 if (!usesRoom && adult.Length > 0 && resourceExists != null && !resourceExists(adult))
                     problem("place '" + place.id + "' adultArt '" + adult + "' wasn't found");
+
+                CheckDayPictures(place, usesRoom, resourceExists, problem);
             }
+        }
+
+        static void CheckDayPictures(HomePlace place, bool usesRoom, Func<string, bool> resourceExists, Action<string> problem)
+        {
+            var pictures = place.dayPictures;
+            if (pictures == null)
+                return;
+            var dawn = pictures.dawn != null ? pictures.dawn.Trim() : string.Empty;
+            var day = pictures.day != null ? pictures.day.Trim() : string.Empty;
+            var dusk = pictures.dusk != null ? pictures.dusk.Trim() : string.Empty;
+            var night = pictures.night != null ? pictures.night.Trim() : string.Empty;
+            if (dawn.Length == 0 && day.Length == 0 && dusk.Length == 0 && night.Length == 0)
+                return;
+            if (usesRoom)
+            {
+                problem("place '" + place.id + "' is the room, so it has no dayPictures");
+                return;
+            }
+
+            if (dawn.Length == 0 || day.Length == 0 || dusk.Length == 0 || night.Length == 0)
+            {
+                problem("place '" + place.id + "' dayPictures needs dawn, day, dusk and night");
+                return;
+            }
+
+            CheckDayPicture(place.id, "dawn", dawn, resourceExists, problem);
+            CheckDayPicture(place.id, "day", day, resourceExists, problem);
+            CheckDayPicture(place.id, "dusk", dusk, resourceExists, problem);
+            CheckDayPicture(place.id, "night", night, resourceExists, problem);
+        }
+
+        static void CheckDayPicture(string placeId, string part, string path, Func<string, bool> resourceExists, Action<string> problem)
+        {
+            if (resourceExists != null && !resourceExists(path))
+                problem("place '" + placeId + "' " + part + " '" + path + "' wasn't found");
         }
 
         static void CheckDoors(HomePackManifest m, Action<string> problem)

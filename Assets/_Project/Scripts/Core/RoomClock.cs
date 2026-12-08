@@ -3,6 +3,19 @@ using UnityEngine;
 
 namespace AICompanion.Core
 {
+    /// <summary>
+    /// The four parts of the day a place can paint itself. The shoulders match
+    /// <see cref="RoomClock"/>: 1.5 hours either side of sunrise is dawn, 1.5 hours
+    /// either side of sunset is dusk, the stretch between is day, and the rest is night.
+    /// </summary>
+    public enum RoomDayPart
+    {
+        Night,
+        Dawn,
+        Day,
+        Dusk,
+    }
+
     /// <summary>The light in her room at one moment.</summary>
     public struct RoomLight
     {
@@ -86,6 +99,70 @@ namespace AICompanion.Core
         public static RoomLight At(DateTime localTime, RoomSun sun)
         {
             return AtHour((float)localTime.TimeOfDay.TotalHours, sun);
+        }
+
+        /// <summary>
+        /// Which picture matches this moment, on the same solar interval as <see cref="At(DateTime, RoomSun)"/>.
+        /// Polar day is day. Polar night is night.
+        /// </summary>
+        public static RoomDayPart Part(DateTime localTime, RoomSun sun)
+        {
+            return PartHour((float)localTime.TimeOfDay.TotalHours, sun);
+        }
+
+        public static RoomDayPart PartHour(float hour, RoomSun sun)
+        {
+            hour = Mathf.Repeat(hour, 24f);
+            if (sun.PolarDay)
+                return RoomDayPart.Day;
+            if (sun.PolarNight)
+                return RoomDayPart.Night;
+
+            for (var offset = -1; offset <= 1; offset++)
+            {
+                var span = SpanFor(sun, offset);
+                if (!span.HasSunrise)
+                    continue;
+                if (hour < span.Rise || hour > span.Set)
+                    continue;
+                return PartInSpan(hour, (float)span.Rise, (float)span.Set);
+            }
+
+            var bestDistance = float.MaxValue;
+            var best = RoomDayPart.Night;
+            for (var offset = -1; offset <= 1; offset++)
+            {
+                var span = SpanFor(sun, offset);
+                if (!span.HasSunrise)
+                    continue;
+                var dawn = span.Rise - 1.5d;
+                var night = span.Set + 1.5d;
+                if (hour < dawn || hour > night)
+                    continue;
+                var distance = (float)Math.Min(Math.Abs(hour - span.Rise), Math.Abs(hour - span.Set));
+                if (distance >= bestDistance)
+                    continue;
+                bestDistance = distance;
+                best = PartInSpan(hour, (float)span.Rise, (float)span.Set);
+            }
+
+            return best;
+        }
+
+        static RoomDayPart PartInSpan(float hour, float sunrise, float sunset)
+        {
+            var dayStart = sunrise + 1.5f;
+            var dayEnd = Mathf.Max(dayStart, sunset - 1.5f);
+            var night = sunset + 1.5f;
+            if (hour < sunrise - 1.5f)
+                return RoomDayPart.Night;
+            if (hour < dayStart)
+                return RoomDayPart.Dawn;
+            if (hour < dayEnd)
+                return RoomDayPart.Day;
+            if (hour < night)
+                return RoomDayPart.Dusk;
+            return RoomDayPart.Night;
         }
 
         public static RoomLight AtHour(float hour, RoomSun sun)

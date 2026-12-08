@@ -19,7 +19,13 @@
     {
       "id": "yard",
       "name": "the yard",
-      "art": "HerRoom/places/yard"
+      "art": "HerRoom/places/yard_day",
+      "dayPictures": {
+        "dawn": "HerRoom/places/yard_dawn",
+        "day": "HerRoom/places/yard_day",
+        "dusk": "HerRoom/places/yard_dusk",
+        "night": "HerRoom/places/yard_night"
+      }
     },
     {
       "id": "sauna",
