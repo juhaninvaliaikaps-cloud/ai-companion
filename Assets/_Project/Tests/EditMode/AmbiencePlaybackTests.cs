@@ -146,6 +146,37 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void Music_FirstPhraseIsDueAfterTheFadeThenUsesTheLongGap()
+        {
+            var playback = new AmbiencePlayback(new ZeroRandom());
+            var clip = AudioClip.Create("piano", 16, 1, 44100, false);
+            var place = Place("main-room");
+            place.oneShots = new[]
+            {
+                new PlaceAmbience.OneShot
+                {
+                    clip = clip,
+                    minSeconds = 90f,
+                    maxSeconds = 240f,
+                    music = true,
+                    minPitch = 1f,
+                    maxPitch = 1f,
+                },
+            };
+            playback.SetPlace(place, 10f);
+
+            PlaceAmbience.OneShot shot;
+            float volume;
+            float pitch;
+            Assert.AreEqual(12f, playback.NextShotAt, 0.0001f);
+            Assert.IsFalse(playback.TryTakeOneShot(11.9f, out shot, out volume, out pitch));
+            Assert.IsTrue(playback.TryTakeOneShot(12f, out shot, out volume, out pitch));
+            Assert.AreSame(clip, shot.clip);
+            Assert.AreEqual(1f, pitch, 0.0001f);
+            Assert.AreEqual(102f, playback.NextShotAt, 0.0001f);
+        }
+
+        [Test]
         public void ConditionalLayer_FadesInAndOutOverTwoSeconds()
         {
             var playback = new AmbiencePlayback(new FixedRandom());

@@ -53,6 +53,7 @@ namespace AICompanion.Audio
         float _nextShot = float.PositiveInfinity;
         int _gateCount;
         int _clockCount;
+        bool _musicIntro;
 
         public AmbiencePlayback(IAmbienceRandom random = null)
         {
@@ -67,6 +68,10 @@ namespace AICompanion.Audio
         {
             if (ReferenceEquals(place, _current))
                 return;
+
+            // A new visit should hear the first piano or guitar phrase with the fade-in.
+            // The 90-240 s gap is the wait after a phrase, not the wait before any phrase.
+            _musicIntro = true;
 
             // Reopening the place that is still fading out reverses the crossfade instead
             // of snapping it back to full volume or restarting its loop.
@@ -279,6 +284,13 @@ namespace AICompanion.Audio
             if (candidate == null)
             {
                 _nextShot = float.PositiveInfinity;
+                return;
+            }
+
+            if (chosen == null && candidate.music && _musicIntro)
+            {
+                _musicIntro = false;
+                _nextShot = now + CrossfadeSeconds;
                 return;
             }
 
