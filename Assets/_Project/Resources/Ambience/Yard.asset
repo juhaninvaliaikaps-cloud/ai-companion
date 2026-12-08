@@ -13,5 +13,108 @@ MonoBehaviour:
   m_Name: Yard
   m_EditorClassIdentifier:
   placeId: yard
-  loops: []
-  oneShots: []
+  loops:
+  - clip: {fileID: 8300000, guid: 5d319a2877324c4dafeaee267b0e8e0e, type: 3}
+    volume: 0.6
+    nature: 1
+  conditionalLoops:
+  - condition: snowstorm
+    clips:
+    - {fileID: 8300000, guid: fffcdba1456845758982554a7b4a2725, type: 3}
+    - {fileID: 8300000, guid: 432717b9fcf64e139059b0bf72417597, type: 3}
+    - {fileID: 8300000, guid: ff65126af5ef427692586384d51372f0, type: 3}
+    - {fileID: 8300000, guid: db6573a5e3ce4933955d774918279e65, type: 3}
+    volume: 0.9
+    nature: 1
+  oneShots:
+  - clip: {fileID: 8300000, guid: ddd9b16645d6463a988a4e419d6bec60, type: 3}
+    minSeconds: 40
+    maxSeconds: 120
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 0.95
+    maxPitch: 1.05
+    nature: 1
+    condition: 
+    music: 0
+  - clip: {fileID: 8300000, guid: 6076fc136edf40bd8bf079e4e8487105, type: 3}
+    minSeconds: 40
+    maxSeconds: 120
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 0.95
+    maxPitch: 1.05
+    nature: 1
+    condition: 
+    music: 0
+  - clip: {fileID: 8300000, guid: 9548d692def94f0e819680241e069d58, type: 3}
+    minSeconds: 40
+    maxSeconds: 120
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 0.95
+    maxPitch: 1.05
+    nature: 1
+    condition: 
+    music: 0
+  - clip: {fileID: 8300000, guid: 37346ce6a322444a91a5ec821a07d437, type: 3}
+    minSeconds: 40
+    maxSeconds: 120
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 0.95
+    maxPitch: 1.05
+    nature: 1
+    condition: 
+    music: 0
+  - clip: {fileID: 8300000, guid: 67f59a341bff435cb85c7f36c7e8c68c, type: 3}
+    minSeconds: 45
+    maxSeconds: 150
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 0.95
+    maxPitch: 1.05
+    nature: 1
+    condition: 
+    music: 0
+  - clip: {fileID: 8300000, guid: 8506a01d495944ec9bcb87102af0b13a, type: 3}
+    minSeconds: 45
+    maxSeconds: 150
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 0.95
+    maxPitch: 1.05
+    nature: 1
+    condition: 
+    music: 0
+  - clip: {fileID: 8300000, guid: 2bffd1ec0b044bf18a8dd0086a1ce600, type: 3}
+    minSeconds: 45
+    maxSeconds: 150
+    minVolume: 0.5
+    maxVolume: 0.8
+    minPitch: 0.95
+    maxPitch: 1.05
+    nature: 1
+    condition: 
+    music: 0
+  - clip: {fileID: 8300000, guid: 6835941c7e1c4fcdb1dd43efca7f92e9, type: 3}
+    minSeconds: 90
+    maxSeconds: 300
+    minVolume: 0.4
+    maxVolume: 0.7
+    minPitch: 0.9
+    maxPitch: 1.1
+    nature: 1
+    condition: 
+    music: 0
+  - clip: {fileID: 8300000, guid: 7e218405c3ed482a8f5f1f91e718c236, type: 3}
+    minSeconds: 90
+    maxSeconds: 300
+    minVolume: 0.4
+    maxVolume: 0.7
+    minPitch: 0.9
+    maxPitch: 1.1
+    nature: 1
+    condition: 
+    music: 0
+  door: []
