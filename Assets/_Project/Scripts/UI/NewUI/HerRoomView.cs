@@ -323,7 +323,7 @@ namespace AICompanion.NewUI
                 LoadWallpaper();
             }
 
-            _door.Open();
+            var doorMoved = _door.Open();
             _nextLight = 0f;
             HerRoomNow.IsOpen = true;
             if (!_holdFigures)
@@ -333,13 +333,17 @@ namespace AICompanion.NewUI
             walk?.RequestStop();
             _canvas.gameObject.SetActive(true);
             AmbienceManager.SetPlaceOn(gameObject, "main-room");
+            if (doorMoved)
+                AmbienceManager.PlayDoorOn(gameObject);
         }
 
         public void Close()
         {
             EndPlacing();
-            _door.Close();
+            var doorMoved = _door.Close();
             AmbienceManager.SetPlaceOn(gameObject, string.Empty);
+            if (doorMoved)
+                AmbienceManager.PlayDoorOn(gameObject);
         }
 
         bool Build()
@@ -1007,6 +1011,7 @@ namespace AICompanion.NewUI
             _beam.Set(sun, hour, _layout);
             _fireOn = _hearthOverride ?? (season == RoomSeason.Winter && (hour >= 17f || hour < 6f));
             _fireplace?.Set(_fireOn);
+            AmbienceManager.SetConditionOn(gameObject, AmbienceManager.FireplaceCondition, _fireOn);
             UpdateHearth();
 
             if (lit)
