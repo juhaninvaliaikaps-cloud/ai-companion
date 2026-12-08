@@ -33,16 +33,18 @@ namespace AICompanion.Tests.EditMode
         {
             var pack = Cabin();
             var m = pack.Manifest;
-            Assert.AreEqual(4, m.places.Length);
+            Assert.AreEqual(5, m.places.Length);
             Assert.AreEqual("main-room", m.places[0].id);
             Assert.AreEqual("HerRoom/v2/room_shell", m.places[0].art);
             Assert.AreEqual("yard", m.places[1].id);
             Assert.AreEqual("sauna", m.places[2].id);
             Assert.AreEqual("kitchen", m.places[3].id);
+            Assert.AreEqual("dressing-room", m.places[4].id);
+            Assert.IsNotNull(Resources.Load<Texture2D>(m.places[4].art));
             Assert.IsNotNull(Resources.Load<Texture2D>(m.places[1].art));
             Assert.IsNotNull(Resources.Load<Texture2D>(m.places[2].art));
             Assert.IsNotNull(Resources.Load<Texture2D>(m.places[3].art));
-            Assert.AreEqual(3, m.doors.Length);
+            Assert.AreEqual(4, m.doors.Length);
             Assert.IsTrue(string.IsNullOrEmpty(m.places[2].adultArt), "the sauna ships with no adult picture");
             Assert.AreEqual("main-room", HomeVisit.RoomPlace(pack));
 
@@ -87,6 +89,10 @@ namespace AICompanion.Tests.EditMode
             Assert.AreEqual("main-room", visit.HerPlace, "she stays where she was");
             Assert.IsFalse(visit.ShownIsRoom);
 
+            Assert.IsTrue(visit.MoveUser("dressing-door"));
+            Assert.AreEqual("dressing-room", visit.UserPlace);
+            Assert.AreEqual("main-room", visit.HerPlace);
+
             Assert.IsTrue(visit.MoveUser("sauna-door"));
             Assert.AreEqual("sauna", visit.UserPlace);
             Assert.AreEqual("main-room", visit.HerPlace);
@@ -99,7 +105,7 @@ namespace AICompanion.Tests.EditMode
             Assert.AreEqual("sauna", visit.UserPlace, "he stays in the sauna");
 
             Assert.IsTrue(visit.MoveUser("sauna-door"));
-            Assert.AreEqual("yard", visit.UserPlace);
+            Assert.AreEqual("dressing-room", visit.UserPlace);
             Assert.AreEqual("yard", visit.HerPlace);
 
             visit.Reset();
@@ -122,14 +128,36 @@ namespace AICompanion.Tests.EditMode
             Assert.AreEqual(0.826f, spot.y, 0.001f);
             Assert.AreEqual(0.035f, spot.width, 0.001f);
             Assert.AreEqual(0.037f, spot.height, 0.001f);
-            Rect sauna;
-            Assert.IsTrue(HomeVisit.TrySpot(visit.Find("sauna-door"), "yard", out sauna));
-            Assert.AreEqual(0.220f, sauna.x, 0.001f);
-            Assert.AreEqual(0.597f, sauna.y, 0.001f);
-            Assert.AreEqual(0.026f, sauna.width, 0.001f);
-            Assert.AreEqual(0.065f, sauna.height, 0.001f);
-            Assert.AreEqual("sauna-door", visit.DoorAt("yard", sauna.center).id);
+            Rect dressing;
+            Assert.IsTrue(HomeVisit.TrySpot(visit.Find("dressing-door"), "yard", out dressing));
+            Assert.AreEqual(0.220f, dressing.x, 0.001f);
+            Assert.AreEqual(0.597f, dressing.y, 0.001f);
+            Assert.AreEqual(0.026f, dressing.width, 0.001f);
+            Assert.AreEqual(0.065f, dressing.height, 0.001f);
+            Assert.AreEqual("dressing-door", visit.DoorAt("yard", dressing.center).id);
             Assert.IsNull(visit.DoorAt("yard", new Vector2(0.50f, 0.45f)), "empty snow is not a door");
+
+            Rect toYard;
+            Assert.IsTrue(HomeVisit.TrySpot(visit.Find("dressing-door"), "dressing-room", out toYard));
+            Assert.AreEqual(0.052f, toYard.x, 0.001f);
+            Assert.AreEqual(0.315f, toYard.y, 0.001f);
+            Assert.AreEqual(0.083f, toYard.width, 0.001f);
+            Assert.AreEqual(0.285f, toYard.height, 0.001f);
+            Rect toSauna;
+            Assert.IsTrue(HomeVisit.TrySpot(visit.Find("sauna-door"), "dressing-room", out toSauna));
+            Assert.AreEqual(0.450f, toSauna.x, 0.001f);
+            Assert.AreEqual(0.831f, toSauna.y, 0.001f);
+            Assert.AreEqual(0.177f, toSauna.width, 0.001f);
+            Assert.AreEqual(0.123f, toSauna.height, 0.001f);
+            Assert.IsNull(visit.DoorAt("dressing-room", new Vector2(0.55f, 0.50f)), "the empty dressing-room floor is not a door");
+
+            Rect saunaDoor;
+            Assert.IsTrue(HomeVisit.TrySpot(visit.Find("sauna-door"), "sauna", out saunaDoor));
+            Assert.AreEqual(0.458f, saunaDoor.x, 0.001f);
+            Assert.AreEqual(0.023f, saunaDoor.y, 0.001f);
+            Assert.AreEqual(0.273f, saunaDoor.width, 0.001f);
+            Assert.AreEqual(0.134f, saunaDoor.height, 0.001f);
+            Assert.IsNull(visit.DoorAt("sauna", new Vector2(0.35f, 0.55f)), "the empty sauna floor is not a door");
 
             var layout = RoomLayout.V2(RoomHobby.Piano);
             Assert.IsNotNull(layout);

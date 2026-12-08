@@ -35,10 +35,15 @@ namespace AICompanion.NewUI
 
         public void Build(RectTransform content)
         {
-            _shell = Raw(content, "Place", Texture2D.whiteTexture, true);
+            // The bars beside a portrait picture swallow clicks, so they do not fall through to the room.
+            var bars = Raw(content, "Place", Texture2D.whiteTexture, true);
+            HappiUiKit.Stretch(bars.rectTransform, 0f, 0f, 0f, 0f);
+            bars.color = new Color(0.10f, 0.07f, 0.05f, 1f);
+            _root = bars.gameObject;
+
+            _shell = Raw(bars.transform, "Picture", Texture2D.whiteTexture, true);
             HappiUiKit.Stretch(_shell.rectTransform, 0f, 0f, 0f, 0f);
             _shell.gameObject.AddComponent<HerRoomInput>().Pressed = OnPressed;
-            _root = _shell.gameObject;
 
             var caption = HappiUiKit.Text(_shell.transform, "Place name", string.Empty, 18f,
                 new Color(0.98f, 0.95f, 0.9f), TextAlignmentOptions.Center, true);
@@ -74,6 +79,7 @@ namespace AICompanion.NewUI
             _root.transform.SetAsLastSibling();
             _shownArt = artPath ?? string.Empty;
             _shell.texture = Load(_shownArt);
+            Fit(_shell.texture);
             _shell.color = tint;
             var place = visit.Place(visit.UserPlace);
             _caption.text = place != null ? place.name : string.Empty;
@@ -100,6 +106,7 @@ namespace AICompanion.NewUI
             {
                 _shownArt = artPath;
                 _shell.texture = Load(_shownArt);
+                Fit(_shell.texture);
             }
             if (Mathf.Abs(_frame - frame) < 0.5f)
                 return;
@@ -112,6 +119,32 @@ namespace AICompanion.NewUI
         {
             if (Active)
                 _shell.color = tint;
+        }
+
+        /// <summary>
+        /// A portrait picture keeps its shape inside the wide room. Landscape pictures stay stretched,
+        /// as the yard and the kitchen already are. Door spots stay fractions of the picture.
+        /// </summary>
+        void Fit(Texture texture)
+        {
+            var rect = _shell.rectTransform;
+            if (texture == null || texture.width <= 0 || texture.height <= 0 || texture.width >= texture.height)
+            {
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.offsetMin = Vector2.zero;
+                rect.offsetMax = Vector2.zero;
+                return;
+            }
+
+            var frame = (float)RoomLayout.V2Width / RoomLayout.V2Height;
+            var picture = (float)texture.width / texture.height;
+            var width = picture / frame;
+            var pad = (1f - width) * 0.5f;
+            rect.anchorMin = new Vector2(pad, 0f);
+            rect.anchorMax = new Vector2(1f - pad, 1f);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
         }
 
         void OnPressed(PointerEventData eventData)

@@ -155,28 +155,31 @@ All of this is optional: a pack without these fields works as in phases 1 and 2.
 
 ## More places (phase 4)
 
-A home can have more than one place, linked by doors. The cabin is the reference: its main room is today's Her Room, and it also has a yard, a sauna and a kitchen.
+A home can have more than one place, linked by doors. The cabin is the reference: its main room is today's Her Room, and it also has a yard, a dressing room, a sauna and a kitchen.
 
 ```json
 "places": [
   { "id": "main-room", "name": "the cabin's main room", "art": "HerRoom/v2/room_shell" },
   { "id": "yard", "name": "the yard", "art": "HerRoom/places/yard" },
   { "id": "sauna", "name": "the sauna", "art": "HerRoom/places/sauna" },
-  { "id": "kitchen", "name": "the kitchen", "art": "HerRoom/places/kitchen" }
+  { "id": "kitchen", "name": "the kitchen", "art": "HerRoom/places/kitchen" },
+  { "id": "dressing-room", "name": "the dressing room", "art": "HerRoom/places/dressing-room" }
 ],
 "doors": [
   { "id": "cabin-door", "from": "main-room", "to": "yard",
     "fromSpot": [0.780, 0.072, 0.074, 0.168], "toSpot": [0.549, 0.826, 0.035, 0.037] },
-  { "id": "sauna-door", "from": "yard", "to": "sauna",
-    "fromSpot": [0.220, 0.597, 0.026, 0.065], "toSpot": [0.400, 0.780, 0.200, 0.160] },
+  { "id": "dressing-door", "from": "yard", "to": "dressing-room",
+    "fromSpot": [0.220, 0.597, 0.026, 0.065], "toSpot": [0.052, 0.315, 0.083, 0.285] },
+  { "id": "sauna-door", "from": "dressing-room", "to": "sauna",
+    "fromSpot": [0.450, 0.831, 0.177, 0.123], "toSpot": [0.458, 0.023, 0.273, 0.134] },
   { "id": "kitchen-door", "from": "main-room", "to": "kitchen",
     "fromSpot": [0.058, 0.789, 0.023, 0.107], "toSpot": [0.868, 0.617, 0.083, 0.283] }
 ]
 ```
 
 - **The room place** is the one whose `art` is empty or equal to `room.layout`. The existing room draws it: walking, the desktop door, the clock tint, the lighting and the activities. Only one place can be the room.
-- **Any other place** is its picture. The sauna still ships as a flat placeholder. The yard uses the approved winter shell, and the kitchen uses its approved shell (`Resources/HerRoom/places/`). Replacing a picture is a change to that place's `art` path (and the door spots, if the doors moved). The picture still has to be in the build: a pack folder carries only `pack.json`.
-- **The sauna's adult picture.** `adultArt` is optional and the cabin leaves it empty. While the 18+ gate is closed, and while the path is empty, the place shows `art`: the towels-on sauna, a little suggestive and never sexual. While the gate is open (`IntimateExpressions.Active`, the same gate `AvatarInteractionDefinition.Adult` requires) and `adultArt` names a picture, that picture is shown instead. It is local only. The nude picture is not in this repository: add the file on your own PC and set the path there. A path that is set and missing is refused, the same as `art`. The room place cannot have an `adultArt`.
+- **Any other place** is its picture. The yard, the dressing room, the sauna and the kitchen use their approved shells (`Resources/HerRoom/places/`). Replacing a picture is a change to that place's `art` path (and the door spots, if the doors moved). The picture still has to be in the build: a pack folder carries only `pack.json`. A portrait picture, such as the sauna, keeps its shape inside the wide room. Landscape pictures stay stretched to the room.
+- **The sauna's adult picture.** `adultArt` is optional and the cabin leaves it empty. While the 18+ gate is closed, and while the path is empty, the place shows `art`, the approved sauna. While the gate is open (`IntimateExpressions.Active`, the same gate `AvatarInteractionDefinition.Adult` requires) and `adultArt` names a picture, that picture is shown instead. It is local only. The nude picture is not in this repository: add the file on your own PC and set the path there. A path that is set and missing is refused, the same as `art`. The room place cannot have an `adultArt`.
 - **A door** works from either side. `fromSpot` is the clickable rectangle in the `from` place, and `toSpot` is the one in the `to` place. In the cabin room one spot sits on the closed door in the entry, up and to the right, and the other on the closed door at the lower left. Both are above or on the door itself, so a click on the floor still walks.
 - **Who is where.** Opening the room starts both of them in the room place. A left click on a door moves the user and switches the picture. She stays where she is, so he can be in the yard while she is in the room. She is drawn only in her own place. Closing the room puts both back in the room place; the visit is not saved.
 - **The picture** uses the room's clock tint. The lamp, the sun and the activities stay with the room, and they are as they were when he comes back.
