@@ -47,6 +47,17 @@ namespace Happi.Sauna.Editor
         [MenuItem("Happi/Build Sauna Test")]
         public static void BuildAll()
         {
+            if (UnityEditor.EditorApplication.isPlaying || UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                const string message = "Build Sauna Test cannot run in Play mode. Exit Play mode, then run Happi → Build Sauna Test again.";
+                Debug.LogError(message);
+                Directory.CreateDirectory(ShotFolder);
+                File.WriteAllLines(Path.Combine(ShotFolder, "setup-report.txt"), new[] { message });
+                if (Application.isBatchMode)
+                    UnityEditor.EditorApplication.Exit(1);
+                return;
+            }
+
             var report = new List<string>();
             try
             {
@@ -131,6 +142,8 @@ namespace Happi.Sauna.Editor
             SetInt(texture, "wrapModeV", (int)TextureWrapMode.Clamp);
             SetBool(so, "m_CharacterMode", true);
             SetBool(so, "m_MosaicLayers", true);
+            // The importer keeps the previous sprite height. Neck skin painted above that old rect is never drawn unless the rect is rebuilt from the layer.
+            SetBool(so, "m_ResliceFromLayer", true);
             SetInt(so.FindProperty("m_DocumentAlignment"), null, (int)SpriteAlignment.Center);
             so.ApplyModifiedPropertiesWithoutUndo();
         }
@@ -637,6 +650,7 @@ namespace Happi.Sauna.Editor
                 var character = provider.GetDataProvider<ICharacterDataProvider>().GetCharacterData();
                 var docHeight = character.dimension.y > 1 ? character.dimension.y : 1280;
                 var center = new Vector2(character.dimension.x > 1 ? character.dimension.x * 0.5f : 360f, docHeight * 0.5f);
+                var boneDocument = BoneDocumentPositions(character.bones);
                 var sprites = LoadSprites();
                 foreach (var rect in provider.GetSpriteRects())
                 {
@@ -657,7 +671,8 @@ namespace Happi.Sauna.Editor
                         {
                             name = character.bones[i].name,
                             parent = character.bones[i].parentId,
-                            length = character.bones[i].length
+                            length = character.bones[i].length,
+                            document = boneDocument[i]
                         };
                     }
                     boneProvider.SetBones(rect.spriteID, SpriteBones(bones, influence, rect, renderer.transform, center));
@@ -725,6 +740,20 @@ namespace Happi.Sauna.Editor
                 var expected = renderer != null ? renderer.transform.InverseTransformPoint(bone.position) : Vector3.zero;
                 report.Add($"{sprite.name} bone0 {bones[0].name} imported {bones[0].position} expected {expected} bindT {binds[0].GetColumn(3)}");
             }
+        }
+
+        // Character bones are stored as parent-local pixels. Sprite skinning needs the same document position the skeleton uses, or a shared weight shears the mesh at rest.
+        static Vector2[] BoneDocumentPositions(UnityEngine.U2D.SpriteBone[] bones)
+        {
+            var document = new Vector2[bones.Length];
+            for (var i = 0; i < bones.Length; i++)
+            {
+                var local = (Vector2)bones[i].position;
+                var parent = bones[i].parentId;
+                document[i] = parent < 0 ? local : document[parent] + local;
+            }
+
+            return document;
         }
 
         static float Smooth01(float from, float to, float value)
@@ -1109,7 +1138,7 @@ namespace Happi.Sauna.Editor
             try
             {
                 CaptureAt(character, camera, clip, 0f, "sauna-rest.png");
-                CaptureAt(character, camera, clip, Cycle * 0.5f, "sauna-inhale.png");
+                CaptureAt(character, camera, clip, Cycle * InhalePortion, "sauna-inhale.png");
                 CaptureAt(character, camera, clip, Cycle * 0.78f, "sauna-exhale.png");
             }
             finally
@@ -1123,7 +1152,21 @@ namespace Happi.Sauna.Editor
             AnimationMode.BeginSampling();
             AnimationMode.SampleAnimationClip(character, clip, time);
             AnimationMode.EndSampling();
+            DeformSkins();
             Render(camera, Path.Combine(ShotFolder, file));
+        }
+
+        static void DeformSkins()
+        {
+            var deform = typeof(SpriteSkin).GetMethod("DeformForPreviewUpdate", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (deform == null)
+                throw new InvalidOperationException("SpriteSkin preview deform is missing, so the breath frames cannot be captured.");
+
+            foreach (var skin in UnityEngine.Object.FindObjectsByType<SpriteSkin>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                skin.alwaysUpdate = true;
+                deform.Invoke(skin, null);
+            }
         }
 
         public static void Render(Camera camera, string path)
