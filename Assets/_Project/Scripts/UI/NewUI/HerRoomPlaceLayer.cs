@@ -16,12 +16,24 @@ namespace AICompanion.NewUI
     sealed class HerRoomPlaceLayer
     {
         const float FeetPivot = 16f / 256f;
+        const float StepDistance = 0.28f;
+        const string YardPlace = "yard";
 
         GameObject _root;
         RawImage _shell;
+        RawImage _tracks;
         RawImage _player;
         RawImage _her;
         TextMeshProUGUI _caption;
+        Material _trackMaterial;
+        Texture2D _trackTexture;
+        Color32[] _trackPixels;
+        YardGrid _yardGrid;
+        YardSnowTracks _snow;
+        RoomWalker _yardWalk;
+        Vector2 _lastStep;
+        float _stepCarry;
+        bool _leftFoot = true;
         readonly List<DoorWidget> _doors = new List<DoorWidget>(4);
         readonly Dictionary<string, Texture> _art = new Dictionary<string, Texture>(StringComparer.Ordinal);
         HomeVisit _visit;
@@ -39,6 +51,25 @@ namespace AICompanion.NewUI
             HappiUiKit.Stretch(_shell.rectTransform, 0f, 0f, 0f, 0f);
             _shell.gameObject.AddComponent<HerRoomInput>().Pressed = OnPressed;
             _root = _shell.gameObject;
+
+            var shader = Resources.Load<Shader>("HerRoom/YardSnowTracks");
+            if (shader != null)
+            {
+                _trackMaterial = new Material(shader) { hideFlags = HideFlags.DontSave };
+                _trackTexture = new Texture2D(YardSnowTracks.MapWidth, YardSnowTracks.MapHeight,
+                    TextureFormat.RGBA32, false)
+                {
+                    filterMode = FilterMode.Bilinear,
+                    wrapMode = TextureWrapMode.Clamp,
+                    hideFlags = HideFlags.DontSave,
+                };
+                _trackPixels = new Color32[YardSnowTracks.MapWidth * YardSnowTracks.MapHeight];
+                _trackMaterial.mainTexture = _trackTexture;
+                _tracks = Raw(_shell.transform, "Yard snow tracks", _trackTexture, false);
+                _tracks.material = _trackMaterial;
+                HappiUiKit.Stretch(_tracks.rectTransform, 0f, 0f, 0f, 0f);
+                _tracks.enabled = false;
+            }
 
             var caption = HappiUiKit.Text(_shell.transform, "Place name", string.Empty, 18f,
                 new Color(0.98f, 0.95f, 0.9f), TextAlignmentOptions.Center, true);
@@ -60,6 +91,8 @@ namespace AICompanion.NewUI
 
         public void Hide()
         {
+            if (_tracks != null)
+                _tracks.enabled = false;
             if (_root != null && _root.activeSelf)
                 _root.SetActive(false);
         }
@@ -79,7 +112,11 @@ namespace AICompanion.NewUI
             _caption.text = place != null ? place.name : string.Empty;
             _caption.fontSize = HappiTheme.Current.FontBody;
             _frame = -1f;
-            PlaceFigure(_player, player, visit.StandUser(), frame);
+            var yard = BeginYard(visit);
+            if (yard)
+                PlaceYardPlayer(player, frame);
+            else
+                PlaceFigure(_player, player, visit.StandUser(), frame);
             var herHere = visit.HerPlace == visit.UserPlace && her != null;
             _her.enabled = herHere;
             if (herHere)
@@ -95,12 +132,16 @@ namespace AICompanion.NewUI
                 return;
             _root.transform.SetAsLastSibling();
             _shell.color = tint;
+            if (_tracks != null)
+                _tracks.color = tint;
             artPath = artPath ?? string.Empty;
             if (_shownArt != artPath)
             {
                 _shownArt = artPath;
                 _shell.texture = Load(_shownArt);
             }
+            if (_yardWalk != null)
+                TickYard();
             if (Mathf.Abs(_frame - frame) < 0.5f)
                 return;
             _frame = frame;
@@ -110,8 +151,11 @@ namespace AICompanion.NewUI
 
         public void Tint(Color tint)
         {
-            if (Active)
-                _shell.color = tint;
+            if (!Active)
+                return;
+            _shell.color = tint;
+            if (_tracks != null)
+                _tracks.color = tint;
         }
 
         void OnPressed(PointerEventData eventData)
@@ -128,7 +172,97 @@ namespace AICompanion.NewUI
             var point = new Vector2((local.x - r.xMin) / r.width, 1f - (local.y - r.yMin) / r.height);
             var door = _visit.DoorAt(_visit.UserPlace, point);
             if (door != null)
+            {
                 DoorClicked(door.id);
+                return;
+            }
+
+            if (_yardWalk != null)
+            {
+                RoomTile tile;
+                if (_yardGrid.TryTileAt(point, out tile) && _yardGrid.IsWalkable(tile))
+                    _yardWalk.WalkTo(tile);
+            }
+        }
+
+        bool BeginYard(HomeVisit visit)
+        {
+            if (!string.Equals(visit.UserPlace, YardPlace, StringComparison.Ordinal))
+            {
+                _yardWalk = null;
+                _snow = null;
+                if (_tracks != null)
+                    _tracks.enabled = false;
+                return false;
+            }
+
+            if (_yardGrid == null)
+                _yardGrid = new YardGrid();
+            _snow = new YardSnowTracks(_yardGrid);
+            if (_trackTexture != null)
+            {
+                _snow.CopyTo(_trackPixels);
+                _trackTexture.SetPixels32(_trackPixels);
+                _trackTexture.Apply(false, false);
+                _tracks.enabled = true;
+                _tracks.color = _shell.color;
+            }
+
+            var stand = visit.StandUser();
+            RoomTile start;
+            if (!_yardGrid.TryTileAt(stand, out start) || !_yardGrid.IsWalkable(start))
+                start = new RoomTile(8, 8);
+            _yardWalk = new RoomWalker(_yardGrid.Layout, start, RoomFacing.Down);
+            _lastStep = _yardGrid.FeetOf(start.X, start.Y);
+            _stepCarry = 0f;
+            _leftFoot = true;
+            return true;
+        }
+
+        void TickYard()
+        {
+            if (_yardWalk == null)
+                return;
+            if (_yardWalk.Walking)
+            {
+                _yardWalk.Tick(Time.unscaledDeltaTime);
+                var feet = _yardGrid.FeetOf(_yardWalk.X, _yardWalk.Y);
+                _stepCarry += Vector2.Distance(feet, _lastStep);
+                _lastStep = feet;
+                while (_stepCarry >= StepDistance)
+                {
+                    _snow.Mark(feet, _yardWalk.Facing, _leftFoot);
+                    _leftFoot = !_leftFoot;
+                    _stepCarry -= StepDistance;
+                }
+                if (_snow.Dirty)
+                    UploadTracks();
+            }
+
+            PlaceYardPlayer(_player.texture, _player.rectTransform.sizeDelta.x);
+        }
+
+        void UploadTracks()
+        {
+            if (_trackTexture == null || _snow == null)
+                return;
+            _snow.CopyTo(_trackPixels);
+            _trackTexture.SetPixels32(_trackPixels);
+            _trackTexture.Apply(false, false);
+        }
+
+        void PlaceYardPlayer(Texture texture, float frame)
+        {
+            if (_yardWalk == null)
+                return;
+            _player.texture = texture;
+            _player.enabled = texture != null;
+            var feet = _yardGrid.FeetOf(_yardWalk.X, _yardWalk.Y);
+            var rect = _player.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(feet.x, 1f - feet.y);
+            rect.pivot = new Vector2(0.5f, FeetPivot);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(frame, frame);
         }
 
         void LayoutDoors(HomeVisit visit)
