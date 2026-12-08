@@ -25,6 +25,11 @@ namespace Happi.Sauna.Editor
         const string ScenePath = Folder + "/SaunaTest.unity";
         const string ClipPath = Folder + "/SaunaBreath.anim";
         const string ControllerPath = Folder + "/SaunaBreath.controller";
+        const string SteamClipPath = Folder + "/SaunaSteamDrift.anim";
+        const string SteamControllerPath = Folder + "/SaunaSteamDrift.controller";
+        const float SteamCycle = 18f;
+        const float SteamRise = 0.34f;
+        const float SteamSide = -0.16f;
         const string SweatMatPath = Folder + "/SaunaSweat.mat";
         const string RendererPath = Folder + "/SaunaRenderer.asset";
         const string PipelinePath = "Assets/_Project/Settings/UniversalRenderPipelineAsset.asset";
@@ -47,6 +52,8 @@ namespace Happi.Sauna.Editor
 
                 ConfigureImporter();
                 AssetDatabase.ImportAsset(PsdPath, ImportAssetOptions.ForceUpdate);
+                if (EnsureSteamImported(report))
+                    AssetDatabase.ImportAsset(PsdPath, ImportAssetOptions.ForceUpdate);
                 var prefab = LoadPrefab();
                 var sprites = LoadSprites();
                 report.Add("sprites: " + string.Join(", ", sprites.Select(s => s.name)));
@@ -124,6 +131,47 @@ namespace Happi.Sauna.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        static bool EnsureSteamImported(List<string> report)
+        {
+            var importer = AssetImporter.GetAtPath(PsdPath);
+            if (importer == null)
+                return false;
+
+            var so = new SerializedObject(importer);
+            var layers = so.FindProperty("psdLayers") ?? so.FindProperty("m_PSDLayers");
+            if (layers == null || !layers.isArray)
+            {
+                report.Add("importer has no psdLayers list; steam must be discovered on import");
+                return false;
+            }
+
+            var names = new List<string>();
+            for (var i = 0; i < layers.arraySize; i++)
+            {
+                var layer = layers.GetArrayElementAtIndex(i);
+                var layerName = layer.FindPropertyRelative("name") ?? layer.FindPropertyRelative("m_Name");
+                var label = layerName != null ? layerName.stringValue : "";
+                names.Add(label);
+                if (!NameIs(label, "steam"))
+                    continue;
+
+                var imported = layer.FindPropertyRelative("isImported") ?? layer.FindPropertyRelative("m_IsImported");
+                if (imported != null && imported.propertyType == SerializedPropertyType.Boolean && !imported.boolValue)
+                {
+                    imported.boolValue = true;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    report.Add("marked the steam layer imported");
+                    return true;
+                }
+
+                report.Add("steam layer is already set to import");
+                return false;
+            }
+
+            report.Add("steam layer was not in the importer list yet. Found: " + string.Join(", ", names));
+            return false;
+        }
+
         static GameObject LoadPrefab()
         {
             var prefab = AssetDatabase.LoadMainAssetAtPath(PsdPath) as GameObject;
@@ -193,7 +241,7 @@ namespace Happi.Sauna.Editor
                 report.Add($"{renderer.gameObject.name} bounds {rect} pivotDoc {pivotDoc}");
             }
 
-            foreach (var required in new[] { "background", "window_sky", "hair", "body_skin", "towel", "head_face" })
+            foreach (var required in new[] { "background", "window_sky", "steam", "hair", "body_skin", "towel", "head_face" })
             {
                 if (!bounds.Keys.Any(name => string.Equals(name, required, StringComparison.OrdinalIgnoreCase)))
                     throw new InvalidOperationException("Missing PSD layer '" + required + "'. Found: " + string.Join(", ", bounds.Keys));
@@ -833,6 +881,76 @@ namespace Happi.Sauna.Editor
             return controller;
         }
 
+        static AnimationClip CreateSteamDrift(SpriteRenderer steam)
+        {
+            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(SteamClipPath);
+            if (clip == null)
+            {
+                clip = new AnimationClip { frameRate = 30f, name = "SaunaSteamDrift" };
+                AssetDatabase.CreateAsset(clip, SteamClipPath);
+            }
+
+            clip.ClearCurves();
+            clip.frameRate = 30f;
+            var origin = steam.transform.localPosition;
+            var color = steam.color;
+            SetSteamCurve(clip, "", typeof(Transform), "localPosition.x", time => origin.x + SteamSide * SteamTravel(time));
+            SetSteamCurve(clip, "", typeof(Transform), "localPosition.y", time => origin.y + SteamRise * SteamTravel(time));
+            SetSteamCurve(clip, "", typeof(Transform), "localPosition.z", _ => origin.z);
+            SetSteamCurve(clip, "", typeof(SpriteRenderer), "m_Color.r", _ => color.r);
+            SetSteamCurve(clip, "", typeof(SpriteRenderer), "m_Color.g", _ => color.g);
+            SetSteamCurve(clip, "", typeof(SpriteRenderer), "m_Color.b", _ => color.b);
+            SetSteamCurve(clip, "", typeof(SpriteRenderer), "m_Color.a", time => color.a * SteamWindow(time));
+
+            var settings = AnimationUtility.GetAnimationClipSettings(clip);
+            settings.loopTime = true;
+            AnimationUtility.SetAnimationClipSettings(clip, settings);
+            EditorUtility.SetDirty(clip);
+            return clip;
+        }
+
+        static float SteamTravel(float time)
+        {
+            return Mathf.SmoothStep(0.14f, 0.86f, time / SteamCycle);
+        }
+
+        static float SteamWindow(float time)
+        {
+            var u = time / SteamCycle;
+            return Mathf.SmoothStep(0f, 0.14f, u) * (1f - Mathf.SmoothStep(0.86f, 1f, u));
+        }
+
+        static void SetSteamCurve(AnimationClip clip, string path, Type type, string property, Func<float, float> sample)
+        {
+            var keys = new Keyframe[25];
+            for (var i = 0; i < keys.Length; i++)
+            {
+                var time = SteamCycle * i / (keys.Length - 1);
+                keys[i] = new Keyframe(time, sample(time));
+            }
+
+            var curve = new AnimationCurve(keys);
+            for (var i = 0; i < curve.length; i++)
+                curve.SmoothTangents(i, 0f);
+            clip.SetCurve(path, type, property, curve);
+        }
+
+        static AnimatorController CreateSteamController(AnimationClip clip)
+        {
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(SteamControllerPath);
+            if (controller == null)
+                controller = AnimatorController.CreateAnimatorControllerAtPath(SteamControllerPath);
+
+            var machine = controller.layers[0].stateMachine;
+            var state = machine.states.Select(child => child.state).FirstOrDefault(item => item.name == "Drift");
+            if (state == null)
+                state = machine.AddState("Drift");
+            state.motion = clip;
+            machine.defaultState = state;
+            EditorUtility.SetDirty(controller);
+            return controller;
+        }
+
         static Material CreateSweatMaterial(Sprite[] sprites)
         {
             var shader = Shader.Find("Happi/SaunaSweat");
@@ -919,7 +1037,19 @@ namespace Happi.Sauna.Editor
                     renderer.sharedMaterial = sweat;
             }
 
-            // TODO: Painted steam is baked into the background layer. When the PSD has its own steam layer, animate that layer only. Do not add a heat shimmer or particle steam.
+            var steamRenderer = character.GetComponentsInChildren<SpriteRenderer>(true)
+                .FirstOrDefault(item => NameIs(item.gameObject.name, "steam"));
+            if (steamRenderer == null)
+                throw new InvalidOperationException("Missing PSD layer 'steam'.");
+            var steamOrder = steamRenderer.sortingOrder;
+            if (steamRenderer.transform.parent != character.transform)
+                steamRenderer.transform.SetParent(character.transform, true);
+            steamRenderer.sortingOrder = steamOrder;
+            var drift = CreateSteamDrift(steamRenderer);
+            var steamAnimator = steamRenderer.gameObject.AddComponent<Animator>();
+            steamAnimator.runtimeAnimatorController = CreateSteamController(drift);
+            steamAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            report.Add("painted steam drifts on " + steamRenderer.gameObject.name);
 
             var cameraObject = new GameObject("Main Camera");
             cameraObject.tag = "MainCamera";
