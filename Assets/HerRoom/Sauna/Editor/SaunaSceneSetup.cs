@@ -26,10 +26,8 @@ namespace Happi.Sauna.Editor
         const string ClipPath = Folder + "/SaunaBreath.anim";
         const string ControllerPath = Folder + "/SaunaBreath.controller";
         const string SweatMatPath = Folder + "/SaunaSweat.mat";
-        const string HeatMatPath = Folder + "/SaunaHeat.mat";
         const string RendererPath = Folder + "/SaunaRenderer.asset";
         const string PipelinePath = "Assets/_Project/Settings/UniversalRenderPipelineAsset.asset";
-        const string SourceRendererPath = "Assets/_Project/Settings/UniversalRenderer.asset";
         const string ShotFolder = @"E:\LOOT\sauna-test-shots";
         const string PlayFlag = "Happi.Sauna.PlayCapture";
         const float Cycle = 4.8f;
@@ -70,11 +68,10 @@ namespace Happi.Sauna.Editor
                 var clip = CreateBreathClip(prefab);
                 var controller = CreateController(clip);
                 var sweat = CreateSweatMaterial(sprites);
-                var heat = CreateHeatMaterial();
-                var rendererIndex = CreateHeatRenderer(heat, report);
-                CreateScene(prefab, controller, sweat, rendererIndex, report);
+                RemoveAddedHeat(report);
+                CreateScene(prefab, controller, sweat, report);
                 AssetDatabase.SaveAssets();
-                CapturePoses(clip, heat);
+                CapturePoses(clip);
 
                 File.WriteAllLines(Path.Combine(ShotFolder, "setup-report.txt"), report);
                 Debug.Log("Sauna test scene built.\n" + string.Join("\n", report));
@@ -261,6 +258,7 @@ namespace Happi.Sauna.Editor
             var face = bounds["head_face"];
             var hair = bounds["hair"];
             var chest = new Vector2(body.center.x, body.yMin + body.height * 0.62f);
+            var seat = new Vector2(body.center.x, body.yMin + body.height * 0.22f);
             var head = face.center;
             var neck = Vector2.Lerp(chest, head, 0.58f);
             var hairRoot = new Vector2(hair.center.x, hair.yMax - hair.height * 0.12f);
@@ -274,14 +272,15 @@ namespace Happi.Sauna.Editor
 
             var bones = new[]
             {
-                Bone( "root", -1, center, Vector2.Distance(center, chest)),
+                Bone("root", -1, center, Vector2.Distance(center, chest)),
+                Bone("seat", 0, seat, 48f),
                 Bone("chest", 0, chest, Vector2.Distance(chest, neck)),
                 Bone("neck", 0, neck, Vector2.Distance(neck, head)),
-                Bone("head", 2, head, 70f),
-                Bone("hair_root", 3, hairRoot, 40f),
-                Bone("hair_left", 4, hairLeft, 80f),
-                Bone("hair_right", 4, hairRight, 80f),
-                Bone("hair_back", 4, hairBack, 110f)
+                Bone("head", 3, head, 70f),
+                Bone("hair_root", 4, hairRoot, 40f),
+                Bone("hair_left", 5, hairLeft, 80f),
+                Bone("hair_right", 5, hairRight, 80f),
+                Bone("hair_back", 5, hairBack, 110f)
             };
 
             foreach (var bone in bones)
@@ -562,8 +561,8 @@ namespace Happi.Sauna.Editor
 
         static string[] InfluenceFor(string layer)
         {
-            if (NameIs(layer, "body_skin")) return new[] { "chest", "neck" };
-            if (NameIs(layer, "towel")) return new[] { "chest" };
+            if (NameIs(layer, "body_skin")) return new[] { "seat", "chest", "neck" };
+            if (NameIs(layer, "towel")) return new[] { "seat", "chest" };
             if (NameIs(layer, "head_face")) return new[] { "neck", "head" };
             if (NameIs(layer, "hair")) return new[] { "hair_root", "hair_left", "hair_right", "hair_back" };
             return Array.Empty<string>();
@@ -624,16 +623,23 @@ namespace Happi.Sauna.Editor
                     report.Add(rect.name + " " + influence[0] + " instanceLocal " + boneLocal[0]);
 
                     var pivotOffset = Vector2.Scale(rect.rect.size, rect.pivot);
+                    var planted = 0;
                     var vertices = new Vertex2DMetaData[positions.Length];
+                    var pinLower = NameIs(rect.name, "body_skin") || NameIs(rect.name, "towel");
                     for (var i = 0; i < positions.Length; i++)
                     {
                         var point = new Vector2(positions[i].x, positions[i].y);
+                        var weight = pinLower ? PlantedBreathWeight(point, boneLocal) : Weight(point, boneLocal);
+                        if (weight.boneIndex0 == 0 && weight.weight0 > 0.99f)
+                            planted++;
                         vertices[i] = new Vertex2DMetaData
                         {
                             position = point * PixelsPerUnit + pivotOffset,
-                            boneWeight = Weight(point, boneLocal)
+                            boneWeight = weight
                         };
                     }
+                    if (pinLower)
+                        report.Add(rect.name + " planted " + planted + " of " + vertices.Length + " outline verts on the still seat bone");
 
                     var indices = new int[indexBuffer.Length];
                     for (var i = 0; i < indexBuffer.Length; i++)
@@ -671,6 +677,35 @@ namespace Happi.Sauna.Editor
                 var expected = renderer != null ? renderer.transform.InverseTransformPoint(bone.position) : Vector3.zero;
                 report.Add($"{sprite.name} bone0 {bones[0].name} imported {bones[0].position} expected {expected} bindT {binds[0].GetColumn(3)}");
             }
+        }
+
+        // bones[0] is the still seat, bones[1] is the chest. Vertices well below the chest stay on the seat,
+        // so the hips, legs, towel bottom and bench contact do not move. The upper chest and shoulders rise.
+        static BoneWeight PlantedBreathWeight(Vector2 position, Vector2[] bones)
+        {
+            var chestY = bones[1].y;
+            var rise = Mathf.SmoothStep(chestY - 1.2f, chestY - 0.3f, position.y);
+            if (bones.Length < 3)
+            {
+                return new BoneWeight
+                {
+                    boneIndex0 = 0,
+                    boneIndex1 = 1,
+                    weight0 = 1f - rise,
+                    weight1 = rise
+                };
+            }
+
+            var toNeck = Mathf.SmoothStep(chestY + 0.5f, bones[2].y, position.y);
+            return new BoneWeight
+            {
+                boneIndex0 = 0,
+                boneIndex1 = 1,
+                boneIndex2 = 2,
+                weight0 = 1f - rise,
+                weight1 = rise * (1f - toNeck),
+                weight2 = rise * toNeck
+            };
         }
 
         static BoneWeight Weight(Vector2 position, Vector2[] bones)
@@ -720,11 +755,10 @@ namespace Happi.Sauna.Editor
 
             clip.ClearCurves();
             clip.frameRate = 30f;
-            // Chest leads by about 45 pixels. Neck and head stay close so the towel, skin and face move as one piece.
-            SetPositionWave(clip, prefab, "chest", 0.45f, 0f);
-            SetPositionWave(clip, prefab, "neck", 0.38f, 0.15f);
-            SetPositionWave(clip, prefab, "head", 0.05f, 0.25f);
-            SetScaleWave(clip, prefab, "chest", 0.02f);
+            // Upper chest only. The seat bone is not animated, so this rise cannot lift her off the bench.
+            SetPositionWave(clip, prefab, "chest", 0.3f, 0f);
+            SetPositionWave(clip, prefab, "neck", 0.08f, 0.12f);
+            SetPositionWave(clip, prefab, "head", 0.035f, 0.2f);
             SetEulerWave(clip, prefab, "neck", 0.5f, 0.2f);
             SetEulerWave(clip, prefab, "head", 0.35f, 0.35f);
             SetEulerWave(clip, prefab, "hair_left", 1.4f, 0.7f);
@@ -749,15 +783,6 @@ namespace Happi.Sauna.Editor
             SetCurve(clip, path, "localPosition.x", _ => x);
             SetCurve(clip, path, "localPosition.z", _ => z);
             SetCurve(clip, path, "localPosition.y", time => baseline + rise * Breath(time, phase));
-        }
-
-        static void SetScaleWave(AnimationClip clip, GameObject root, string bone, float amount)
-        {
-            var transform = Find(root.transform, bone);
-            var path = AnimationUtility.CalculateTransformPath(transform, root.transform);
-            SetCurve(clip, path, "localScale.x", _ => 1f);
-            SetCurve(clip, path, "localScale.z", _ => 1f);
-            SetCurve(clip, path, "localScale.y", time => 1f + amount * Breath(time, 0f));
         }
 
         static void SetEulerWave(AnimationClip clip, GameObject root, string bone, float degrees, float phase)
@@ -839,92 +864,43 @@ namespace Happi.Sauna.Editor
             return material;
         }
 
-        static Material CreateHeatMaterial()
+        static void RemoveAddedHeat(List<string> report)
         {
-            var shader = Shader.Find("Happi/SaunaHeat");
-            if (shader == null)
-                throw new InvalidOperationException("Happi/SaunaHeat shader did not compile.");
-            var material = AssetDatabase.LoadAssetAtPath<Material>(HeatMatPath);
-            if (material == null)
-            {
-                material = new Material(shader);
-                AssetDatabase.CreateAsset(material, HeatMatPath);
-            }
-            material.shader = shader;
-            material.SetFloat("_Amplitude", 0.0016f);
-            material.SetFloat("_Speed", 0.12f);
-            material.SetFloat("_Frequency", 16f);
-            EditorUtility.SetDirty(material);
-            return material;
-        }
-
-        static int CreateHeatRenderer(Material heat, List<string> report)
-        {
-            var source = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(SourceRendererPath);
-            if (source == null)
-                throw new InvalidOperationException("Could not find the URP renderer at " + SourceRendererPath);
-
-            var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererPath);
-            if (renderer == null)
-            {
-                renderer = UnityEngine.Object.Instantiate(source);
-                renderer.name = "SaunaRenderer";
-                AssetDatabase.CreateAsset(renderer, RendererPath);
-            }
-
-            var feature = renderer.rendererFeatures.OfType<FullScreenPassRendererFeature>().FirstOrDefault();
-            if (feature == null)
-            {
-                feature = ScriptableObject.CreateInstance<FullScreenPassRendererFeature>();
-                feature.name = "SaunaHeatShimmer";
-                feature.hideFlags = HideFlags.HideInHierarchy;
-                AssetDatabase.AddObjectToAsset(feature, renderer);
-                renderer.rendererFeatures.Add(feature);
-            }
-
-            feature.passMaterial = heat;
-            feature.fetchColorBuffer = true;
-            feature.injectionPoint = FullScreenPassRendererFeature.InjectionPoint.BeforeRenderingPostProcessing;
-            feature.passIndex = 0;
-            EditorUtility.SetDirty(feature);
-            EditorUtility.SetDirty(renderer);
-            AssetDatabase.SaveAssets();
-            AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out _, out long localId);
-
-            var saved = new SerializedObject(renderer);
-            saved.Update();
-            var map = saved.FindProperty("m_RendererFeatureMap");
-            var features = saved.FindProperty("m_RendererFeatures");
-            features.arraySize = 1;
-            features.GetArrayElementAtIndex(0).objectReferenceValue = feature;
-            map.arraySize = 1;
-            map.GetArrayElementAtIndex(0).longValue = localId;
-            saved.ApplyModifiedPropertiesWithoutUndo();
-
             var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelinePath);
-            if (pipeline == null)
-                throw new InvalidOperationException("Could not find the URP asset.");
+            var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererPath);
+            if (pipeline == null || renderer == null)
+            {
+                report.Add("no added heat renderer to remove");
+                return;
+            }
+
             var pipelineObject = new SerializedObject(pipeline);
             var list = pipelineObject.FindProperty("m_RendererDataList");
-            var index = -1;
+            var kept = new List<UnityEngine.Object>();
             for (var i = 0; i < list.arraySize; i++)
             {
-                if (list.GetArrayElementAtIndex(i).objectReferenceValue == renderer)
-                    index = i;
+                var entry = list.GetArrayElementAtIndex(i).objectReferenceValue;
+                if (entry != null && entry != renderer)
+                    kept.Add(entry);
             }
-            if (index < 0)
+            if (kept.Count == list.arraySize)
             {
-                index = list.arraySize;
-                list.arraySize++;
-                list.GetArrayElementAtIndex(index).objectReferenceValue = renderer;
-                pipelineObject.ApplyModifiedPropertiesWithoutUndo();
+                report.Add("heat renderer already off the pipeline");
+                return;
             }
 
-            report.Add("sauna renderer index " + index);
-            return index;
+            list.arraySize = kept.Count;
+            for (var i = 0; i < kept.Count; i++)
+                list.GetArrayElementAtIndex(i).objectReferenceValue = kept[i];
+            var defaultIndex = pipelineObject.FindProperty("m_DefaultRendererIndex");
+            if (defaultIndex != null && defaultIndex.intValue >= kept.Count)
+                defaultIndex.intValue = 0;
+            pipelineObject.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(pipeline);
+            report.Add("removed the added heat renderer from the pipeline");
         }
 
-        static void CreateScene(GameObject prefab, RuntimeAnimatorController controller, Material sweat, int rendererIndex, List<string> report)
+        static void CreateScene(GameObject prefab, RuntimeAnimatorController controller, Material sweat, List<string> report)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var character = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
@@ -943,14 +919,7 @@ namespace Happi.Sauna.Editor
                     renderer.sharedMaterial = sweat;
             }
 
-            var chest = Find(character.transform, "chest");
-            var head = Find(character.transform, "head");
-            var steamObject = new GameObject("Steam");
-            steamObject.transform.SetParent(character.transform, false);
-            steamObject.transform.position = (chest.position + head.position) * 0.5f + new Vector3(0f, 0.15f, -0.2f);
-            var particles = steamObject.AddComponent<ParticleSystem>();
-            ConfigureSteam(particles);
-            steamObject.AddComponent<SaunaSteamLook>().Apply();
+            // TODO: Painted steam is baked into the background layer. When the PSD has its own steam layer, animate that layer only. Do not add a heat shimmer or particle steam.
 
             var cameraObject = new GameObject("Main Camera");
             cameraObject.tag = "MainCamera";
@@ -964,7 +933,7 @@ namespace Happi.Sauna.Editor
             camera.transform.position = new Vector3(0f, 0f, -10f);
             cameraObject.AddComponent<AudioListener>();
             var extra = cameraObject.AddComponent<UniversalAdditionalCameraData>();
-            extra.SetRenderer(rendererIndex);
+            extra.SetRenderer(0);
             extra.renderShadows = false;
             extra.renderPostProcessing = false;
 
@@ -972,68 +941,20 @@ namespace Happi.Sauna.Editor
             report.Add("scene " + ScenePath);
         }
 
-        static void ConfigureSteam(ParticleSystem particles)
-        {
-            var main = particles.main;
-            main.loop = true;
-            main.playOnAwake = true;
-            main.prewarm = true;
-            main.duration = 6f;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(4.5f, 7.5f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.04f, 0.12f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.45f, 1.05f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.96f, 0.92f, 0.45f));
-            main.gravityModifier = -0.015f;
-            main.maxParticles = 28;
-            main.simulationSpace = ParticleSystemSimulationSpace.Local;
-
-            var emission = particles.emission;
-            emission.rateOverTime = 4.5f;
-
-            var shape = particles.shape;
-            shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(2.4f, 0.55f, 0.05f);
-
-            var velocity = particles.velocityOverLifetime;
-            velocity.enabled = true;
-            velocity.x = new ParticleSystem.MinMaxCurve(0f, 0f);
-            velocity.y = new ParticleSystem.MinMaxCurve(0.08f, 0.16f);
-            velocity.z = new ParticleSystem.MinMaxCurve(0f, 0f);
-
-            var color = particles.colorOverLifetime;
-            color.enabled = true;
-            var gradient = new Gradient();
-            gradient.SetKeys(
-                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(1f, 0.94f, 0.9f), 1f) },
-                new[]
-                {
-                    new GradientAlphaKey(0f, 0f),
-                    new GradientAlphaKey(0.55f, 0.18f),
-                    new GradientAlphaKey(0.25f, 0.72f),
-                    new GradientAlphaKey(0f, 1f)
-                });
-            color.color = gradient;
-
-            var renderer = particles.GetComponent<ParticleSystemRenderer>();
-            renderer.sortingOrder = 50;
-        }
-
-        static void CapturePoses(AnimationClip clip, Material heat)
+        static void CapturePoses(AnimationClip clip)
         {
             var scene = EditorSceneManager.OpenScene(ScenePath);
             var character = scene.GetRootGameObjects().First(go => go.GetComponentInChildren<SpriteRenderer>() != null);
             var camera = Camera.main;
             if (camera == null)
                 throw new InvalidOperationException("Sauna test scene has no main camera.");
-            foreach (var steam in character.GetComponentsInChildren<SaunaSteamLook>(true))
-                steam.Apply();
 
             AnimationMode.StartAnimationMode();
             try
             {
-                CaptureAt(character, camera, clip, heat, 0f, "sauna-rest.png");
-                CaptureAt(character, camera, clip, heat, Cycle * 0.5f, "sauna-inhale.png");
-                CaptureAt(character, camera, clip, heat, Cycle * 0.78f, "sauna-exhale.png");
+                CaptureAt(character, camera, clip, 0f, "sauna-rest.png");
+                CaptureAt(character, camera, clip, Cycle * 0.5f, "sauna-inhale.png");
+                CaptureAt(character, camera, clip, Cycle * 0.78f, "sauna-exhale.png");
             }
             finally
             {
@@ -1041,15 +962,11 @@ namespace Happi.Sauna.Editor
             }
         }
 
-        static void CaptureAt(GameObject character, Camera camera, AnimationClip clip, Material heat, float time, string file)
+        static void CaptureAt(GameObject character, Camera camera, AnimationClip clip, float time, string file)
         {
             AnimationMode.BeginSampling();
             AnimationMode.SampleAnimationClip(character, clip, time);
             AnimationMode.EndSampling();
-            foreach (var particles in character.GetComponentsInChildren<ParticleSystem>(true))
-                particles.Simulate(Mathf.Max(time, 2.5f), true, true, true);
-            if (heat != null)
-                heat.SetFloat("_Phase", time);
             Render(camera, Path.Combine(ShotFolder, file));
         }
 
