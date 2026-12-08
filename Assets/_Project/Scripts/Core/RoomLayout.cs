@@ -293,5 +293,36 @@ namespace AICompanion.Core
         {
             return Mathf.RoundToInt(y * 100f);
         }
+
+        /// <summary>
+        /// The free tile whose feet are closest to a point on the picture. A point off the floor
+        /// still picks the nearest free tile, which is how arriving through a door on the wall
+        /// lands inside. <see cref="PlayerEntry"/> when the floor has no free tile.
+        /// </summary>
+        public RoomTile NearestFree(Vector2 point)
+        {
+            var best = PlayerEntry;
+            var bestDist = float.MaxValue;
+            var found = false;
+            for (var y = 0; y < Rows; y++)
+            {
+                for (var x = 0; x < Columns; x++)
+                {
+                    if (!IsFree(new RoomTile(x, y)))
+                        continue;
+                    var feet = FeetOf(x, y);
+                    var dx = feet.x - point.x;
+                    var dy = feet.y - point.y;
+                    var dist = dx * dx + dy * dy;
+                    if (dist >= bestDist)
+                        continue;
+                    bestDist = dist;
+                    best = new RoomTile(x, y);
+                    found = true;
+                }
+            }
+
+            return found ? best : PlayerEntry;
+        }
     }
 }

@@ -662,3 +662,15 @@ The home acts on its own: seasons, polar night, weather such as a snowstorm, fir
 ### The cabin's draft
 
 The cabin's words are Claude's draft for Jussi to edit: four season lines, polar night (kaamos) and midnight sun lines, seven events (snowstorm, northern lights, hard frost, first snow, spring thaw, ruska, summer thunderstorm), firewood, and twelve away moments, three per season.
+
+## More places (JUH-279 phase 4, JUH-300)
+
+The cabin room, the yard, the dressing room, the sauna and the kitchen are places in the cabin pack, linked by doors. Places and doors are pack data (docs/PACKS.md, "More places"). The engine names no home.
+
+- **The cabin room** is the existing v2 room. Its `art` is `HerRoom/v2/room_shell`, the same path as `room.layout`, so the room view draws it as before: walking, the desktop door, the clock tint, the lighting and the activities.
+- **The pictures** in `Resources/HerRoom/places/` are the approved shells: the winter yard, the dressing room, the sauna and the kitchen. Swapping a picture is a change to the place's `art` path. The sauna shell is portrait, so it keeps its shape in the wide room. The others are landscape and fill the room.
+- **The sauna and the 18+ gate.** The picture in the pack is the approved sauna. `adultArt` is empty, so that picture stays up with the gate closed and with the gate open. A nude picture can be named in `adultArt` and is then used only while the gate is open (`IntimateExpressions.Active`, the gate `AvatarInteractionDefinition.Adult` requires). That file is local only and is not in this repository.
+- **Doors.** A left click on the closed door in the entry (up and to the right, above the floor) steps out into the yard. The porch steps at the bottom of the yard come back to the cabin. The grey door on the red building opens the dressing room. In the dressing room, the blue-grey door on the left wall returns to the yard, and the wooden door in the bottom wall opens the sauna. The sauna's door on the top wall returns to the dressing room. The closed door at the lower left of the shell opens the kitchen, and the door on the kitchen's right wall comes back. The clickable spot is the pack's, so a click on the floor still walks.
+- **She and the user.** Opening the room starts both in the cabin room. Stepping through a door moves the user and switches the picture. She stays, so the yard can be empty while she keeps her routine in the room. She is drawn only in the place she is in. Coming back puts him on the free tile nearest the door. Closing the room returns both to the cabin room for the next open. The visit is not saved.
+- **Logs:** the place id and the door id only, for example `Her room: place yard (door cabin-door).`
+- **Tests:** `HomePlacesTests` covers the pack's places and doors, a refused door, adding a place as data, the two of them in different places, arriving on a free tile by the door, and the adult picture (used only with the gate open, and missing on the cabin).
