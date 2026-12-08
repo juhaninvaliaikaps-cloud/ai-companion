@@ -35,7 +35,7 @@ namespace AICompanion.Tests.EditMode
         public void Crossfade_MovesFromOldToNewOverTwoSeconds()
         {
             var playback = new AmbiencePlayback(new FixedRandom());
-            var a = Place("cabin_main");
+            var a = Place("main-room");
             var b = Place("sauna");
             playback.SetPlace(a, 10f);
             playback.SetPlace(b, 20f);
@@ -46,6 +46,56 @@ namespace AICompanion.Tests.EditMode
             Assert.AreEqual(1f, playback.CurrentWeight(22f), 0.0001f);
             playback.Tick(22f);
             Assert.IsNull(playback.Previous);
+        }
+
+        [Test]
+        public void FadeOut_ToSilence_ReachesZeroAfterTwoSeconds()
+        {
+            var playback = new AmbiencePlayback(new FixedRandom());
+            playback.SetPlace(Place("main-room"), 0f);
+            playback.Tick(2f);
+            playback.SetPlace(null, 10f);
+
+            Assert.AreEqual(0f, playback.CurrentWeight(10f), 0.0001f);
+            Assert.AreEqual(1f, playback.PreviousWeight(10f), 0.0001f);
+            Assert.AreEqual(0f, playback.CurrentWeight(11f), 0.0001f);
+            Assert.AreEqual(0.5f, playback.PreviousWeight(11f), 0.0001f);
+            Assert.AreEqual(0f, playback.PreviousWeight(12f), 0.0001f);
+            playback.Tick(12f);
+            Assert.IsNull(playback.Previous);
+        }
+
+        [Test]
+        public void FadeIn_FromSilence_StartsAtZeroAndReachesOne()
+        {
+            var playback = new AmbiencePlayback(new FixedRandom());
+            playback.SetPlace(Place("main-room"), 10f);
+
+            Assert.AreEqual(0f, playback.CurrentWeight(10f), 0.0001f);
+            Assert.AreEqual(0f, playback.PreviousWeight(10f), 0.0001f);
+            Assert.AreEqual(0.5f, playback.CurrentWeight(11f), 0.0001f);
+            Assert.AreEqual(1f, playback.CurrentWeight(12f), 0.0001f);
+        }
+
+        [Test]
+        public void OneShot_EmptySlotsAreSkippedAndThePlayedEntrySetsTheInterval()
+        {
+            var playback = new AmbiencePlayback(new FixedRandom());
+            var clip = AudioClip.Create("test", 16, 1, 44100, false);
+            var place = Place("kitchen");
+            place.oneShots = new[]
+            {
+                new PlaceAmbience.OneShot { minSeconds = 1f, maxSeconds = 1f },
+                new PlaceAmbience.OneShot { clip = clip, minSeconds = 3f, maxSeconds = 3f },
+            };
+            playback.SetPlace(place, 0f);
+
+            PlaceAmbience.OneShot shot;
+            float volume;
+            float pitch;
+            Assert.IsTrue(playback.TryTakeOneShot(3f, out shot, out volume, out pitch));
+            Assert.AreSame(clip, shot.clip);
+            Assert.AreEqual(6f, playback.NextShotAt, 0.0001f);
         }
 
         [Test]

@@ -29,6 +29,7 @@ namespace AICompanion.Audio
         PlaceAmbience _current;
         PlaceAmbience _previous;
         float _fadeStart;
+        bool _fading;
         float _nextShot = float.PositiveInfinity;
 
         public AmbiencePlayback(IAmbienceRandom random = null)
@@ -44,23 +45,43 @@ namespace AICompanion.Audio
         {
             if (ReferenceEquals(place, _current))
                 return;
+
+            // Reopening the place that is still fading out reverses the crossfade instead
+            // of snapping it back to full volume or restarting its loop.
+            if (place != null && ReferenceEquals(place, _previous))
+            {
+                var oldWeight = PreviousWeight(now);
+                var oldCurrent = _current;
+                _current = _previous;
+                _previous = oldCurrent;
+                _fading = oldWeight < 1f;
+                _fadeStart = _fading ? now - oldWeight * CrossfadeSeconds : now;
+                if (oldCurrent == null)
+                    ScheduleNext(now, null);
+                return;
+            }
+
             _previous = _current;
             _current = place;
             _fadeStart = now;
-            ScheduleNext(now);
+            _fading = true;
+            ScheduleNext(now, null);
         }
 
         public void Tick(float now)
         {
-            if (_previous != null && now - _fadeStart >= CrossfadeSeconds)
+            if (_fading && now - _fadeStart >= CrossfadeSeconds)
+            {
+                _fading = false;
                 _previous = null;
+            }
         }
 
         public float CurrentWeight(float now)
         {
             if (_current == null)
                 return 0f;
-            if (_previous == null)
+            if (!_fading)
                 return 1f;
             var t = (now - _fadeStart) / CrossfadeSeconds;
             return t <= 0f ? 0f : t >= 1f ? 1f : t;
@@ -68,14 +89,15 @@ namespace AICompanion.Audio
 
         public float PreviousWeight(float now)
         {
-            if (_previous == null)
+            if (_previous == null || !_fading)
                 return 0f;
-            return 1f - CurrentWeight(now);
+            var t = (now - _fadeStart) / CrossfadeSeconds;
+            return t <= 0f ? 1f : t >= 1f ? 0f : 1f - t;
         }
 
         /// <summary>
-        /// When a shot is due, choose one, schedule the next interval and return its random
-        /// volume/pitch. A shot with no clip is skipped without throwing.
+        /// When a shot is due, choose one, schedule the next interval from that same entry
+        /// and return its random volume/pitch. Entries with no clip are skipped.
         /// </summary>
         public bool TryTakeOneShot(float now, out PlaceAmbience.OneShot shot, out float volume, out float pitch)
         {
@@ -85,28 +107,21 @@ namespace AICompanion.Audio
             if (_current == null || now < _nextShot)
                 return false;
 
-            var shots = _current.oneShots;
-            if (shots != null && shots.Length > 0)
+            var candidate = PickShot();
+            if (candidate == null)
             {
-                var start = _random.Next(shots.Length);
-                for (var n = 0; n < shots.Length; n++)
-                {
-                    var candidate = shots[(start + n) % shots.Length];
-                    if (candidate == null || candidate.clip == null)
-                        continue;
-                    shot = candidate;
-                    volume = Range(candidate.minVolume, candidate.maxVolume);
-                    pitch = Range(candidate.minPitch, candidate.maxPitch);
-                    ScheduleNext(now);
-                    return true;
-                }
+                _nextShot = float.PositiveInfinity;
+                return false;
             }
 
-            ScheduleNext(now);
-            return false;
+            shot = candidate;
+            volume = Range(candidate.minVolume, candidate.maxVolume);
+            pitch = Range(candidate.minPitch, candidate.maxPitch);
+            ScheduleNext(now, candidate);
+            return true;
         }
 
-        void ScheduleNext(float now)
+        void ScheduleNext(float now, PlaceAmbience.OneShot chosen)
         {
             if (_current == null || _current.oneShots == null || _current.oneShots.Length == 0)
             {
@@ -114,10 +129,31 @@ namespace AICompanion.Audio
                 return;
             }
 
-            var candidate = _current.oneShots[_random.Next(_current.oneShots.Length)];
-            var min = candidate == null ? 8f : Math.Max(0f, candidate.minSeconds);
-            var max = candidate == null ? min : Math.Max(min, candidate.maxSeconds);
+            var candidate = chosen ?? PickShot();
+            if (candidate == null)
+            {
+                _nextShot = float.PositiveInfinity;
+                return;
+            }
+
+            var min = Math.Max(0f, candidate.minSeconds);
+            var max = Math.Max(min, candidate.maxSeconds);
             _nextShot = now + min + (float)_random.NextDouble() * (max - min);
+        }
+
+        PlaceAmbience.OneShot PickShot()
+        {
+            var shots = _current != null ? _current.oneShots : null;
+            if (shots == null || shots.Length == 0)
+                return null;
+            var start = _random.Next(shots.Length);
+            for (var n = 0; n < shots.Length; n++)
+            {
+                var candidate = shots[(start + n) % shots.Length];
+                if (candidate != null && candidate.clip != null)
+                    return candidate;
+            }
+            return null;
         }
 
         float Range(float min, float max)

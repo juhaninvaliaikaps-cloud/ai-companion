@@ -12,6 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2a9c9afaf8af4b829abb96cb723f5fca, type: 3}
   m_Name: CabinMain
   m_EditorClassIdentifier:
-  placeId: cabin_main
+  placeId: main-room
   loops: []
   oneShots: []

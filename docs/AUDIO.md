@@ -6,7 +6,7 @@ JUH-301 adds the background sound system. It is intentionally data-driven: sound
 
 `PlaceAmbience` is a ScriptableObject. One asset per place lives in `Assets/_Project/Resources/Ambience`:
 
-- `cabin_main`
+- `main-room`
 - `kitchen`
 - `sauna`
 - `yard`
@@ -19,7 +19,7 @@ Each asset holds looping layers (`clip`, volume, `nature`) and random one-shots 
 
 `AmbienceManager` is the thin scene component. It creates two fixed layer channels for the crossfade and one source each for Ambience and Nature one-shots. Place changes may create or reassign sources; `Update` only reads pre-created sources and never allocates.
 
-`AmbienceManager.SetPlaceOn(host, id)` creates the component on first use. `HerRoomView.Open` sets `cabin_main`, and `Close` clears it. PR #293 (more places) can call the same method when its place switching lands; this branch does not change the place-switching code.
+`AmbienceManager.SetPlaceOn(host, id)` creates the component on first use. `HerRoomView.Open` sets `main-room`, and `Close` clears it. PR #293 (more places) can call the same method when its place switching lands; this branch does not change the place-switching code.
 
 ## Mixer
 

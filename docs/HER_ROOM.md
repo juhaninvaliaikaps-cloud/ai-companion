@@ -665,4 +665,4 @@ The cabin's words are Claude's draft for Jussi to edit: four season lines, polar
 
 ## Sound
 
-Her Room sets `cabin_main` ambience while it is open and clears it on close. Place assets, the 2 s crossfade, random one-shots and the mixer groups are described in [AUDIO.md](AUDIO.md). The kitchen, sauna and yard assets exist but are not switched to on main until the more-places work lands.
+Her Room sets `main-room` ambience while it is open and clears it on close. Place assets, the 2 s crossfade, random one-shots and the mixer groups are described in [AUDIO.md](AUDIO.md). The kitchen, sauna and yard assets exist but are not switched to on main until the more-places work lands.

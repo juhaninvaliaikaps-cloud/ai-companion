@@ -332,7 +332,7 @@ namespace AICompanion.NewUI
             var walk = GetComponent<IWalkRequest>();
             walk?.RequestStop();
             _canvas.gameObject.SetActive(true);
-            AmbienceManager.SetPlaceOn(gameObject, "cabin_main");
+            AmbienceManager.SetPlaceOn(gameObject, "main-room");
         }
 
         public void Close()
