@@ -35,7 +35,11 @@ namespace Happi.Sauna.Editor
         const string PipelinePath = "Assets/_Project/Settings/UniversalRenderPipelineAsset.asset";
         const string ShotFolder = @"E:\LOOT\sauna-test-shots";
         const string PlayFlag = "Happi.Sauna.PlayCapture";
-        const float Cycle = 4.8f;
+        const float Cycle = 7f;
+        const float InhalePortion = 0.4f;
+        const float PinPsdY = 860f;
+        const float ChestPsdY = 520f;
+        const float HeadPsdY = 370f;
         const float PixelsPerUnit = 100f;
 
         static readonly string[] SkinnedLayers = { "body_skin", "towel", "head_face", "hair" };
@@ -145,31 +149,35 @@ namespace Happi.Sauna.Editor
                 return false;
             }
 
+            var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "steam", "shadow", "body_underlay", "arm_upper", "arm_fore", "arm_hand"
+            };
             var names = new List<string>();
+            var changed = false;
             for (var i = 0; i < layers.arraySize; i++)
             {
                 var layer = layers.GetArrayElementAtIndex(i);
                 var layerName = layer.FindPropertyRelative("name") ?? layer.FindPropertyRelative("m_Name");
                 var label = layerName != null ? layerName.stringValue : "";
                 names.Add(label);
-                if (!NameIs(label, "steam"))
+                if (!wanted.Contains(label))
                     continue;
 
                 var imported = layer.FindPropertyRelative("isImported") ?? layer.FindPropertyRelative("m_IsImported");
                 if (imported != null && imported.propertyType == SerializedPropertyType.Boolean && !imported.boolValue)
                 {
                     imported.boolValue = true;
-                    so.ApplyModifiedPropertiesWithoutUndo();
-                    report.Add("marked the steam layer imported");
-                    return true;
+                    changed = true;
+                    report.Add("marked " + label + " imported");
                 }
-
-                report.Add("steam layer is already set to import");
-                return false;
             }
 
-            report.Add("steam layer was not in the importer list yet. Found: " + string.Join(", ", names));
-            return false;
+            if (changed)
+                so.ApplyModifiedPropertiesWithoutUndo();
+            else if (!names.Any(name => NameIs(name, "steam")))
+                report.Add("new layers were not in the importer list yet. Found: " + string.Join(", ", names));
+            return changed;
         }
 
         static GameObject LoadPrefab()
@@ -241,7 +249,11 @@ namespace Happi.Sauna.Editor
                 report.Add($"{renderer.gameObject.name} bounds {rect} pivotDoc {pivotDoc}");
             }
 
-            foreach (var required in new[] { "background", "window_sky", "steam", "hair", "body_skin", "towel", "head_face" })
+            foreach (var required in new[]
+            {
+                "background", "window_sky", "shadow", "steam", "body_underlay", "hair", "body_skin", "towel",
+                "arm_upper", "arm_fore", "arm_hand", "head_face"
+            })
             {
                 if (!bounds.Keys.Any(name => string.Equals(name, required, StringComparison.OrdinalIgnoreCase)))
                     throw new InvalidOperationException("Missing PSD layer '" + required + "'. Found: " + string.Join(", ", bounds.Keys));
@@ -399,7 +411,7 @@ namespace Happi.Sauna.Editor
                 if (sprite == null || renderer == null)
                     throw new InvalidOperationException("Could not match layer " + rect.name + " to a sprite.");
 
-                var spriteBones = SpriteBones(bones, influence, rect, renderer.transform, prefab.transform);
+                var spriteBones = SpriteBones(bones, influence, rect, renderer.transform, center);
                 boneProvider.SetBones(rect.spriteID, spriteBones);
                 meshProvider.SetVertices(rect.spriteID, Array.Empty<Vertex2DMetaData>());
                 meshProvider.SetIndices(rect.spriteID, Array.Empty<int>());
@@ -424,10 +436,11 @@ namespace Happi.Sauna.Editor
             return output;
         }
 
-        static List<SpriteBone> SpriteBones(BoneDef[] bones, string[] influence, SpriteRect rect, Transform renderer, Transform character)
+        static List<SpriteBone> SpriteBones(BoneDef[] bones, string[] influence, SpriteRect rect, Transform renderer, Vector2 center)
         {
             var list = new List<SpriteBone>(influence.Length);
             var pivotOffset = Vector2.Scale(rect.rect.size, rect.pivot);
+            var pivotDoc = PivotDocument(renderer, center);
             for (var i = 0; i < influence.Length; i++)
             {
                 var index = IndexOf(bones, influence[i]);
@@ -436,16 +449,10 @@ namespace Happi.Sauna.Editor
                 if (parent >= 0)
                     parentInSubset = Array.IndexOf(influence, bones[parent].name);
 
-                var bone = Find(character, influence[i]);
-                Vector2 localPixels;
-                if (parentInSubset < 0)
-                {
-                    var localUnits = renderer.InverseTransformPoint(bone.position);
-                    localPixels = (Vector2)localUnits * PixelsPerUnit + pivotOffset;
-                }
-                else
-                    localPixels = (Vector2)bone.localPosition * PixelsPerUnit;
-
+                // Document positions, so a new seat bone does not have to exist on the prefab yet.
+                var localPixels = parentInSubset < 0
+                    ? bones[index].document - pivotDoc + pivotOffset
+                    : bones[index].document - bones[parent].document;
                 list.Add(MakeBone(influence[i], parentInSubset, localPixels, bones[index].length, BoneColor(index)));
             }
 
@@ -609,10 +616,10 @@ namespace Happi.Sauna.Editor
 
         static string[] InfluenceFor(string layer)
         {
-            if (NameIs(layer, "body_skin")) return new[] { "seat", "chest", "neck" };
-            if (NameIs(layer, "towel")) return new[] { "seat", "chest" };
-            if (NameIs(layer, "head_face")) return new[] { "neck", "head" };
-            if (NameIs(layer, "hair")) return new[] { "hair_root", "hair_left", "hair_right", "hair_back" };
+            if (NameIs(layer, "body_skin") || NameIs(layer, "towel") || NameIs(layer, "head_face") || NameIs(layer, "hair")
+                || NameIs(layer, "shadow")
+                || NameIs(layer, "arm_upper") || NameIs(layer, "arm_fore") || NameIs(layer, "arm_hand"))
+                return new[] { "seat", "chest" };
             return Array.Empty<string>();
         }
 
@@ -628,6 +635,8 @@ namespace Happi.Sauna.Editor
                 var boneProvider = provider.GetDataProvider<ISpriteBoneDataProvider>();
                 var meshProvider = provider.GetDataProvider<ISpriteMeshDataProvider>();
                 var character = provider.GetDataProvider<ICharacterDataProvider>().GetCharacterData();
+                var docHeight = character.dimension.y > 1 ? character.dimension.y : 1280;
+                var center = new Vector2(character.dimension.x > 1 ? character.dimension.x * 0.5f : 360f, docHeight * 0.5f);
                 var sprites = LoadSprites();
                 foreach (var rect in provider.GetSpriteRects())
                 {
@@ -651,7 +660,7 @@ namespace Happi.Sauna.Editor
                             length = character.bones[i].length
                         };
                     }
-                    boneProvider.SetBones(rect.spriteID, SpriteBones(bones, influence, rect, renderer.transform, instance.transform));
+                    boneProvider.SetBones(rect.spriteID, SpriteBones(bones, influence, rect, renderer.transform, center));
 
                     var positions = sprite.GetVertexAttribute<Vector3>(VertexAttribute.Position);
                     var indexBuffer = sprite.GetIndices();
@@ -661,33 +670,24 @@ namespace Happi.Sauna.Editor
                         continue;
                     }
 
-                    var boneLocal = new Vector2[influence.Length];
-                    for (var i = 0; i < influence.Length; i++)
-                    {
-                        var bone = Find(instance.transform, influence[i]);
-                        var local = renderer.transform.InverseTransformPoint(bone.position);
-                        boneLocal[i] = new Vector2(local.x, local.y);
-                    }
-                    report.Add(rect.name + " " + influence[0] + " instanceLocal " + boneLocal[0]);
-
                     var pivotOffset = Vector2.Scale(rect.rect.size, rect.pivot);
                     var planted = 0;
                     var vertices = new Vertex2DMetaData[positions.Length];
-                    var pinLower = NameIs(rect.name, "body_skin") || NameIs(rect.name, "towel");
                     for (var i = 0; i < positions.Length; i++)
                     {
-                        var point = new Vector2(positions[i].x, positions[i].y);
-                        var weight = pinLower ? PlantedBreathWeight(point, boneLocal) : Weight(point, boneLocal);
-                        if (weight.boneIndex0 == 0 && weight.weight0 > 0.99f)
+                        var point = new Vector3(positions[i].x, positions[i].y, 0f);
+                        var doc = DocumentOf(renderer.transform.TransformPoint(point), center);
+                        var psdY = docHeight - doc.y;
+                        var weight = SharedBreathWeight(psdY);
+                        if (weight.weight0 > 0.99f)
                             planted++;
                         vertices[i] = new Vertex2DMetaData
                         {
-                            position = point * PixelsPerUnit + pivotOffset,
+                            position = (Vector2)point * PixelsPerUnit + pivotOffset,
                             boneWeight = weight
                         };
                     }
-                    if (pinLower)
-                        report.Add(rect.name + " planted " + planted + " of " + vertices.Length + " outline verts on the still seat bone");
+                    report.Add(rect.name + " planted " + planted + " of " + vertices.Length + " outline verts");
 
                     var indices = new int[indexBuffer.Length];
                     for (var i = 0; i < indexBuffer.Length; i++)
@@ -727,32 +727,23 @@ namespace Happi.Sauna.Editor
             }
         }
 
-        // bones[0] is the still seat, bones[1] is the chest. Vertices well below the chest stay on the seat,
-        // so the hips, legs, towel bottom and bench contact do not move. The upper chest and shoulders rise.
-        static BoneWeight PlantedBreathWeight(Vector2 position, Vector2[] bones)
+        // PSD y grows downward. Full chest rise at the upper chest, half at the head, zero at the hips and hands.
+        static BoneWeight SharedBreathWeight(float psdY)
         {
-            var chestY = bones[1].y;
-            var rise = Mathf.SmoothStep(chestY - 1.2f, chestY - 0.3f, position.y);
-            if (bones.Length < 3)
-            {
-                return new BoneWeight
-                {
-                    boneIndex0 = 0,
-                    boneIndex1 = 1,
-                    weight0 = 1f - rise,
-                    weight1 = rise
-                };
-            }
+            float rise;
+            if (psdY >= PinPsdY)
+                rise = 0f;
+            else if (psdY >= ChestPsdY)
+                rise = 1f - Smooth01(ChestPsdY, PinPsdY, psdY);
+            else
+                rise = Mathf.Lerp(1f, 0.5f, Smooth01(ChestPsdY, HeadPsdY, psdY));
 
-            var toNeck = Mathf.SmoothStep(chestY + 0.5f, bones[2].y, position.y);
             return new BoneWeight
             {
                 boneIndex0 = 0,
                 boneIndex1 = 1,
-                boneIndex2 = 2,
                 weight0 = 1f - rise,
-                weight1 = rise * (1f - toNeck),
-                weight2 = rise * toNeck
+                weight1 = rise
             };
         }
 
@@ -803,16 +794,10 @@ namespace Happi.Sauna.Editor
 
             clip.ClearCurves();
             clip.frameRate = 30f;
-            // Upper chest only. The seat bone is not animated, so this rise cannot lift her off the bench.
-            SetPositionWave(clip, prefab, "chest", 0.3f, 0f);
-            SetPositionWave(clip, prefab, "neck", 0.08f, 0.12f);
-            SetPositionWave(clip, prefab, "head", 0.035f, 0.2f);
-            SetEulerWave(clip, prefab, "neck", 0.5f, 0.2f);
-            SetEulerWave(clip, prefab, "head", 0.35f, 0.35f);
-            SetEulerWave(clip, prefab, "hair_left", 1.4f, 0.7f);
-            SetEulerWave(clip, prefab, "hair_right", -1.3f, 0.85f);
-            SetEulerWave(clip, prefab, "hair_back", 0.9f, 1.05f);
-            SetEulerWave(clip, prefab, "hair_root", 0.45f, 0.55f);
+            // Eight pixels at a vertex fully weighted to the chest. The head is half of that by weight, not by a second motion.
+            SetPositionWave(clip, prefab, "chest", 0.08f, 0f);
+            SetPositionWave(clip, prefab, "neck", 0f, 0f);
+            SetPositionWave(clip, prefab, "head", 0f, 0f);
 
             var settings = AnimationUtility.GetAnimationClipSettings(clip);
             settings.loopTime = true;
@@ -862,7 +847,16 @@ namespace Happi.Sauna.Editor
 
         static float Breath(float time, float phase)
         {
-            return (1f - Mathf.Cos((time / Cycle) * Mathf.PI * 2f - phase)) * 0.5f;
+            var t = Mathf.Repeat(time - phase, Cycle);
+            var inhale = Cycle * InhalePortion;
+            if (t < inhale)
+            {
+                var u = t / inhale;
+                return 0.5f - 0.5f * Mathf.Cos(u * Mathf.PI);
+            }
+
+            var v = (t - inhale) / (Cycle - inhale);
+            return 0.5f + 0.5f * Mathf.Cos(v * Mathf.PI);
         }
 
         static AnimatorController CreateController(AnimationClip clip)
@@ -963,8 +957,8 @@ namespace Happi.Sauna.Editor
                 AssetDatabase.CreateAsset(material, SweatMatPath);
             }
             material.shader = shader;
-            material.SetFloat("_Speed", 0.09f);
-            material.SetFloat("_DripPixels", 28f);
+            material.SetFloat("_Speed", 0.08f);
+            material.SetFloat("_DripPixels", 40f);
             var body = sprites.FirstOrDefault(item => NameIs(item.name, "body_skin"));
             if (body != null && body.texture != null && body.texture.width > 0 && body.texture.height > 0)
             {
@@ -980,6 +974,29 @@ namespace Happi.Sauna.Editor
             }
             EditorUtility.SetDirty(material);
             return material;
+        }
+
+        static void ApplySweat(SpriteRenderer renderer, Material sweat)
+        {
+            renderer.sharedMaterial = sweat;
+            var sprite = renderer.sprite;
+            if (sprite == null || sprite.texture == null || sprite.texture.width <= 0)
+                return;
+
+            var rect = sprite.textureRect;
+            float width = sprite.texture.width;
+            float height = sprite.texture.height;
+            var block = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(block);
+            block.SetVector("_TexelSize", new Vector4(1f / width, 1f / height, width, height));
+            block.SetVector("_UvRect", new Vector4(
+                rect.x / width,
+                rect.y / height,
+                (rect.x + rect.width) / width,
+                (rect.y + rect.height) / height));
+            block.SetFloat("_Speed", 0.08f);
+            block.SetFloat("_DripPixels", 40f);
+            renderer.SetPropertyBlock(block);
         }
 
         static void RemoveAddedHeat(List<string> report)
@@ -1033,8 +1050,9 @@ namespace Happi.Sauna.Editor
 
             foreach (var renderer in character.GetComponentsInChildren<SpriteRenderer>(true))
             {
-                if (NameIs(renderer.gameObject.name, "body_skin"))
-                    renderer.sharedMaterial = sweat;
+                var part = renderer.gameObject.name;
+                if (NameIs(part, "body_skin") || NameIs(part, "arm_upper") || NameIs(part, "arm_fore") || NameIs(part, "arm_hand"))
+                    ApplySweat(renderer, sweat);
             }
 
             var steamRenderer = character.GetComponentsInChildren<SpriteRenderer>(true)

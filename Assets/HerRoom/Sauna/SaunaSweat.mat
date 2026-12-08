@@ -29,8 +29,8 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _DripPixels: 28
-    - _Speed: 0.09
+    - _DripPixels: 40
+    - _Speed: 0.08
     m_Colors:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _TexelSize: {r: 0.00048828125, g: 0.00048828125, b: 2048, a: 2048}
