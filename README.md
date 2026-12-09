@@ -128,6 +128,8 @@ Assets/_Project/
     Avatar/                humanoid load, blendshapes, descriptor        AICompanion.Avatar
     AnimationDirector/     cue to Animator mapping                       AICompanion.AnimationDirector
     Overlay/               transparent always-on-top window              AICompanion.Overlay
+    P2lRuntime/            PSD2Live .p2lrt loading (MIT runtime)        AICompanion.P2lRuntime
+    P2lGpu/                GPU draw of a .p2lrt rig                      AICompanion.P2lGpu
     UI/                    chat panel beside the avatar                 AICompanion.UI
   Models/                  other source meshes (Git LFS). Character FBX here is imported as Humanoid.
   Avatars/                 FBX humanoids, including the CC0 sample (Git LFS)
@@ -137,6 +139,7 @@ LocalAvatars/              gitignored. Asset Store models such as Asuna go here.
   Scenes/                  Unity scenes
   Settings/                  runtime settings assets (not API keys)
   Plugins/                   native or third-party plug-ins that are not UPM packages
+                             p2l_runtime.dll and libp2l_runtime.so live in Plugins/x86_64 (see docs/P2LRT.md)
   Editor/CliCommands/        Unity CLI [CliCommand] methods               AICompanion.Editor.CliCommands
   Editor/Chat/               xAI API key menu                             AICompanion.Editor.Chat
   Editor/Voice/              Whisper model download                       AICompanion.Editor.Voice
