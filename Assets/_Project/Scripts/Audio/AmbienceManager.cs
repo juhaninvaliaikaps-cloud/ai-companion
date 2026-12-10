@@ -25,6 +25,8 @@ namespace AICompanion.Audio
         GameObject _doorRoot;
         string _placeId = string.Empty;
         string _heardWeather;
+        Vector2? _yardFeet;
+        float _yardWindGain = 1f;
 
         public string PlaceId => _placeId;
         public AmbiencePlayback Playback => _playback;
@@ -138,8 +140,8 @@ namespace AICompanion.Audio
             _playback.Tick(now);
             var currentWeight = _playback.CurrentWeight(now);
             var previousWeight = _playback.PreviousWeight(now);
-            _current.Apply(currentWeight, _playback, now);
-            _previous?.Apply(previousWeight, _playback, now);
+            _current.Apply(currentWeight, _playback, now, _yardWindGain);
+            _previous?.Apply(previousWeight, _playback, now, _yardWindGain);
             if (previousWeight <= 0f)
                 _previous?.Stop();
 
@@ -174,6 +176,16 @@ namespace AICompanion.Audio
             if (manager == null)
                 manager = host.AddComponent<AmbienceManager>();
             manager.SetPlace(id);
+        }
+
+        /// <summary>Updates the active yard using player feet in top-left normalized map coordinates and a 0–1 gust.</summary>
+        public static void SetYardPerspectiveOn(GameObject host, Vector2 feet, float gust)
+        {
+            if (host == null || !host.TryGetComponent<AmbienceManager>(out var manager)
+                || !string.Equals(manager.PlaceId, "yard", StringComparison.OrdinalIgnoreCase))
+                return;
+            manager._yardFeet = feet;
+            manager._yardWindGain = YardSpatialAudio.WindGain(gust);
         }
 
         public static void SetConditionOn(GameObject host, string id, bool on)
@@ -248,7 +260,7 @@ namespace AICompanion.Audio
             if (_shots == null)
                 return;
             for (var i = 0; i < _shots.Length; i++)
-                _shots[i]?.Tick(now);
+                _shots[i]?.Tick(now, _yardFeet);
         }
 
         void StartOneShot(PlaceAmbience.OneShot shot, float volume, float pitch, PlaceAmbience place)
@@ -260,7 +272,7 @@ namespace AICompanion.Audio
                 var voice = _shots[i];
                 if (voice == null || voice.Active)
                     continue;
-                voice.Start(shot, volume, pitch, place);
+                voice.Start(shot, volume, pitch, place, _yardFeet);
                 return;
             }
         }
@@ -333,7 +345,7 @@ namespace AICompanion.Audio
                 }
             }
 
-            public void Apply(float weight, AmbiencePlayback playback, float now)
+            public void Apply(float weight, AmbiencePlayback playback, float now, float yardWindGain)
             {
                 var placeWeight = Mathf.Clamp01(weight);
                 for (var i = 0; i < _loopCount; i++)
@@ -344,7 +356,8 @@ namespace AICompanion.Audio
                     var layer = i < _layers.Length ? _layers[i] : null;
                     if (layer == null || layer.clip != source.clip)
                         continue;
-                    source.volume = Mathf.Clamp01(layer.volume * placeWeight);
+                    var gain = layer.yardWind ? yardWindGain : 1f;
+                    source.volume = Mathf.Clamp01(layer.volume * placeWeight * gain);
                 }
 
                 for (var g = 0; g < _groups.Length && _loopCount + g < _sources.Length; g++)
@@ -405,6 +418,8 @@ namespace AICompanion.Audio
             float _fadeStart;
             float _fadeFrom;
             bool _fading;
+            float _scheduledVolume;
+            YardSpatialAudio.Emitter _yardEmitter;
 
             public PlaceAmbience Place { get; private set; }
             public string Condition { get; private set; } = string.Empty;
@@ -421,7 +436,7 @@ namespace AICompanion.Audio
                 _source.dopplerLevel = 0f;
             }
 
-            public void Start(PlaceAmbience.OneShot shot, float volume, float pitch, PlaceAmbience place)
+            public void Start(PlaceAmbience.OneShot shot, float volume, float pitch, PlaceAmbience place, Vector2? yardFeet)
             {
                 Place = place;
                 Condition = shot.condition ?? string.Empty;
@@ -429,7 +444,9 @@ namespace AICompanion.Audio
                 _fading = false;
                 _source.clip = shot.clip;
                 _source.pitch = pitch;
-                _source.volume = Mathf.Clamp01(volume);
+                _scheduledVolume = volume;
+                _yardEmitter = shot.yardEmitter;
+                ApplyMix(yardFeet);
                 AudioRouting.Route(_source, shot.nature ? AudioBus.Nature : AudioBus.Ambience);
                 _source.Play();
             }
@@ -443,7 +460,7 @@ namespace AICompanion.Audio
                 _fadeFrom = _source != null ? _source.volume : 0f;
             }
 
-            public void Tick(float now)
+            public void Tick(float now, Vector2? yardFeet)
             {
                 if (!Active)
                     return;
@@ -454,7 +471,11 @@ namespace AICompanion.Audio
                 }
 
                 if (!_fading)
+                {
+                    if (yardFeet.HasValue && _yardEmitter != YardSpatialAudio.Emitter.None)
+                        ApplyMix(yardFeet);
                     return;
+                }
                 var t = (now - _fadeStart) / AmbiencePlayback.CrossfadeSeconds;
                 if (t >= 1f)
                 {
@@ -463,6 +484,16 @@ namespace AICompanion.Audio
                 }
 
                 _source.volume = _fadeFrom * Mathf.Clamp01(1f - t);
+            }
+
+            void ApplyMix(Vector2? yardFeet)
+            {
+                var pan = 0f;
+                var gain = 1f;
+                if (yardFeet.HasValue)
+                    YardSpatialAudio.Mix(_yardEmitter, yardFeet.Value, out pan, out gain);
+                _source.panStereo = pan;
+                _source.volume = Mathf.Clamp01(_scheduledVolume * gain);
             }
 
             void Release()
