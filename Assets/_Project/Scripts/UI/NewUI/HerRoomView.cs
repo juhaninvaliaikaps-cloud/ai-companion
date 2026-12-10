@@ -2210,7 +2210,7 @@ namespace AICompanion.NewUI
 
             _places.SetYardCapture(true, true);
             yield return new WaitForSecondsRealtime(1.7f);
-            for (var i = 0; i < 10; i++)
+            for (var i = 0; i < 26; i++)
             {
                 yield return new WaitForEndOfFrame();
                 SaveShot(Path.Combine(folder, $"yard-motion-{i:00}.png"));

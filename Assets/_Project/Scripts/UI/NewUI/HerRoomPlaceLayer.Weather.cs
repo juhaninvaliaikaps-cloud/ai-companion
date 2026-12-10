@@ -14,6 +14,8 @@ namespace AICompanion.NewUI
         static readonly int PlatePixel = Shader.PropertyToID("_PlatePixel");
         static readonly int Detail = Shader.PropertyToID("_Detail");
         static readonly int AnimateMask = Shader.PropertyToID("_AnimateMask");
+        static readonly int SnowBanks = Shader.PropertyToID("_SnowBanks");
+        static readonly int DrawSnowBanks = Shader.PropertyToID("_DrawSnowBanks");
 
         readonly Material[] _yardMaterials = new Material[YardCorners.Length];
         readonly YardWind _yardWind = new YardWind();
@@ -23,6 +25,7 @@ namespace AICompanion.NewUI
         bool _yardLightGate;
         bool _yardWeatherReady;
         bool _hasYardMotionMask;
+        bool _hasYardSnowBanks;
         bool _drawYardMotion = true;
         float _yardDetail = 1f;
         RawImage _yardPlayerShadow;
@@ -49,10 +52,14 @@ namespace AICompanion.NewUI
 
             var mask = Resources.Load<Texture2D>("HerRoom/places/YardTiles/yard_motion");
             _hasYardMotionMask = mask != null;
+            var banks = Resources.Load<Texture2D>("HerRoom/places/YardTiles/yard_snowbanks");
+            _hasYardSnowBanks = banks != null;
             for (var i = 0; i < _yardTiles.Length; i++)
             {
                 var material = new Material(shader);
                 material.SetTexture(MotionMask, mask != null ? mask : Texture2D.blackTexture);
+                if (_hasYardSnowBanks)
+                    material.SetTexture(SnowBanks, banks);
                 material.SetVector(TileOrigin, new Vector4(i % 2 * 0.5f, i / 2 * 0.5f, 0f, 0f));
                 _yardMaterials[i] = material;
                 _yardTiles[i].material = material;
@@ -114,6 +121,7 @@ namespace AICompanion.NewUI
                     material.SetVector(PlatePixel, new Vector4(1f / image.texture.width, 1f / image.texture.height, 0f, 0f));
                 material.SetFloat(Detail, stockArt ? _yardDetail : 0f);
                 material.SetFloat(AnimateMask, _hasYardMotionMask && stockArt && _drawYardMotion ? 1f : 0f);
+                material.SetFloat(DrawSnowBanks, _hasYardSnowBanks && stockArt ? 1f : 0f);
             }
         }
 

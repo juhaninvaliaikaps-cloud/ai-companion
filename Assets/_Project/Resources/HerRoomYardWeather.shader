@@ -10,6 +10,8 @@ Shader "Happi/UI/HerRoomYardWeather"
         _YardTime ("Unscaled animation time", Float) = 0
         _Detail ("Detail recovery", Float) = 1
         _PlatePixel ("One source pixel in tile UV", Vector) = (0.000868, 0.001157, 0, 0)
+        _SnowBanks ("Three snowbank sprites", 2D) = "black" {}
+        _DrawSnowBanks ("Draw Lapland yard snowbanks", Float) = 0
         _AnimateMask ("Use the stock yard motion mask", Float) = 0
     }
 
@@ -60,6 +62,8 @@ Shader "Happi/UI/HerRoomYardWeather"
                 seed += dot(seed, seed.yzx + 33.33);
                 return frac((seed.x + seed.y) * seed.z);
             }
+
+            #include "HerRoomYardPowder.cginc"
 
             float DriftingSnow(float2 map, float travel, float gust)
             {
@@ -129,6 +133,10 @@ Shader "Happi/UI/HerRoomYardWeather"
 
                 half4 art = PaintedDetail(uv, detailRadius, edge);
                 half3 color = art.rgb;
+                float2 mapPixel = map * float2(1152.0, 864.0);
+                UNITY_BRANCH
+                if (_DrawSnowBanks > 0.5)
+                    color = SnowBankArt(mapPixel, color);
                 float day = _YardState.y;
                 float glint = mask.r * (wave * 0.015 + smoothstep(0.27, 0.90, wave * 0.67 + chop * 0.33) * 0.075);
                 color += glint * lerp(0.32, 1.0, day) * half3(0.61, 0.81, 1.0);
@@ -136,6 +144,14 @@ Shader "Happi/UI/HerRoomYardWeather"
                 half3 snowLight = lerp(half3(0.38, 0.50, 0.69), half3(0.90, 0.97, 1.0), day);
                 // Give a drifting grain a little contrast even against clean white snow.
                 color = lerp(color, lerp(snowLight, snowLight * 0.78, saturate((color.r - 0.60) * 2.5)), snow);
+                UNITY_BRANCH
+                if (_AnimateMask > 0.5 && gust > 0.18)
+                {
+                    float airborne = YardLiftedPowder(mapPixel, gust, _YardState.w);
+                    half3 powder = lerp(half3(0.34, 0.46, 0.67), half3(0.97, 0.985, 1.0), day);
+                    half3 overSnow = powder * half3(0.73, 0.82, 0.95);
+                    color = lerp(color, lerp(powder, overSnow, smoothstep(0.65, 0.92, color.r)), airborne);
+                }
 
                 half alpha = art.a * input.color.a;
                 #ifdef UNITY_UI_CLIP_RECT
