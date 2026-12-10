@@ -16,6 +16,8 @@ Shader "Happi/UI/HerRoomYardWeather"
         _DayFoliage ("Daytime foliage detail source", 2D) = "white" {}
         _FoliageMask ("Night foliage detail coverage", 2D) = "black" {}
         _RecoverFoliage ("Recover day plate texture in night foliage", Float) = 0
+        _SaunaPath ("Packed snow between the cabin and sauna", 2D) = "black" {}
+        _DrawSaunaPath ("Draw the Lapland sauna path", Float) = 0
         _FootprintDepth ("Depth of boot impressions", 2D) = "black" {}
         _DrawFootprints ("Draw boot impressions", Float) = 0
         _DrawSnowBanks ("Draw Lapland yard snowbanks", Float) = 0
@@ -43,11 +45,11 @@ Shader "Happi/UI/HerRoomYardWeather"
 
             sampler2D _MainTex, _NextTex, _MotionMask, _SpruceBranches;
             sampler2D _DayFoliage, _FoliageMask;
-            sampler2D _FootprintDepth;
+            sampler2D _SaunaPath, _FootprintDepth;
             float4 _TileOrigin, _YardState, _ClipRect, _PlatePixel;
             float _AnimateMask, _AnimateBranches, _YardTime, _Detail, _RecoverFoliage;
             float4 _FootprintDepth_TexelSize;
-            float _DrawFootprints;
+            float _DrawSaunaPath, _DrawFootprints;
 
             struct Varyings
             {
@@ -217,6 +219,12 @@ Shader "Happi/UI/HerRoomYardWeather"
                 UNITY_BRANCH
                 if (_DrawSnowBanks > 0.5)
                     color = SnowBankArt(mapPixel, color, materialMask.b);
+                UNITY_BRANCH
+                if (_DrawSaunaPath > 0.5)
+                {
+                    half packed = tex2D(_SaunaPath, mapUv).r * materialMask.b;
+                    color *= 1.0 - 0.106 * packed;
+                }
                 UNITY_BRANCH
                 if (_DrawFootprints > 0.5 && materialMask.b > 0.01)
                     color = BootImpression(color, map, materialMask.b);

@@ -74,6 +74,22 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void SnowBelowTheSaunaIsReachableAndTheVisibleBushStillBlocks()
+        {
+            var yard = new YardWalk();
+            yard.Enter("cabin-door");
+            var openSnow = new Vector2(300f / YardWalk.TileWidth, 668.4f / YardWalk.TileHeight);
+            yard.WalkTo(openSnow);
+            yard.Tick(12f);
+            Assert.That(Vector2.Distance(yard.Feet, openSnow), Is.LessThan(0.001f));
+
+            var bush = new Vector2(228f / YardWalk.TileWidth, 668.4f / YardWalk.TileHeight);
+            yard.WalkTo(bush);
+            yard.Tick(12f);
+            Assert.That(Vector2.Distance(yard.Feet, bush), Is.GreaterThan(0.015f));
+        }
+
+        [Test]
         public void Camera_UsesHalfMapHeightAndPreservesTileAspect()
         {
             var aspect = (float)RoomLayout.V2Width / RoomLayout.V2Height;
