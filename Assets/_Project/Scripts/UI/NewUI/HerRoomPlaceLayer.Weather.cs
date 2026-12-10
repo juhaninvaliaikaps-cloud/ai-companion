@@ -16,6 +16,8 @@ namespace AICompanion.NewUI
         static readonly int AnimateMask = Shader.PropertyToID("_AnimateMask");
         static readonly int SnowBanks = Shader.PropertyToID("_SnowBanks");
         static readonly int DrawSnowBanks = Shader.PropertyToID("_DrawSnowBanks");
+        static readonly int SpruceBranches = Shader.PropertyToID("_SpruceBranches");
+        static readonly int AnimateBranches = Shader.PropertyToID("_AnimateBranches");
 
         readonly Material[] _yardMaterials = new Material[YardCorners.Length];
         readonly YardWind _yardWind = new YardWind();
@@ -26,6 +28,7 @@ namespace AICompanion.NewUI
         bool _yardWeatherReady;
         bool _hasYardMotionMask;
         bool _hasYardSnowBanks;
+        bool _hasYardBranchMask;
         bool _drawYardMotion = true;
         float _yardDetail = 1f;
         RawImage _yardPlayerShadow;
@@ -54,12 +57,16 @@ namespace AICompanion.NewUI
             _hasYardMotionMask = mask != null;
             var banks = Resources.Load<Texture2D>("HerRoom/places/YardTiles/yard_snowbanks");
             _hasYardSnowBanks = banks != null;
+            var branches = Resources.Load<Texture2D>("HerRoom/places/YardTiles/yard_spruce_branches");
+            _hasYardBranchMask = branches != null;
             for (var i = 0; i < _yardTiles.Length; i++)
             {
                 var material = new Material(shader);
                 material.SetTexture(MotionMask, mask != null ? mask : Texture2D.blackTexture);
                 if (_hasYardSnowBanks)
                     material.SetTexture(SnowBanks, banks);
+                if (_hasYardBranchMask)
+                    material.SetTexture(SpruceBranches, branches);
                 material.SetVector(TileOrigin, new Vector4(i % 2 * 0.5f, i / 2 * 0.5f, 0f, 0f));
                 _yardMaterials[i] = material;
                 _yardTiles[i].material = material;
@@ -122,14 +129,15 @@ namespace AICompanion.NewUI
                 material.SetFloat(Detail, stockArt ? _yardDetail : 0f);
                 material.SetFloat(AnimateMask, _hasYardMotionMask && stockArt && _drawYardMotion ? 1f : 0f);
                 material.SetFloat(DrawSnowBanks, _hasYardSnowBanks && stockArt ? 1f : 0f);
+                material.SetFloat(AnimateBranches, _hasYardBranchMask && stockArt && _drawYardMotion ? 1f : 0f);
             }
         }
 
-        public void SetYardCapture(bool motion, bool detail)
+        public void SetYardCapture(bool motion, bool detail, float gustBoost = 0.75f)
         {
             _drawYardMotion = motion;
             _yardDetail = detail ? 1f : 0f;
-            PreviewYardGust = motion ? 0.75f : 0f;
+            PreviewYardGust = motion ? gustBoost : 0f;
             _lightPlace = null;
         }
 

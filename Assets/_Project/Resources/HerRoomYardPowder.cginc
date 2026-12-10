@@ -38,6 +38,21 @@ float YardWindExposure(float2 pixel)
     return lerp(0.34, 0.91, lakeBreeze) * lerp(0.64, 1.0, clearing) * (1.0 - 0.56 * lee);
 }
 
+float2 SpruceBranchBend(half4 branches, float2 pixel, float time, float gust)
+{
+    float3 tips = branches.rgb;
+    float weight = max(tips.r, max(tips.g, tips.b));
+    // The alpha stores phase multiplied by weight. Dividing keeps the timing
+    // constant even as the feather brings the displacement down to zero.
+    float phase = branches.a / max(0.008, weight) * 6.28319;
+    float slow = sin(time * 1.75 + phase);
+    float flutter = sin(time * 3.40 + phase * 1.33);
+    float strength = lerp(0.75, 4.9, gust) * lerp(0.54, 1.0, YardWindExposure(pixel));
+    float push = dot(tips, float3(0.94, 1.0, 0.48)) * (0.32 + slow * 0.68);
+    float lift = dot(tips, float3(-0.88, 0.90, 0.81)) * (slow * 0.48 + flutter * 0.29);
+    return float2(push, lift) * strength;
+}
+
 float SunlitSnowGlint(float2 pixel, float time, float travel)
 {
     float2 grid = pixel / 7.0;

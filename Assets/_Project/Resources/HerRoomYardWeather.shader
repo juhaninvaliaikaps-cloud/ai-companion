@@ -11,6 +11,8 @@ Shader "Happi/UI/HerRoomYardWeather"
         _Detail ("Detail recovery", Float) = 1
         _PlatePixel ("One source pixel in tile UV", Vector) = (0.000868, 0.001157, 0, 0)
         _SnowBanks ("Three snowbank sprites", 2D) = "black" {}
+        _SpruceBranches ("Individual spruce tip weights and phase", 2D) = "black" {}
+        _AnimateBranches ("Use the stock yard branch weights", Float) = 0
         _DrawSnowBanks ("Draw Lapland yard snowbanks", Float) = 0
         _AnimateMask ("Use the stock yard motion mask", Float) = 0
     }
@@ -34,9 +36,9 @@ Shader "Happi/UI/HerRoomYardWeather"
             #include "UnityCG.cginc"
             #include "UnityUI.cginc"
 
-            sampler2D _MainTex, _NextTex, _MotionMask;
+            sampler2D _MainTex, _NextTex, _MotionMask, _SpruceBranches;
             float4 _TileOrigin, _YardState, _ClipRect, _PlatePixel;
-            float _AnimateMask, _YardTime, _Detail;
+            float _AnimateMask, _AnimateBranches, _YardTime, _Detail;
 
             struct Varyings
             {
@@ -92,7 +94,7 @@ Shader "Happi/UI/HerRoomYardWeather"
                 return lerp(before, tex2D(_NextTex, uv), _YardState.x);
             }
 
-            half4 PaintedDetail(float2 uv, float2 detailRadius, float edge)
+            half4 PaintedDetail(float2 uv, float2 detailRadius, float edge, float nightDetail)
             {
                 half4 center = Plate(uv);
                 if (_Detail <= 0.0)
@@ -102,10 +104,15 @@ Shader "Happi/UI/HerRoomYardWeather"
                 float2 vertical = float2(0.0, detailRadius.y);
                 half3 neighborhood = (Plate(uv - horizontal).rgb + Plate(uv + horizontal).rgb
                     + Plate(uv - vertical).rgb + Plate(uv + vertical).rgb) * 0.25;
-                // Restore local contrast lost in the enlarged art and final bilinear sample.
-                // One bounded luminance adjustment preserves the colors of the approved plates.
-                half detail = dot(center.rgb - neighborhood, half3(0.2126, 0.7152, 0.0722));
-                center.rgb = saturate(center.rgb + clamp(detail * 0.78, -0.035, 0.035) * edge * _Detail);
+                half3 highPass = center.rgb - neighborhood;
+                half daylight = clamp(dot(highPass, half3(0.2126, 0.7152, 0.0722)) * 0.78, -0.035, 0.035);
+                // At night most of the fine branch detail is carried by blue. A luminance-only
+                // filter barely restores that channel. Recover local contrast per channel,
+                // with a small limit proportional to the paint so dark edges stay dark.
+                half3 nightLimit = min(0.035, 0.004 + center.rgb * 0.26);
+                half3 night = clamp(highPass * 1.28, -nightLimit, nightLimit);
+                half3 correction = lerp(daylight.xxx, night, nightDetail);
+                center.rgb = saturate(center.rgb + correction * edge * _Detail);
                 return center;
             }
 
@@ -113,7 +120,9 @@ Shader "Happi/UI/HerRoomYardWeather"
             {
                 float2 uv = input.uv;
                 float2 map = _TileOrigin.xy + float2(uv.x, 1.0 - uv.y) * 0.5;
-                half4 mask = tex2D(_MotionMask, float2(map.x, 1.0 - map.y)) * _AnimateMask;
+                float2 mapUv = float2(map.x, 1.0 - map.y);
+                float2 mapPixel = map * float2(1152.0, 864.0);
+                half4 mask = tex2D(_MotionMask, mapUv) * _AnimateMask;
                 float time = _YardTime;
                 float gust = _YardState.z;
 
@@ -127,18 +136,31 @@ Shader "Happi/UI/HerRoomYardWeather"
                 float2 refraction = float2(wave, 0.6 * chop) * (0.0016 + gust * 0.0017) * mask.r;
                 float bend = sin(time * 1.3 + map.x * 17.0) * 0.70
                     + sin(time * 2.2 + map.y * 11.0) * 0.30;
-                float bendPixels = (3.3 + 10.1 * gust) * bend;
-                float2 sway = float2(bendPixels, 0.11 * abs(bendPixels)) * _PlatePixel.xy * mask.a;
-                float2 detailRadius = clamp(fwidth(uv) * 0.72, _PlatePixel.xy, _PlatePixel.xy * 3.0);
-                uv += edge * (refraction + sway);
+                // Only very strong wind moves the crown as a whole. In a normal
+                // breeze the branch weights move the painted tips individually.
+                float crownGust = smoothstep(0.88, 0.995, gust);
+                float bendPixels = 9.2 * crownGust * bend;
+                float2 crown = float2(bendPixels, 0.10 * abs(bendPixels)) * mask.a;
+                float2 branches = 0.0;
+                UNITY_BRANCH
+                if (_AnimateBranches > 0.5)
+                {
+                    half4 tips = tex2D(_SpruceBranches, mapUv);
+                    UNITY_BRANCH
+                    if (max(tips.r, max(tips.g, tips.b)) > 0.001)
+                        branches = SpruceBranchBend(tips, mapPixel, time, gust);
+                }
+                float day = _YardState.y;
+                float nightDetail = 1.0 - smoothstep(0.0, 0.61, day);
+                float2 detailRadius = clamp(fwidth(uv) * lerp(0.72, 0.87, nightDetail),
+                    _PlatePixel.xy, _PlatePixel.xy * 3.0);
+                uv += edge * (refraction + (crown + branches) * _PlatePixel.xy);
 
-                half4 art = PaintedDetail(uv, detailRadius, edge);
+                half4 art = PaintedDetail(uv, detailRadius, edge, nightDetail);
                 half3 color = art.rgb;
-                float2 mapPixel = map * float2(1152.0, 864.0);
                 UNITY_BRANCH
                 if (_DrawSnowBanks > 0.5)
                     color = SnowBankArt(mapPixel, color);
-                float day = _YardState.y;
                 float glint = mask.r * (wave * 0.015 + smoothstep(0.27, 0.90, wave * 0.67 + chop * 0.33) * 0.075);
                 color += glint * lerp(0.32, 1.0, day) * half3(0.61, 0.81, 1.0);
                 UNITY_BRANCH
