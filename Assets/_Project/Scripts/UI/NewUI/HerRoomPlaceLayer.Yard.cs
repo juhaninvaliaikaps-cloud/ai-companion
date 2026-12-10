@@ -13,6 +13,12 @@ namespace AICompanion.NewUI
         Rect _yardCamera;
         Vector2 _yardHerFeet;
         bool _yardActive;
+        RawImage _yardTracks;
+        Material _yardTrackMaterial;
+        Texture2D _yardTrackTexture;
+        Color32[] _yardTrackPixels;
+        YardSnowTracks _yardSnow;
+        YardFootprintStepper _yardFootprints;
 
         public bool YardWalking => _yardActive && _yard.Walking;
         public RoomFacing YardFacing => _yardActive ? _yard.Facing : RoomFacing.Down;
@@ -30,6 +36,7 @@ namespace AICompanion.NewUI
                 _yardTiles[i] = image;
             }
 
+            BuildYardTracks();
             BuildYardWeather();
             _yardMap.gameObject.SetActive(false);
         }
@@ -41,16 +48,28 @@ namespace AICompanion.NewUI
             _yardPlayerShadow.gameObject.SetActive(enabled);
             _yardHerShadow.gameObject.SetActive(enabled);
             if (!enabled)
+            {
+                if (_yardTracks != null)
+                    _yardTracks.enabled = false;
+                _yardSnow = null;
+                _yardFootprints = null;
                 return;
+            }
             if (_yard == null)
                 _yard = new YardWalk();
             _yard.Enter(visit.UserDoor);
             _yardHerFeet = _yard.Feet + new Vector2(0.035f, 0f);
+            _yardSnow = new YardSnowTracks(_yard.IsSnow);
+            _yardFootprints = new YardFootprintStepper(_yardSnow);
+            _yardFootprints.Reset(_yard.Feet);
+            ClearYardTracks();
             UpdateYardCamera();
         }
 
         void SetYardPictures(Color tint)
         {
+            if (_yardTracks != null)
+                _yardTracks.color = tint;
             if (_yardWeatherReady)
                 return;
             for (var i = 0; i < _yardTiles.Length; i++)
@@ -58,6 +77,12 @@ namespace AICompanion.NewUI
                 _yardTiles[i].texture = Load(YardWalk.TilePath(_shownArt, YardCorners[i]));
                 _yardTiles[i].color = tint;
             }
+        }
+
+        void SetYardTint(Color tint)
+        {
+            if (_yardTracks != null)
+                _yardTracks.color = tint;
         }
 
         public void StepYard(RoomFacing facing)
@@ -76,12 +101,57 @@ namespace AICompanion.NewUI
             var door = _yard.Tick(delta);
             if (door != null)
                 DoorClicked?.Invoke(door);
+
+            // YardWalk.Feet is the only position source. The track map is in full-yard
+            // coordinates, so camera motion and the four tile seams cannot move a print.
+            if (_yardFootprints != null && _yardFootprints.Observe(_yard.Feet, _yard.Facing))
+                UploadYardTracks();
         }
 
         public void SetYardPlayerFrame(Texture frame)
         {
             if (Active && _yardActive)
                 _player.texture = frame;
+        }
+
+        void BuildYardTracks()
+        {
+            var shader = Resources.Load<Shader>("HerRoom/YardSnowTracks");
+            if (shader == null)
+                return;
+            _yardTrackMaterial = new Material(shader) { hideFlags = HideFlags.DontSave };
+            _yardTrackTexture = new Texture2D(YardSnowTracks.MapWidth, YardSnowTracks.MapHeight,
+                TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.DontSave,
+            };
+            _yardTrackPixels = new Color32[YardSnowTracks.MapWidth * YardSnowTracks.MapHeight];
+            _yardTrackMaterial.mainTexture = _yardTrackTexture;
+            _yardTracks = Raw(_yardMap, "Yard snow tracks", _yardTrackTexture, false);
+            _yardTracks.material = _yardTrackMaterial;
+            _yardTracks.raycastTarget = false;
+            Anchor(_yardTracks.gameObject, 0f, 0f, 1f, 1f);
+            _yardTracks.enabled = false;
+        }
+
+        void ClearYardTracks()
+        {
+            if (_yardSnow == null || _yardTracks == null)
+                return;
+            _yardSnow.Clear();
+            UploadYardTracks();
+            _yardTracks.enabled = true;
+        }
+
+        void UploadYardTracks()
+        {
+            if (_yardSnow == null || _yardTrackTexture == null)
+                return;
+            _yardSnow.CopyTo(_yardTrackPixels);
+            _yardTrackTexture.SetPixels32(_yardTrackPixels);
+            _yardTrackTexture.Apply(false, false);
         }
 
         void UpdateYardCamera()
