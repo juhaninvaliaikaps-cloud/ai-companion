@@ -2208,18 +2208,25 @@ namespace AICompanion.NewUI
             yield return WalkToYardCapture(new Vector2(0.29f, 0.43f));
             yield return CaptureYardStill(folder, "dock");
 
+            _places.SetYardCapture(true, true, 0f);
+            yield return CaptureYardMotion(folder, "yard-breeze", 18);
             _places.SetYardCapture(true, true);
-            yield return new WaitForSecondsRealtime(1.7f);
-            for (var i = 0; i < 10; i++)
-            {
-                yield return new WaitForEndOfFrame();
-                SaveShot(Path.Combine(folder, $"yard-motion-{i:00}.png"));
-                yield return new WaitForSecondsRealtime(0.12f);
-            }
+            yield return CaptureYardMotion(folder, "yard-motion", 26);
 
             yield return WalkToYardCapture(new Vector2(0.70f, 0.72f));
             yield return CaptureYardStill(folder, "woodshed");
             Application.Quit();
+        }
+
+        IEnumerator CaptureYardMotion(string folder, string name, int frames)
+        {
+            yield return new WaitForSecondsRealtime(1.7f);
+            for (var i = 0; i < frames; i++)
+            {
+                yield return new WaitForEndOfFrame();
+                SaveShot(Path.Combine(folder, $"{name}-{i:00}.png"));
+                yield return new WaitForSecondsRealtime(0.12f);
+            }
         }
 
         IEnumerator WalkToYardCapture(Vector2 point)
