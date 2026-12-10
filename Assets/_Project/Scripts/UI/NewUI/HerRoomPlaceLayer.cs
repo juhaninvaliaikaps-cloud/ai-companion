@@ -123,19 +123,13 @@ namespace AICompanion.NewUI
             Fit(_shell.texture);
             _shell.color = tint;
             if (_yardActive)
-            {
                 SetYardPictures(tint);
-                SetYardTint(tint);
-            }
         }
 
         public void Tint(Color tint)
         {
-            if (!Active)
-                return;
-            _shell.color = tint;
-            if (_yardActive)
-                SetYardTint(tint);
+            if (Active)
+                _shell.color = tint;
         }
 
         /// <summary>

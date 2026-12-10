@@ -16,6 +16,8 @@ Shader "Happi/UI/HerRoomYardWeather"
         _DayFoliage ("Daytime foliage detail source", 2D) = "white" {}
         _FoliageMask ("Night foliage detail coverage", 2D) = "black" {}
         _RecoverFoliage ("Recover day plate texture in night foliage", Float) = 0
+        _FootprintDepth ("Depth of boot impressions", 2D) = "black" {}
+        _DrawFootprints ("Draw boot impressions", Float) = 0
         _DrawSnowBanks ("Draw Lapland yard snowbanks", Float) = 0
         _AnimateMask ("Use the stock yard motion mask", Float) = 0
     }
@@ -41,8 +43,11 @@ Shader "Happi/UI/HerRoomYardWeather"
 
             sampler2D _MainTex, _NextTex, _MotionMask, _SpruceBranches;
             sampler2D _DayFoliage, _FoliageMask;
+            sampler2D _FootprintDepth;
             float4 _TileOrigin, _YardState, _ClipRect, _PlatePixel;
             float _AnimateMask, _AnimateBranches, _YardTime, _Detail, _RecoverFoliage;
+            float4 _FootprintDepth_TexelSize;
+            float _DrawFootprints;
 
             struct Varyings
             {
@@ -139,6 +144,21 @@ Shader "Happi/UI/HerRoomYardWeather"
                 return paint * (1.0 + contrast * coverage);
             }
 
+            half3 BootImpression(half3 paint, float2 map, half coverage)
+            {
+                // SetPixelData writes the top-down world rows into the texture in that
+                // order. The first map row is already at v=0, unlike the PNG masks.
+                half depth = tex2D(_FootprintDepth, map).r;
+                if (depth < 0.005)
+                    return paint;
+
+                float2 offset = _FootprintDepth_TexelSize.xy * 0.68;
+                half slope = tex2D(_FootprintDepth, map - offset).r - tex2D(_FootprintDepth, map + offset).r;
+                // Shade a shallow depression in the snow already lit by the yard.
+                // The imprint follows the same plate blend, clipping and powder as its ground.
+                return paint * (1.0 - coverage * depth * (0.25 + 0.08 * slope));
+            }
+
             half4 frag(Varyings input) : SV_Target
             {
                 float2 uv = input.uv;
@@ -196,6 +216,9 @@ Shader "Happi/UI/HerRoomYardWeather"
                 UNITY_BRANCH
                 if (_DrawSnowBanks > 0.5)
                     color = SnowBankArt(mapPixel, color, materialMask.b);
+                UNITY_BRANCH
+                if (_DrawFootprints > 0.5 && materialMask.b > 0.01)
+                    color = BootImpression(color, map, materialMask.b);
                 float glint = mask.r * (wave * 0.015 + smoothstep(0.27, 0.90, wave * 0.67 + chop * 0.33) * 0.075);
                 color += glint * lerp(0.32, 1.0, day) * half3(0.61, 0.81, 1.0);
                 UNITY_BRANCH

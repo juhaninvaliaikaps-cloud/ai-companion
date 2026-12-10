@@ -21,6 +21,8 @@ namespace AICompanion.NewUI
         static readonly int DayFoliage = Shader.PropertyToID("_DayFoliage");
         static readonly int FoliageMask = Shader.PropertyToID("_FoliageMask");
         static readonly int RecoverFoliage = Shader.PropertyToID("_RecoverFoliage");
+        static readonly int FootprintDepth = Shader.PropertyToID("_FootprintDepth");
+        static readonly int DrawFootprints = Shader.PropertyToID("_DrawFootprints");
 
         readonly Material[] _yardMaterials = new Material[YardCorners.Length];
         readonly YardWind _yardWind = new YardWind();
@@ -75,6 +77,8 @@ namespace AICompanion.NewUI
                     material.SetTexture(SpruceBranches, branches);
                 if (_hasYardFoliageMask)
                     material.SetTexture(FoliageMask, foliage);
+                if (_yardTrackTexture != null)
+                    material.SetTexture(FootprintDepth, _yardTrackTexture);
                 material.SetVector(TileOrigin, new Vector4(i % 2 * 0.5f, i / 2 * 0.5f, 0f, 0f));
                 _yardMaterials[i] = material;
                 _yardTiles[i].material = material;
@@ -144,6 +148,7 @@ namespace AICompanion.NewUI
                 if (day != null)
                     material.SetTexture(DayFoliage, day);
                 material.SetFloat(RecoverFoliage, day != null ? 1f : 0f);
+                material.SetFloat(DrawFootprints, stockArt && _yardTrackTexture != null ? 1f : 0f);
             }
         }
 
@@ -210,6 +215,11 @@ namespace AICompanion.NewUI
 
         public void ReleaseYardWeather()
         {
+            if (_yardTrackTexture != null)
+            {
+                Object.Destroy(_yardTrackTexture);
+                _yardTrackTexture = null;
+            }
             if (_yardShadowTexture != null)
                 Object.Destroy(_yardShadowTexture);
             foreach (var material in _yardMaterials)

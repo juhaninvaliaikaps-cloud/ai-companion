@@ -10,17 +10,16 @@ namespace AICompanion.Core
     /// </summary>
     public sealed class YardSnowTracks
     {
-        public const int MapWidth = 256;
-        public const int MapHeight = 144;
+        // Square texels in the 2304 x 1728 world. A boot is about 20 world pixels long.
+        public const int MapWidth = 768;
+        public const int MapHeight = 576;
 
         readonly Func<Vector2, bool> _isSnow;
-        readonly float[] _tracks = new float[MapWidth * MapHeight];
-        readonly bool[] _walkable = new bool[MapWidth * MapHeight];
+        readonly byte[] _tracks = new byte[MapWidth * MapHeight];
 
         public YardSnowTracks(Func<Vector2, bool> isSnow)
         {
             _isSnow = isSnow ?? throw new ArgumentNullException(nameof(isSnow));
-            BuildWalkableMask();
         }
 
         public bool Dirty { get; private set; }
@@ -42,38 +41,42 @@ namespace AICompanion.Core
             if (!_isSnow(point))
                 return false;
 
-            var cx = point.x * MapWidth;
-            var cy = point.y * MapHeight;
-            var dx = facing == RoomFacing.Right ? 1f : facing == RoomFacing.Left ? -1f : 0f;
-            var dy = facing == RoomFacing.Up ? -1f : facing == RoomFacing.Down ? 1f : 0f;
-            if (dx == 0f && dy == 0f)
-                dy = 1f;
-
-            // One short print along the walk and narrow across it, with a soft edge.
-            var side = leftFoot ? -1f : 1f;
-            var px = cx - dy * side * 2.8f + dx * 0.8f;
-            var py = cy + dx * side * 2.8f + dy * 0.8f;
-            var along = 3.6f;
-            var across = 1.7f;
-            var marked = false;
-            for (var y = Mathf.FloorToInt(py - along); y <= Mathf.CeilToInt(py + along); y++)
+            var forward = facing switch
             {
-                for (var x = Mathf.FloorToInt(px - along); x <= Mathf.CeilToInt(px + along); x++)
+                RoomFacing.Up => Vector2.down,
+                RoomFacing.Left => Vector2.left,
+                RoomFacing.Right => Vector2.right,
+                _ => Vector2.up,
+            };
+            var right = new Vector2(forward.y, -forward.x);
+            var side = leftFoot ? -1f : 1f;
+            var center = new Vector2(point.x * MapWidth, point.y * MapHeight)
+                + right * (side * 1.78f) - forward * 0.65f;
+            var soleForward = (forward + right * (side * 0.11f)).normalized;
+            var soleAcross = new Vector2(soleForward.y, -soleForward.x);
+
+            const float radius = 4.5f;
+            var left = Mathf.Max(0, Mathf.FloorToInt(center.x - radius));
+            var top = Mathf.Max(0, Mathf.FloorToInt(center.y - radius));
+            var rightEdge = Mathf.Min(MapWidth - 1, Mathf.CeilToInt(center.x + radius));
+            var bottom = Mathf.Min(MapHeight - 1, Mathf.CeilToInt(center.y + radius));
+            var marked = false;
+            for (var y = top; y <= bottom; y++)
+            {
+                for (var x = left; x <= rightEdge; x++)
                 {
-                    if (x < 0 || y < 0 || x >= MapWidth || y >= MapHeight)
-                        continue;
+                    var texel = new Vector2(x + 0.5f, y + 0.5f);
+                    var offset = texel - center;
+                    var across = Vector2.Dot(offset, soleAcross);
+                    var along = Vector2.Dot(offset, soleForward);
+                    var toe = SoleDepth(across, along - 1.29f, 1.42f, 2.02f) * 0.83f;
+                    var heel = SoleDepth(across + side * 0.13f, along + 1.95f, 1.10f, 1.19f) * 0.91f;
+                    var arch = SoleDepth(across + side * 0.32f, along + 0.43f, 0.87f, 1.35f) * 0.30f;
+                    var depth = (byte)Mathf.RoundToInt(Mathf.Max(toe, Mathf.Max(heel, arch)) * 255f);
                     var index = y * MapWidth + x;
-                    if (!_walkable[index])
+                    if (depth <= _tracks[index] || !_isSnow(new Vector2(texel.x / MapWidth, texel.y / MapHeight)))
                         continue;
-                    var u = (x - px) / (dx != 0f ? along : across);
-                    var v = (y - py) / (dy != 0f ? along : across);
-                    var distance = Mathf.Sqrt(u * u + v * v);
-                    if (distance > 1f)
-                        continue;
-                    var strength = 0.95f * (1f - distance * distance);
-                    if (strength <= _tracks[index])
-                        continue;
-                    _tracks[index] = strength;
+                    _tracks[index] = depth;
                     marked = true;
                 }
             }
@@ -87,6 +90,14 @@ namespace AICompanion.Core
             return marked;
         }
 
+        static float SoleDepth(float across, float along, float width, float length)
+        {
+            var u = across / width;
+            var v = along / length;
+            var distance = u * u + v * v;
+            return 1f - Mathf.SmoothStep(0f, 1f, (distance - 0.38f) / 0.79f);
+        }
+
         /// <summary>Strongest track near a normalized point, for tests and diagnostics.</summary>
         public float StrengthAt(Vector2 point)
         {
@@ -96,36 +107,19 @@ namespace AICompanion.Core
             for (var y = Mathf.Max(0, cy - 4); y <= Mathf.Min(MapHeight - 1, cy + 4); y++)
             {
                 for (var x = Mathf.Max(0, cx - 4); x <= Mathf.Min(MapWidth - 1, cx + 4); x++)
-                    best = Mathf.Max(best, _tracks[y * MapWidth + x]);
+                    best = Mathf.Max(best, _tracks[y * MapWidth + x] / 255f);
             }
 
             return best;
         }
 
         /// <summary>Copies the map into a preallocated buffer; no allocation per frame.</summary>
-        public void CopyTo(Color32[] destination)
+        public void CopyTo(byte[] destination)
         {
             if (destination == null || destination.Length < _tracks.Length)
                 return;
-            for (var i = 0; i < _tracks.Length; i++)
-            {
-                var alpha = Mathf.Clamp(_tracks[i], 0f, 1f);
-                destination[i] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
-            }
-
+            Array.Copy(_tracks, destination, _tracks.Length);
             Dirty = false;
-        }
-
-        void BuildWalkableMask()
-        {
-            for (var y = 0; y < MapHeight; y++)
-            {
-                for (var x = 0; x < MapWidth; x++)
-                {
-                    var point = new Vector2((x + 0.5f) / MapWidth, (y + 0.5f) / MapHeight);
-                    _walkable[y * MapWidth + x] = _isSnow(point);
-                }
-            }
         }
     }
 
@@ -167,7 +161,9 @@ namespace AICompanion.Core
                 return false;
             }
 
-            var distance = Vector2.Distance(_last, feet);
+            var offset = feet - _last;
+            offset.y *= (float)YardSnowTracks.MapHeight / YardSnowTracks.MapWidth;
+            var distance = offset.magnitude;
             if (distance <= 0.00001f)
             {
                 _last = feet;
