@@ -140,7 +140,8 @@ Shader "Happi/UI/HerRoomYardWeather"
                 // The daytime plate is registered to the night plate. Take only the
                 // relative leaf and needle texture, and keep the night paint as the light.
                 half textureDetail = (DayFoliageGray(uv) - around) / max(0.15, around);
-                half contrast = clamp(textureDetail * 1.65, -0.34, 0.42);
+                half brush = 1.0 - 0.53 * smoothstep(0.18, 0.52, abs(textureDetail));
+                half contrast = clamp(textureDetail * 1.17, -0.24, 0.29) * brush;
                 return paint * (1.0 + contrast * coverage);
             }
 
