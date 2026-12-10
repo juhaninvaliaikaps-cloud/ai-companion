@@ -10,6 +10,9 @@ namespace AICompanion.NewUI
         static readonly int MotionMask = Shader.PropertyToID("_MotionMask");
         static readonly int TileOrigin = Shader.PropertyToID("_TileOrigin");
         static readonly int YardState = Shader.PropertyToID("_YardState");
+        static readonly int YardTime = Shader.PropertyToID("_YardTime");
+        static readonly int PlatePixel = Shader.PropertyToID("_PlatePixel");
+        static readonly int Detail = Shader.PropertyToID("_Detail");
         static readonly int AnimateMask = Shader.PropertyToID("_AnimateMask");
 
         readonly Material[] _yardMaterials = new Material[YardCorners.Length];
@@ -20,6 +23,8 @@ namespace AICompanion.NewUI
         bool _yardLightGate;
         bool _yardWeatherReady;
         bool _hasYardMotionMask;
+        bool _drawYardMotion = true;
+        float _yardDetail = 1f;
         RawImage _yardPlayerShadow;
         RawImage _yardHerShadow;
         Texture2D _yardShadowTexture;
@@ -79,8 +84,11 @@ namespace AICompanion.NewUI
                 SetYardWeatherPictures(place, gate, light.From, light.To);
 
             var state = new Vector4(light.Blend, light.Daylight, _yardWind.Gust, _yardWind.Travel);
-            for (var i = 0; i < _yardMaterials.Length; i++)
-                _yardMaterials[i].SetVector(YardState, state);
+            foreach (var material in _yardMaterials)
+            {
+                material.SetVector(YardState, state);
+                material.SetFloat(YardTime, time);
+            }
         }
 
         void SetYardWeatherPictures(HomePlace place, bool gate, RoomDayPart from, RoomDayPart to)
@@ -100,9 +108,21 @@ namespace AICompanion.NewUI
                 var before = Load(YardWalk.TilePath(fromPath, YardCorners[i]));
                 var after = Load(YardWalk.TilePath(toPath, YardCorners[i]));
                 image.texture = before != null ? before : after;
-                _yardMaterials[i].SetTexture(NextTexture, after != null ? after : image.texture);
-                _yardMaterials[i].SetFloat(AnimateMask, _hasYardMotionMask && stockArt ? 1f : 0f);
+                var material = _yardMaterials[i];
+                material.SetTexture(NextTexture, after != null ? after : image.texture);
+                if (image.texture != null)
+                    material.SetVector(PlatePixel, new Vector4(1f / image.texture.width, 1f / image.texture.height, 0f, 0f));
+                material.SetFloat(Detail, stockArt ? _yardDetail : 0f);
+                material.SetFloat(AnimateMask, _hasYardMotionMask && stockArt && _drawYardMotion ? 1f : 0f);
             }
+        }
+
+        public void SetYardCapture(bool motion, bool detail)
+        {
+            _drawYardMotion = motion;
+            _yardDetail = detail ? 1f : 0f;
+            PreviewYardGust = motion ? 0.75f : 0f;
+            _lightPlace = null;
         }
 
         static Color FigureLight(RoomDayPart part)

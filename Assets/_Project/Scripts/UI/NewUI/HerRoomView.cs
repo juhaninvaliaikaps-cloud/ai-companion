@@ -233,7 +233,16 @@ namespace AICompanion.NewUI
                     return;
                 }
 
-                StartCoroutine(scene == "sit" ? TakeSitShots(shots) : scene == "invite" ? TakeInviteShots(shots) : scene == "bed" ? TakeBedShots(shots) : scene == "gift" || scene == "place" ? TakePlaceShots(shots) : scene == "memory" ? TakeMemoryShots(shots) : TakeShots(shots));
+                StartCoroutine(scene switch
+                {
+                    "sit" => TakeSitShots(shots),
+                    "invite" => TakeInviteShots(shots),
+                    "bed" => TakeBedShots(shots),
+                    "gift" or "place" => TakePlaceShots(shots),
+                    "memory" => TakeMemoryShots(shots),
+                    "yard-weather" => TakeYardWeatherShots(shots),
+                    _ => TakeShots(shots),
+                });
             }
         }
 
@@ -2174,6 +2183,69 @@ namespace AICompanion.NewUI
         /// room window at 8:00, 12:30, 18:00 and 21:30 with the old layers and the new lit look.
         /// The saved lighting switch isn't changed.
         /// </summary>
+        // Start at the real cabin door, stop with the dock in view, then capture fixed-camera
+        // reference frames and moving frames. Attach already requires a separate QA data folder.
+        IEnumerator TakeYardWeatherShots(string folder)
+        {
+            Directory.CreateDirectory(folder);
+            yield return new WaitForSecondsRealtime(4f);
+            GetComponent<SetupWizard>()?.Hide();
+            _hourOverride = SceneHour(12f);
+            Open();
+            var deadline = Time.unscaledTime + 10f;
+            while (_built && !_door.IsOpen && Time.unscaledTime < deadline)
+                yield return null;
+
+            EnsureVisit();
+            OnPlaceDoor("cabin-door");
+            if (_places == null || !_places.WalkingYardShown)
+            {
+                Debug.LogError("Yard weather capture could not enter the walking yard.");
+                Application.Quit(1);
+                yield break;
+            }
+
+            yield return WalkToYardCapture(new Vector2(0.29f, 0.43f));
+            yield return CaptureYardStill(folder, "dock");
+
+            _places.SetYardCapture(true, true);
+            yield return new WaitForSecondsRealtime(1.7f);
+            for (var i = 0; i < 10; i++)
+            {
+                yield return new WaitForEndOfFrame();
+                SaveShot(Path.Combine(folder, $"yard-motion-{i:00}.png"));
+                yield return new WaitForSecondsRealtime(0.12f);
+            }
+
+            yield return WalkToYardCapture(new Vector2(0.70f, 0.72f));
+            yield return CaptureYardStill(folder, "woodshed");
+            Application.Quit();
+        }
+
+        IEnumerator WalkToYardCapture(Vector2 point)
+        {
+            _holdFigures = false;
+            _places.WalkYardForCapture(point);
+            var deadline = Time.unscaledTime + 20f;
+            while (_places.YardWalking && Time.unscaledTime < deadline)
+                yield return null;
+            _holdFigures = true;
+            Debug.Log($"Yard capture: feet {_places.YardFeet:F4}, camera {_places.YardCaptureCamera:F4}, frame {_frameRect:F2}, content {_content.rect:F2}.");
+        }
+
+        IEnumerator CaptureYardStill(string folder, string name)
+        {
+            _places.SetYardCapture(false, false);
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, name + "-reference.png"));
+
+            _places.SetYardCapture(false, true);
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, name + "-detail.png"));
+        }
+
         IEnumerator TakeShots(string folder)
         {
             Directory.CreateDirectory(folder);

@@ -66,6 +66,9 @@ namespace AICompanion.NewUI
                 _yard.Step(facing);
         }
 
+        public void WalkYardForCapture(Vector2 point) => _yard.WalkTo(point);
+        public Rect YardCaptureCamera => _yardCamera;
+
         public void TickYard(float delta)
         {
             if (!Active || !_yardActive)
