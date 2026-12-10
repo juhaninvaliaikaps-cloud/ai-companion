@@ -1,0 +1,10 @@
+{
+    "name": "AICompanion.LivePortrait",
+    "rootNamespace": "AICompanion.LivePortrait",
+    "references": [
+        "AICompanion.Core",
+        "AICompanion.Avatar",
+        "AICompanion.P2lGpu"
+    ],
+    "autoReferenced": true
+}

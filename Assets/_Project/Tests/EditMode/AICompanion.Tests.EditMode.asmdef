@@ -17,6 +17,7 @@
         "AICompanion.GameCompanion",
         "AICompanion.P2lRuntime",
         "AICompanion.P2lGpu",
+        "AICompanion.LivePortrait",
         "UnityEngine.UI",
         "Unity.TextMeshPro",
         "UnityEngine.TestRunner",

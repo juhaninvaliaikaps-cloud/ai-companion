@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
+using Stopwatch = System.Diagnostics.Stopwatch;
 using System.Runtime.InteropServices;
 using AICompanion.P2lRuntime;
 using PSD2Live.Runtime;
@@ -30,6 +30,9 @@ namespace AICompanion.P2lGpu
 
         [Tooltip("Turn the displayed texture upside down if the Windows player has it flipped.")]
         public bool flipDisplay;
+
+        public bool srgbArtwork;
+        public bool IsReady => _ready;
 
         public float LastSubmitMilliseconds { get; private set; }
 
@@ -133,8 +136,6 @@ namespace AICompanion.P2lGpu
             _height = Mathf.Max(1, Mathf.RoundToInt(_width * _frame.CanvasHeight / _frame.CanvasWidth));
             _scale = Mathf.Min(_width / _frame.CanvasWidth, _height / _frame.CanvasHeight);
             _projection = GL.GetGPUProjectionMatrix(Matrix4x4.Ortho(0f, _width, 0f, _height, -1f, 1f), true);
-            Shader.SetGlobalVector("_P2lTargetSize", new Vector4(_width, _height, 0f, 0f));
-            Shader.SetGlobalFloat("_P2lFlipV", 1f);
 
             _pages = new Texture2D[_frame.PageCount];
             for (var i = 0; i < _frame.PageCount; i++)
@@ -142,7 +143,7 @@ namespace AICompanion.P2lGpu
                 var page = _frame.Pages[i];
                 if (page.Png == null)
                     continue;
-                var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false, true)
+                var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false, !srgbArtwork)
                 {
                     wrapMode = TextureWrapMode.Clamp,
                     filterMode = FilterMode.Bilinear,
@@ -252,6 +253,8 @@ namespace AICompanion.P2lGpu
             _blockCount = 0;
             var commands = _commands;
             commands.Clear();
+            commands.SetGlobalVector("_P2lTargetSize", new Vector4(_width, _height, 0f, 0f));
+            commands.SetGlobalFloat("_P2lFlipV", 1f);
             Target(commands, _color, true);
             for (var i = 0; i < _ops.Count; i++)
             {

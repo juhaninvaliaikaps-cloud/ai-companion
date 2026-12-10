@@ -2,7 +2,7 @@
 
 Happi can load a `.p2lrt` rig through PSD2Live's MIT runtime and draw it on the GPU. The GPL PSD2Live application is not in this repository. Notices are in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
-This does not switch avatar modes, drive FacePose or lip sync, load pose sets, orbit the camera, or use the Cubism SDK.
+The regular avatar modes do not use this renderer yet. The standalone JUH-313 portrait preview below drives the rig from a local speech sample.
 
 ## What is in the project
 
@@ -49,3 +49,15 @@ Unity play mode and the transparent window were not run here. There is no GPU on
 2. The desktop shows through around the quad. The quad itself is not a solid rectangle of alpha 1.
 3. Masked green, the screen-blended group, and the additive yellow square read the same way as a `p2l_render` screenshot.
 4. Profiler: `P2lGpu.Draw` at 1024 and, if useful, with `pixelWidth` set to 1400, while the local model is running.
+
+## First Happi portrait (JUH-313)
+
+`Assets/_Project/Spikes/LivePortrait/HappiPortrait.unity` is a standalone preview scene. It loads a three-page P2LRT rig made from the existing Happi chat portrait. The base image and the registered blink and rest-mouth patches share the same small mesh deformation, so the eyelids and lips stay aligned as the head moves. The shoulders and canvas edges are anchored. This is a front-portrait parallax turn with a restricted range.
+
+The preview uses a local speech sample, with RMS sampled from the playing Unity AudioSource and the existing Happi lip-sync envelope. This rig has two mouth drawings and a weighted transition between them. It does not derive phoneme shapes from the audio. The scene uses one blink clock and ordinary P2LRT parameters for playback. Press **Space** to play the sample, **B** to blink, or **Left/Right** to turn the head. Esc closes the standalone preview.
+
+The standard Happi player still uses its existing avatars and chat flow. This scene is outside its scene list, and its own rig and sound assets are bound directly to the preview scene. The preview requires an isolated `--data-folder=<path>` and does not start chat, a provider, or a microphone.
+
+To build it locally, run Unity batchmode for Windows x64 with `-executeMethod AICompanion.Editor.BuildLivePortraitPreview.BuildWindows -livePortraitOutput <absolute-exe-path>`. For a scripted Windows visual check, add `--portrait-proof` to the preview player's arguments. It captures the five authored test poses and the real sample-driven speaking pose in `PortraitProof` under the isolated data folder, then quits.
+
+To regenerate the rig, run `python -B tools/p2l/generate_happi_portrait.py`. The two alpha patches in `tools/p2l/happi-portrait/` are ImageGen edits registered to the 320 × 360 chat portrait. The short English audio sample was generated locally with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) using `af_bella`. It is demo audio. The TTS model and voice weights are not embedded.
