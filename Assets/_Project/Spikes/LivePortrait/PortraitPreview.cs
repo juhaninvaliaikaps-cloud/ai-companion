@@ -5,6 +5,7 @@ using AICompanion.Avatar;
 using AICompanion.Core;
 using AICompanion.P2lGpu;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace AICompanion.LivePortrait
 {
@@ -197,15 +198,19 @@ namespace AICompanion.LivePortrait
             Application.Quit();
         }
 
-        static IEnumerator Capture(RenderTexture target, string directory, string name)
+        IEnumerator Capture(RenderTexture target, string directory, string name)
         {
             var frame = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
             try
             {
-                // On D3D11 the first read can precede the camera's first completed frame.
-                for (var attempt = 0; attempt < 12; attempt++)
+                // Submit explicitly: a hidden D3D11 window can skip the normal camera pass during startup.
+                var request = new RenderPipeline.StandardRequest { destination = target };
+                var deadline = Time.realtimeSinceStartup + 4f;
+                while (Time.realtimeSinceStartup < deadline)
                 {
                     yield return new WaitForEndOfFrame();
+                    if (RenderPipeline.SupportsRenderRequest(_camera, request))
+                        RenderPipeline.SubmitRenderRequest(_camera, request);
                     var active = RenderTexture.active;
                     try
                     {
