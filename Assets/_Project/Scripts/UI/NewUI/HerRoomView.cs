@@ -241,6 +241,7 @@ namespace AICompanion.NewUI
                     "gift" or "place" => TakePlaceShots(shots),
                     "memory" => TakeMemoryShots(shots),
                     "yard-weather" => TakeYardWeatherShots(shots),
+                    "yard-path" => TakeYardPathShots(shots),
                     _ => TakeShots(shots),
                 });
             }
@@ -2183,9 +2184,8 @@ namespace AICompanion.NewUI
         /// room window at 8:00, 12:30, 18:00 and 21:30 with the old layers and the new lit look.
         /// The saved lighting switch isn't changed.
         /// </summary>
-        // Start at the real cabin door, stop with the dock in view, then capture fixed-camera
-        // reference frames and moving frames. Attach already requires a separate QA data folder.
-        IEnumerator TakeYardWeatherShots(string folder)
+        // Attach already requires a separate QA data folder for scene captures.
+        IEnumerator EnterYardForCapture(string folder)
         {
             Directory.CreateDirectory(folder);
             yield return new WaitForSecondsRealtime(4f);
@@ -2200,10 +2200,18 @@ namespace AICompanion.NewUI
             OnPlaceDoor("cabin-door");
             if (_places == null || !_places.WalkingYardShown)
             {
-                Debug.LogError("Yard weather capture could not enter the walking yard.");
+                Debug.LogError("Yard capture could not enter the walking yard.");
                 Application.Quit(1);
-                yield break;
             }
+        }
+
+        // Start at the real cabin door, stop with the dock in view, then capture fixed-camera
+        // reference frames and moving frames.
+        IEnumerator TakeYardWeatherShots(string folder)
+        {
+            yield return EnterYardForCapture(folder);
+            if (_places == null || !_places.WalkingYardShown)
+                yield break;
 
             yield return WalkToYardCapture(new Vector2(0.29f, 0.43f));
             yield return CaptureYardStill(folder, "dock");
@@ -2215,6 +2223,33 @@ namespace AICompanion.NewUI
 
             yield return WalkToYardCapture(new Vector2(0.70f, 0.72f));
             yield return CaptureYardStill(folder, "woodshed");
+            Application.Quit();
+        }
+
+        IEnumerator TakeYardPathShots(string folder)
+        {
+            yield return EnterYardForCapture(folder);
+            if (_places == null || !_places.WalkingYardShown)
+                yield break;
+
+            yield return WalkToYardCapture(new Vector2(444f / YardWalk.TileWidth, 692.4f / YardWalk.TileHeight));
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "cabin-to-sauna-path.png"));
+
+            _holdFigures = false;
+            var started = _places.WalkYardDoorForCapture("dressing-door");
+            var deadline = Time.unscaledTime + 20f;
+            while (started && _places.WalkingYardShown && Time.unscaledTime < deadline)
+                yield return null;
+            if (_visit.UserPlace != "dressing-room")
+            {
+                Debug.LogError("Yard path capture did not reach the sauna dressing room.");
+                Application.Quit(1);
+                yield break;
+            }
+
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "sauna-dressing-room-arrival.png"));
             Application.Quit();
         }
 

@@ -21,6 +21,8 @@ namespace AICompanion.NewUI
         static readonly int DayFoliage = Shader.PropertyToID("_DayFoliage");
         static readonly int FoliageMask = Shader.PropertyToID("_FoliageMask");
         static readonly int RecoverFoliage = Shader.PropertyToID("_RecoverFoliage");
+        static readonly int SaunaPath = Shader.PropertyToID("_SaunaPath");
+        static readonly int DrawSaunaPath = Shader.PropertyToID("_DrawSaunaPath");
 
         readonly Material[] _yardMaterials = new Material[YardCorners.Length];
         readonly YardWind _yardWind = new YardWind();
@@ -33,6 +35,7 @@ namespace AICompanion.NewUI
         bool _hasYardSnowBanks;
         bool _hasYardBranchMask;
         bool _hasYardFoliageMask;
+        bool _hasSaunaPath;
         bool _drawYardMotion = true;
         float _yardDetail = 1f;
         RawImage _yardPlayerShadow;
@@ -65,6 +68,8 @@ namespace AICompanion.NewUI
             _hasYardBranchMask = branches != null;
             var foliage = Resources.Load<Texture2D>("HerRoom/places/YardTiles/yard_night_foliage");
             _hasYardFoliageMask = foliage != null;
+            var saunaPath = Resources.Load<Texture2D>("HerRoom/places/YardTiles/yard_cabin_sauna_path");
+            _hasSaunaPath = saunaPath != null;
             for (var i = 0; i < _yardTiles.Length; i++)
             {
                 var material = new Material(shader);
@@ -75,6 +80,8 @@ namespace AICompanion.NewUI
                     material.SetTexture(SpruceBranches, branches);
                 if (_hasYardFoliageMask)
                     material.SetTexture(FoliageMask, foliage);
+                if (_hasSaunaPath)
+                    material.SetTexture(SaunaPath, saunaPath);
                 material.SetVector(TileOrigin, new Vector4(i % 2 * 0.5f, i / 2 * 0.5f, 0f, 0f));
                 _yardMaterials[i] = material;
                 _yardTiles[i].material = material;
@@ -144,6 +151,7 @@ namespace AICompanion.NewUI
                 if (day != null)
                     material.SetTexture(DayFoliage, day);
                 material.SetFloat(RecoverFoliage, day != null ? 1f : 0f);
+                material.SetFloat(DrawSaunaPath, stockArt && _hasSaunaPath ? 1f : 0f);
             }
         }
 

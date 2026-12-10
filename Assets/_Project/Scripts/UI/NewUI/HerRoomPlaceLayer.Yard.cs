@@ -69,6 +69,14 @@ namespace AICompanion.NewUI
         public void WalkYardForCapture(Vector2 point) => _yard.WalkTo(point);
         public Rect YardCaptureCamera => _yardCamera;
 
+        public bool WalkYardDoorForCapture(string id)
+        {
+            if (!WalkingYardShown || !HomeVisit.TrySpot(_visit.Find(id), _visit.UserPlace, out var spot))
+                return false;
+            _yard.WalkToDoor(id, spot);
+            return true;
+        }
+
         public void TickYard(float delta)
         {
             if (!Active || !_yardActive)

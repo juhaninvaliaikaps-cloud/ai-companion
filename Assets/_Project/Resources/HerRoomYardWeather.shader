@@ -16,6 +16,8 @@ Shader "Happi/UI/HerRoomYardWeather"
         _DayFoliage ("Daytime foliage detail source", 2D) = "white" {}
         _FoliageMask ("Night foliage detail coverage", 2D) = "black" {}
         _RecoverFoliage ("Recover day plate texture in night foliage", Float) = 0
+        _SaunaPath ("Packed snow between the cabin and sauna", 2D) = "black" {}
+        _DrawSaunaPath ("Draw the Lapland sauna path", Float) = 0
         _DrawSnowBanks ("Draw Lapland yard snowbanks", Float) = 0
         _AnimateMask ("Use the stock yard motion mask", Float) = 0
     }
@@ -41,8 +43,10 @@ Shader "Happi/UI/HerRoomYardWeather"
 
             sampler2D _MainTex, _NextTex, _MotionMask, _SpruceBranches;
             sampler2D _DayFoliage, _FoliageMask;
+            sampler2D _SaunaPath;
             float4 _TileOrigin, _YardState, _ClipRect, _PlatePixel;
             float _AnimateMask, _AnimateBranches, _YardTime, _Detail, _RecoverFoliage;
+            float _DrawSaunaPath;
 
             struct Varyings
             {
@@ -197,6 +201,12 @@ Shader "Happi/UI/HerRoomYardWeather"
                 UNITY_BRANCH
                 if (_DrawSnowBanks > 0.5)
                     color = SnowBankArt(mapPixel, color, materialMask.b);
+                UNITY_BRANCH
+                if (_DrawSaunaPath > 0.5)
+                {
+                    half packed = tex2D(_SaunaPath, mapUv).r * materialMask.b;
+                    color *= 1.0 - 0.106 * packed;
+                }
                 float glint = mask.r * (wave * 0.015 + smoothstep(0.27, 0.90, wave * 0.67 + chop * 0.33) * 0.075);
                 color += glint * lerp(0.32, 1.0, day) * half3(0.61, 0.81, 1.0);
                 UNITY_BRANCH
