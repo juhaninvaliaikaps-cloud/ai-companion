@@ -242,6 +242,7 @@ namespace AICompanion.NewUI
                     "memory" => TakeMemoryShots(shots),
                     "yard-weather" => TakeYardWeatherShots(shots),
                     "yard-path" => TakeYardPathShots(shots),
+                    "yard-roofs" => TakeYardRoofShots(shots),
                     _ => TakeShots(shots),
                 });
             }
@@ -2223,6 +2224,23 @@ namespace AICompanion.NewUI
 
             yield return WalkToYardCapture(new Vector2(0.70f, 0.72f));
             yield return CaptureYardStill(folder, "woodshed");
+            Application.Quit();
+        }
+
+        IEnumerator TakeYardRoofShots(string folder)
+        {
+            yield return EnterYardForCapture(folder);
+            if (_places == null || !_places.WalkingYardShown)
+                yield break;
+
+            yield return WalkToYardCapture(new Vector2(498f / YardWalk.TileWidth, 692f / YardWalk.TileHeight));
+            _places.SetYardCapture(false, true);
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "roof-reference.png"));
+
+            _places.SetYardCapture(true, true);
+            yield return CaptureYardMotion(folder, "roof-gust", 32);
             Application.Quit();
         }
 
