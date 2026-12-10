@@ -65,22 +65,23 @@ Shader "Happi/UI/HerRoomYardWeather"
 
             #include "HerRoomYardPowder.cginc"
 
-            float DriftingSnow(float2 map, float travel, float gust)
+            float2 DriftingSnow(float2 map, float travel, float gust)
             {
                 // Both bands travel left to right with a slight rise on screen. Different
                 // heights and speeds keep them from reading as a single repeated streak.
-                float2 wind = float2(map.x, map.y + 0.16 * map.x);
-                float2 fine = wind * float2(34.0, 132.0) - float2(travel * 2.7, 0.0);
-                float2 wisps = wind * float2(10.0, 48.0) - float2(travel * 0.70, 0.0);
+                float turbulence = 0.0025 * sin(map.x * 23.0 + map.y * 19.0 - travel * 0.38);
+                float2 wind = float2(map.x, map.y + 0.16 * map.x + turbulence);
+                float2 fine = wind * float2(39.0, 155.0) - float2(travel * 3.05, 0.0);
+                float2 wisps = wind * float2(11.0, 52.0) - float2(travel * 0.79, 0.0);
                 float2 fineCell = floor(fine);
                 float2 wispCell = floor(wisps);
-                float2 a = frac(fine) - float2(0.50, 0.29 + 0.42 * Hash(fineCell + 81.7));
-                float2 b = frac(wisps) - float2(0.50, 0.38 + 0.24 * Hash(wispCell + 27.1));
-                float flecks = saturate(1.0 - length(a * float2(2.2, 4.7)));
-                float cloud = saturate(1.0 - length(b * float2(2.05, 3.6)));
-                float sparse = flecks * smoothstep(0.61 - 0.25 * gust, 0.96, Hash(fineCell));
+                float2 a = frac(fine) - float2(0.50, 0.22 + 0.56 * Hash(fineCell + 81.7));
+                float2 b = frac(wisps) - float2(0.50, 0.35 + 0.30 * Hash(wispCell + 27.1));
+                float flecks = saturate(1.0 - length(a * float2(2.25, 4.8)));
+                float cloud = saturate(1.0 - length(b * float2(2.08, 3.6)));
+                float sparse = flecks * flecks * smoothstep(0.59 - 0.22 * gust, 0.96, Hash(fineCell));
                 float sheets = cloud * cloud * smoothstep(0.43, 0.93, Hash(wispCell));
-                return sparse * 0.59 + sheets * (0.18 + gust * 0.23);
+                return float2(sheets * (0.19 + gust * 0.13), sparse * 0.80);
             }
 
             half4 Plate(float2 uv)
@@ -140,17 +141,44 @@ Shader "Happi/UI/HerRoomYardWeather"
                 float day = _YardState.y;
                 float glint = mask.r * (wave * 0.015 + smoothstep(0.27, 0.90, wave * 0.67 + chop * 0.33) * 0.075);
                 color += glint * lerp(0.32, 1.0, day) * half3(0.61, 0.81, 1.0);
-                float snow = DriftingSnow(map, _YardState.w, gust) * saturate(mask.b * 0.85 + mask.g) * (0.37 + gust * 0.55);
-                half3 snowLight = lerp(half3(0.38, 0.50, 0.69), half3(0.90, 0.97, 1.0), day);
-                // Give a drifting grain a little contrast even against clean white snow.
-                color = lerp(color, lerp(snowLight, snowLight * 0.78, saturate((color.r - 0.60) * 2.5)), snow);
                 UNITY_BRANCH
-                if (_AnimateMask > 0.5 && gust > 0.18)
+                if (_AnimateMask > 0.5)
                 {
-                    float airborne = YardLiftedPowder(mapPixel, gust, _YardState.w);
-                    half3 powder = lerp(half3(0.34, 0.46, 0.67), half3(0.97, 0.985, 1.0), day);
-                    half3 overSnow = powder * half3(0.73, 0.82, 0.95);
-                    color = lerp(color, lerp(powder, overSnow, smoothstep(0.65, 0.92, color.r)), airborne);
+                    float travel = _YardState.w;
+                    float yardWind = YardWindExposure(mapPixel);
+                    float2 iceDrift = DriftingSnow(map, travel * 1.08, 0.53 + 0.45 * gust)
+                        * mask.g * (0.55 + 0.43 * gust);
+                    float2 yardDrift = DriftingSnow(map, travel * 0.55, gust * 0.71)
+                        * mask.b * yardWind * (0.15 + 0.80 * gust);
+
+                    // The plates already paint the shadows. Bright warm snow catches the sun;
+                    // blue shadows receive a trace of ambient light without dark moving patches.
+                    float sun = smoothstep(0.52, 0.93, day);
+                    half3 painted = art.rgb;
+                    float blueCast = painted.b - painted.r;
+                    float groundSun = smoothstep(0.60, 0.84, painted.r)
+                        * (1.0 - smoothstep(0.13, 0.26, blueCast));
+                    float iceSun = smoothstep(0.55, 0.80, painted.r)
+                        * (1.0 - smoothstep(0.23, 0.42, blueCast));
+                    const half3 sunCrystal = half3(1.0, 0.992, 0.978);
+                    half3 ambient = half3(0.030, 0.036, 0.050);
+
+                    color += ambient * (iceDrift.x + iceDrift.y * 0.70 + (yardDrift.x + yardDrift.y) * 0.18);
+                    float2 litDrift = sun * (iceDrift * iceSun + yardDrift * groundSun);
+                    color = lerp(color, sunCrystal, saturate(litDrift.x * 0.59 + litDrift.y));
+
+                    float surfaceLight = sun * saturate(groundSun * (mask.b + mask.a * 0.19) + iceSun * mask.g * 0.33);
+                    float crystal = SunlitSnowGlint(mapPixel, time, travel) * surfaceLight * (0.56 + 0.40 * gust);
+                    color = lerp(color, sunCrystal, crystal);
+
+                    UNITY_BRANCH
+                    if (gust > 0.19)
+                    {
+                        float2 airborne = YardLiftedPowder(mapPixel, gust, travel);
+                        float airSun = sun * max(groundSun, max(iceSun * mask.g, mask.r * 0.88));
+                        color += ambient * (airborne.x + airborne.y) * 0.22;
+                        color = lerp(color, sunCrystal, saturate(airSun * (airborne.x * 0.72 + airborne.y * 1.12)));
+                    }
                 }
 
                 half alpha = art.a * input.color.a;

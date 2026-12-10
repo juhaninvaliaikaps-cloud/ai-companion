@@ -20,6 +20,39 @@ static const float2 SprucePowderStarts[3] = {
     float2(89.0, 304.0), float2(939.0, 110.0), float2(88.0, 773.0)
 };
 
+float WindLee(float2 pixel, float2 center, float2 size)
+{
+    float2 offset = (pixel - center) / size;
+    return saturate(1.0 - dot(offset, offset));
+}
+
+float YardWindExposure(float2 pixel)
+{
+    // The lake opens up to the prevailing wind. The forest edges and the lee of
+    // the sauna, woodshed and cabin protect the clearings downwind of them.
+    float lakeBreeze = 1.0 - smoothstep(320.0, 628.0, pixel.y);
+    float clearing = smoothstep(30.0, 205.0, pixel.x) * (1.0 - smoothstep(935.0, 1140.0, pixel.x));
+    float lee = max(WindLee(pixel, float2(507.0, 544.0), float2(121.0, 101.0)),
+                    WindLee(pixel, float2(1050.0, 570.0), float2(106.0, 81.0)));
+    lee = max(lee, WindLee(pixel, float2(782.0, 832.0), float2(131.0, 78.0)));
+    return lerp(0.34, 0.91, lakeBreeze) * lerp(0.64, 1.0, clearing) * (1.0 - 0.56 * lee);
+}
+
+float SunlitSnowGlint(float2 pixel, float time, float travel)
+{
+    float2 grid = pixel / 7.0;
+    float2 cell = floor(grid);
+    float seed = Hash(cell + 19.7);
+    float2 center = 0.22 + 0.56 * float2(seed, Hash(cell + 75.1));
+    float2 offset = (frac(grid) - center) * 7.0;
+    // Separate small crystals are anchored in the snow. Screen-space smoothing
+    // keeps them from flickering as the player walks past.
+    float footprint = max(0.36, length(fwidth(pixel)) * 0.53);
+    float crystal = 1.0 - smoothstep(0.22, 0.92 + footprint, length(offset));
+    float pulse = 0.5 + 0.5 * sin(time * (1.05 + seed * 0.5) + travel * 0.14 + Hash(cell + 2.4) * 6.28319);
+    return crystal * smoothstep(0.955, 0.995, seed) * smoothstep(0.58, 0.99, pulse);
+}
+
 half3 SnowBankArt(float2 pixel, half3 ground)
 {
     [unroll] for (int i = 0; i < 3; i++)
@@ -39,18 +72,20 @@ half3 SnowBankArt(float2 pixel, half3 ground)
     return ground;
 }
 
-float LiftedPowder(float2 pixel, float2 source, float reach, float settle, float seed, float gust, float travel)
+float2 LiftedPowder(float2 pixel, float2 source, float reach, float settle, float seed, float gust, float travel)
 {
+    float exposure = YardWindExposure(source);
+    reach *= lerp(0.51, 1.0, exposure);
     float2 local = pixel - source;
     // Most pixels are outside a plume. Leave its origin and trajectory in map space.
     UNITY_BRANCH
     if (local.x < -11.0 || local.x > reach + 24.0 || abs(local.y) > 39.0)
         return 0.0;
 
-    float result = 0.0;
+    float2 result = 0.0;
     [unroll] for (int i = 0; i < 3; i++)
     {
-        float clock = travel * 0.55 + seed + i * 0.356;
+        float clock = travel * lerp(0.31, 0.58, exposure) + seed + i * 0.356;
         float phase = frac(clock);
         float shape = Hash(float2(floor(clock) + seed * 11.0, i + 19.0));
         float x = reach * phase * (0.77 + 0.23 * shape);
@@ -68,15 +103,15 @@ float LiftedPowder(float2 pixel, float2 source, float reach, float settle, float
         float2 grain = (frac(grains) - float2(0.5, 0.27 + 0.46 * grainSeed)) * float2(2.1, 4.2);
         float fleck = saturate(1.0 - dot(grain, grain)) * smoothstep(0.50, 0.87, grainSeed);
         float life = smoothstep(0.0, 0.09, phase) * (1.0 - smoothstep(0.36, 1.0, phase));
-        result += life * (0.32 * cloud * cloud + 0.88 * fleck * cloud) * (0.65 + shape * 0.35);
+        result += life * float2(0.30 * cloud * cloud, 1.09 * fleck * cloud) * (0.65 + shape * 0.35);
     }
 
-    return saturate(result * smoothstep(0.18, 0.79, gust));
+    return saturate(result * smoothstep(0.19, 0.79, gust * lerp(0.59, 1.0, exposure)));
 }
 
-float YardLiftedPowder(float2 pixel, float gust, float travel)
+float2 YardLiftedPowder(float2 pixel, float gust, float travel)
 {
-    float amount = 0.0;
+    float2 amount = 0.0;
     [unroll] for (int i = 0; i < 3; i++)
     {
         if (_DrawSnowBanks > 0.5)
