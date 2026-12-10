@@ -170,7 +170,7 @@ namespace AICompanion.LivePortrait
 
         IEnumerator RecordPoses(string directory, RenderTexture target)
         {
-            yield return null;
+            yield return new WaitForSecondsRealtime(0.45f);
             Apply(0, 0, 0);
             yield return Capture(target, directory, "rest");
             Apply(0, 1, 0);
@@ -199,22 +199,38 @@ namespace AICompanion.LivePortrait
 
         static IEnumerator Capture(RenderTexture target, string directory, string name)
         {
-            // Wait for the next LateUpdate to evaluate and render the requested pose.
-            yield return new WaitForEndOfFrame();
             var frame = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
-            var active = RenderTexture.active;
             try
             {
-                RenderTexture.active = target;
-                frame.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
-                File.WriteAllBytes(Path.Combine(directory, name + ".png"), frame.EncodeToPNG());
+                // On D3D11 the first read can precede the camera's first completed frame.
+                for (var attempt = 0; attempt < 12; attempt++)
+                {
+                    yield return new WaitForEndOfFrame();
+                    var active = RenderTexture.active;
+                    try
+                    {
+                        RenderTexture.active = target;
+                        frame.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                    }
+                    finally
+                    {
+                        RenderTexture.active = active;
+                    }
+                    if (frame.GetPixel(target.width / 2, target.height / 2).maxColorComponent >= 0.05f)
+                    {
+                        File.WriteAllBytes(Path.Combine(directory, name + ".png"), frame.EncodeToPNG());
+                        yield return null;
+                        yield break;
+                    }
+                    yield return null;
+                }
+                Debug.LogError("Portrait proof: the camera produced blank frames for " + name);
+                Application.Quit(5);
             }
             finally
             {
-                RenderTexture.active = active;
                 Destroy(frame);
             }
-            yield return null;
         }
 
         sealed class ProofTarget : IDisposable
