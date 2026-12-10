@@ -30,6 +30,7 @@ namespace AICompanion.NewUI
                 _yardTiles[i] = image;
             }
 
+            BuildYardWeather();
             _yardMap.gameObject.SetActive(false);
         }
 
@@ -37,6 +38,8 @@ namespace AICompanion.NewUI
         {
             _yardActive = enabled;
             _yardMap.gameObject.SetActive(enabled);
+            _yardPlayerShadow.gameObject.SetActive(enabled);
+            _yardHerShadow.gameObject.SetActive(enabled);
             if (!enabled)
                 return;
             if (_yard == null)
@@ -48,6 +51,8 @@ namespace AICompanion.NewUI
 
         void SetYardPictures(Color tint)
         {
+            if (_yardWeatherReady)
+                return;
             for (var i = 0; i < _yardTiles.Length; i++)
             {
                 _yardTiles[i].texture = Load(YardWalk.TilePath(_shownArt, YardCorners[i]));

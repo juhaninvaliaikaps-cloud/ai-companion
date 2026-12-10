@@ -107,6 +107,7 @@ namespace AICompanion.NewUI
         int[] _order;
         float _nextLight;
         RoomDayPart _dayPart = RoomDayPart.Day;
+        RoomSun _yardSun;
         RectTransform _doorway;
         Image _doorwayImage;
         RectTransform _doorPanel;
@@ -689,6 +690,7 @@ namespace AICompanion.NewUI
             if (_poolMask != null)
                 Destroy(_poolMask);
             DisposeLit();
+            _places?.ReleaseYardWeather();
             _canvas = null;
             _poolMask = null;
             DestroyContactShadow();
@@ -822,7 +824,7 @@ namespace AICompanion.NewUI
             {
                 PublishScene();
                 PlaceFigures();
-                SyncPlace();
+                SyncPlace(now, delta);
                 return;
             }
 
@@ -857,7 +859,7 @@ namespace AICompanion.NewUI
                 ObserveMoments();
                 PublishScene();
                 PlaceFigures();
-                SyncPlace();
+                SyncPlace(now, delta);
                 return;
             }
 
@@ -902,7 +904,7 @@ namespace AICompanion.NewUI
             ObserveMoments();
             PublishScene();
             PlaceFigures();
-            SyncPlace();
+            SyncPlace(now, delta);
         }
 
         /// <summary>
@@ -1003,6 +1005,7 @@ namespace AICompanion.NewUI
             var manual = settings != null ? settings.RoomLatitude : (float)RoomLatitude.DefaultLatitude;
             var geo = RoomLatitude.Resolve(mode, manual, out _);
             var sun = RoomDaylight.ForDate(now, geo.Latitude, geo.Longitude);
+            _yardSun = sun;
             var season = RoomSeasons.ForDate(now, geo.Latitude);
             if (!_seasonLoaded || season != _season)
             {
@@ -1903,12 +1906,20 @@ namespace AICompanion.NewUI
                 ShownPicture());
         }
 
-        void SyncPlace()
+        void SyncPlace(DateTime now, float delta)
         {
             if (_places == null || !_places.Active)
                 return;
             _places.Refresh(PlaceTint(), _content.rect.height * FigureFrame, ShownPicture());
-            _places.SetYardPlayerFrame(_playerArt.Frame(_places.YardWalking, _places.YardFacing, Time.unscaledTime));
+            if (!_places.WalkingYardShown)
+                return;
+
+            var time = Time.unscaledTime;
+            var hour = (float)now.TimeOfDay.TotalHours;
+            var storm = HomeNow.ActiveEvent == "snowstorm";
+            _places.AnimateYard(_places.PreviewYardHour(hour), _yardSun, time, delta, storm, _places.PreviewYardGust);
+            AmbienceManager.SetYardPerspectiveOn(gameObject, _places.YardFeet, _places.YardGust);
+            _places.SetYardPlayerFrame(_playerArt.Frame(_places.YardWalking, _places.YardFacing, time));
         }
 
         /// <summary>The shown place's picture. The adult one only while the 18+ gate is open and the pack names it. A place with day pictures uses the solar part from the last <see cref="Light"/>.</summary>
@@ -2094,6 +2105,7 @@ namespace AICompanion.NewUI
             if (_poolMask != null)
                 Destroy(_poolMask);
             DisposeLit();
+            _places?.ReleaseYardWeather();
             if (_canvas != null)
                 Destroy(_canvas.gameObject);
         }
