@@ -840,6 +840,7 @@ namespace AICompanion.NewUI
 
             if (!_bed.Busy)
                 ReadArrows();
+            _places?.TickYard(delta);
             _playerWalk.Tick(delta);
             _herWalk.Tick(delta);
 
@@ -1907,6 +1908,7 @@ namespace AICompanion.NewUI
             if (_places == null || !_places.Active)
                 return;
             _places.Refresh(PlaceTint(), _content.rect.height * FigureFrame, ShownPicture());
+            _places.SetYardPlayerFrame(_playerArt.Frame(_places.YardWalking, _places.YardFacing, Time.unscaledTime));
         }
 
         /// <summary>The shown place's picture. The adult one only while the 18+ gate is open and the pack names it. A place with day pictures uses the solar part from the last <see cref="Light"/>.</summary>
@@ -2024,9 +2026,21 @@ namespace AICompanion.NewUI
 
         void ReadArrows()
         {
-            if (_places != null && _places.Active)
+            if (!CanTakeKeys())
                 return;
-            if (_playerWalk.Walking || !CanTakeKeys())
+            if (_places != null && _places.Active)
+            {
+                if (Input.GetKey(KeyCode.LeftArrow))
+                    _places.StepYard(RoomFacing.Left);
+                else if (Input.GetKey(KeyCode.RightArrow))
+                    _places.StepYard(RoomFacing.Right);
+                else if (Input.GetKey(KeyCode.UpArrow))
+                    _places.StepYard(RoomFacing.Up);
+                else if (Input.GetKey(KeyCode.DownArrow))
+                    _places.StepYard(RoomFacing.Down);
+                return;
+            }
+            if (_playerWalk.Walking)
                 return;
             if (_playerUse.Doing != RoomActivity.None && (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.RightArrow)
                     || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.DownArrow)))

@@ -20,6 +20,7 @@
       "id": "yard",
       "name": "the yard",
       "art": "HerRoom/places/yard_day",
+        "walkableYard": true,
       "dayPictures": {
         "dawn": "HerRoom/places/yard_dawn",
         "day": "HerRoom/places/yard_day",
