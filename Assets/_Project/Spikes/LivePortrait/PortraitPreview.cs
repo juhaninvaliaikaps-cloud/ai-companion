@@ -162,18 +162,25 @@ namespace AICompanion.LivePortrait
                 yield break;
             }
             Directory.CreateDirectory(directory);
-            // SetResolution is applied at the end of the frame. Let the window and render target settle.
-            yield return new WaitForSecondsRealtime(0.35f);
+            // A hidden or resizing window can return a black swapchain capture. Read the camera's own target.
+            Application.runInBackground = true;
+            using (var target = new ProofTarget(_camera))
+                yield return RecordPoses(directory, target.Texture);
+        }
+
+        IEnumerator RecordPoses(string directory, RenderTexture target)
+        {
+            yield return null;
             Apply(0, 0, 0);
-            yield return Capture(directory, "rest");
+            yield return Capture(target, directory, "rest");
             Apply(0, 1, 0);
-            yield return Capture(directory, "blink");
+            yield return Capture(target, directory, "blink");
             Apply(-1, 0, 0);
-            yield return Capture(directory, "left");
+            yield return Capture(target, directory, "left");
             Apply(1, 0, 0);
-            yield return Capture(directory, "right");
+            yield return Capture(target, directory, "right");
             Apply(0, 0, 1);
-            yield return Capture(directory, "open");
+            yield return Capture(target, directory, "open");
             Apply(0, 0, 0);
             Play();
             var deadline = Time.unscaledTime + 8f;
@@ -185,19 +192,50 @@ namespace AICompanion.LivePortrait
                 Application.Quit(3);
                 yield break;
             }
-            yield return Capture(directory, "speaking");
+            yield return Capture(target, directory, "speaking");
             Debug.Log("Portrait proof: all poses captured; peak mouth " + _peakMouth.ToString("0.00"));
             Application.Quit();
         }
 
-        static IEnumerator Capture(string directory, string name)
+        static IEnumerator Capture(RenderTexture target, string directory, string name)
         {
             // Wait for the next LateUpdate to evaluate and render the requested pose.
             yield return new WaitForEndOfFrame();
-            var frame = ScreenCapture.CaptureScreenshotAsTexture();
-            File.WriteAllBytes(Path.Combine(directory, name + ".png"), frame.EncodeToPNG());
-            Destroy(frame);
+            var frame = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            var active = RenderTexture.active;
+            try
+            {
+                RenderTexture.active = target;
+                frame.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                File.WriteAllBytes(Path.Combine(directory, name + ".png"), frame.EncodeToPNG());
+            }
+            finally
+            {
+                RenderTexture.active = active;
+                Destroy(frame);
+            }
             yield return null;
+        }
+
+        sealed class ProofTarget : IDisposable
+        {
+            readonly Camera _camera;
+            public readonly RenderTexture Texture;
+
+            public ProofTarget(Camera camera)
+            {
+                _camera = camera;
+                Texture = new RenderTexture(640, 760, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                Texture.Create();
+                _camera.targetTexture = Texture;
+            }
+
+            public void Dispose()
+            {
+                _camera.targetTexture = null;
+                Texture.Release();
+                Destroy(Texture);
+            }
         }
     }
 }
