@@ -264,9 +264,13 @@ Shader "Happi/UI/HerRoomYardWeather"
                     if (gust > 0.19)
                     {
                         float2 airborne = YardLiftedPowder(mapPixel, gust, travel);
+                        float2 roof = RoofLiftedPowder(mapPixel, gust, travel);
                         float airSun = sun * max(groundSun, max(iceSun * mask.g, mask.r * 0.88));
-                        color += ambient * (airborne.x + airborne.y) * 0.22;
-                        color = lerp(color, sunCrystal, saturate(airSun * (airborne.x * 0.72 + airborne.y * 1.12)));
+                        float roofSun = sun * max(0.44, groundSun);
+                        color += ambient * ((airborne.x + airborne.y) * 0.22 + (roof.x + roof.y) * 0.16);
+                        float litPowder = airSun * (airborne.x * 0.72 + airborne.y * 1.12)
+                            + roofSun * (roof.x * 0.86 + roof.y * 1.16);
+                        color = lerp(color, sunCrystal, saturate(litPowder));
                     }
                 }
 
