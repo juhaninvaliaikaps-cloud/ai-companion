@@ -3,6 +3,8 @@
 
 sampler2D _SnowBanks;
 float _DrawSnowBanks;
+// Map pixels, with y increasing toward the bottom of the picture.
+static const float2 YardDownwind = float2(1.0, -0.12);
 
 // Coordinates use the same top-left 1152 x 864 map as the yard's collision art.
 static const float4 SnowBankBounds[3] = {
@@ -48,9 +50,9 @@ float2 SpruceBranchBend(half4 branches, float2 pixel, float time, float gust)
     float slow = sin(time * 1.75 + phase);
     float flutter = sin(time * 3.40 + phase * 1.33);
     float strength = lerp(0.75, 4.9, gust) * lerp(0.54, 1.0, YardWindExposure(pixel));
-    float push = dot(tips, float3(0.94, 1.0, 0.48)) * (0.32 + slow * 0.68);
-    float lift = dot(tips, float3(-0.88, 0.90, 0.81)) * (slow * 0.48 + flutter * 0.29);
-    return float2(push, lift) * strength;
+    float push = dot(tips, float3(0.94, 1.0, 0.48)) * (0.49 + slow * 0.34 + flutter * 0.15);
+    float lift = dot(tips, float3(-0.88, 0.90, 0.81)) * (slow * 0.15 + flutter * 0.10);
+    return (YardDownwind * push + float2(-YardDownwind.y, YardDownwind.x) * lift) * strength;
 }
 
 float SunlitSnowGlint(float2 pixel, float time, float travel)
@@ -78,9 +80,13 @@ half3 SnowBankArt(float2 pixel, half3 ground)
         {
             // Samples inside the gutters so filtered edges never pick up the next bank.
             half4 bank = tex2D(_SnowBanks, float2((i + local.x) / 3.0, 1.0 - local.y));
-            // Use the nearby snow under the bank to pick up the current art's light and hue.
-            half3 light = clamp(ground / half3(0.84, 0.85, 0.94), 0.08, 1.12);
-            return lerp(ground, bank.rgb * light, bank.a * 0.95);
+            // Treat the sprite as snow relief over the local paint. Preserve the ground's
+            // grain and color, and taper the shading where each drift meets the old snow.
+            half3 relief = clamp(bank.rgb / half3(0.86, 0.865, 0.94), 0.60, 1.10);
+            float crest = 1.0 - smoothstep(0.43, 0.78, local.y);
+            float tail = 1.0 - smoothstep(0.72, 0.98, local.x);
+            float mixAmount = bank.a * lerp(0.12, 0.87, crest) * lerp(0.30, 1.0, tail);
+            return ground * lerp(half3(1.0, 1.0, 1.0), relief, mixAmount);
         }
     }
 
@@ -106,8 +112,8 @@ float2 LiftedPowder(float2 pixel, float2 source, float reach, float settle, floa
         float x = reach * phase * (0.77 + 0.23 * shape);
         // The gust lifts powder before it fans out and loses height. Snow shed from
         // branches settles more steeply than the powder skimming over a bank.
-        float height = -sin(phase * 3.14159) * (8.0 + shape * 5.0) - 0.13 * x + settle * phase * phase;
-        float2 offset = local - float2(x, height);
+        float height = -sin(phase * 3.14159) * (8.0 + shape * 5.0) + settle * phase * phase;
+        float2 offset = local - (YardDownwind * x + float2(0.0, height));
         float2 radius = float2(8.5 + phase * 24.0, 3.6 + phase * 8.8);
         float2 ellipse = offset / radius;
         float cloud = saturate(1.0 - dot(ellipse, ellipse));

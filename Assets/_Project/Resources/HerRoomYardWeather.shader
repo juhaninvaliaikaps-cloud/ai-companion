@@ -72,7 +72,8 @@ Shader "Happi/UI/HerRoomYardWeather"
                 // Both bands travel left to right with a slight rise on screen. Different
                 // heights and speeds keep them from reading as a single repeated streak.
                 float turbulence = 0.0025 * sin(map.x * 23.0 + map.y * 19.0 - travel * 0.38);
-                float2 wind = float2(map.x, map.y + 0.16 * map.x + turbulence);
+                float acrossWind = map.y - (YardDownwind.y * 1152.0 / 864.0) * map.x;
+                float2 wind = float2(map.x, acrossWind + turbulence);
                 float2 fine = wind * float2(39.0, 155.0) - float2(travel * 3.05, 0.0);
                 float2 wisps = wind * float2(11.0, 52.0) - float2(travel * 0.79, 0.0);
                 float2 fineCell = floor(fine);
@@ -134,13 +135,13 @@ Shader "Happi/UI/HerRoomYardWeather"
                 // sample offset fades, since each tile has a separate clamped source texture.
                 float edge = smoothstep(0.0, 0.011, min(edgeDistance.x, edgeDistance.y));
                 float2 refraction = float2(wave, 0.6 * chop) * (0.0016 + gust * 0.0017) * mask.r;
-                float bend = sin(time * 1.3 + map.x * 17.0) * 0.70
-                    + sin(time * 2.2 + map.y * 11.0) * 0.30;
+                float bend = 0.55 + sin(time * 1.3 + map.x * 17.0) * 0.31
+                    + sin(time * 2.2 + map.y * 11.0) * 0.14;
                 // Only very strong wind moves the crown as a whole. In a normal
                 // breeze the branch weights move the painted tips individually.
                 float crownGust = smoothstep(0.88, 0.995, gust);
                 float bendPixels = 9.2 * crownGust * bend;
-                float2 crown = float2(bendPixels, 0.10 * abs(bendPixels)) * mask.a;
+                float2 crown = YardDownwind * bendPixels * mask.a;
                 float2 branches = 0.0;
                 UNITY_BRANCH
                 if (_AnimateBranches > 0.5)
@@ -154,7 +155,10 @@ Shader "Happi/UI/HerRoomYardWeather"
                 float nightDetail = 1.0 - smoothstep(0.0, 0.61, day);
                 float2 detailRadius = clamp(fwidth(uv) * lerp(0.72, 0.87, nightDetail),
                     _PlatePixel.xy, _PlatePixel.xy * 3.0);
-                uv += edge * (refraction + (crown + branches) * _PlatePixel.xy);
+                // Inverse sampling moves the painted tip downwind on screen. Map y points
+                // down, while the tile's texture v coordinate points up.
+                float2 treeMotion = crown + branches;
+                uv += edge * (refraction - float2(treeMotion.x, -treeMotion.y) * _PlatePixel.xy);
 
                 half4 art = PaintedDetail(uv, detailRadius, edge, nightDetail);
                 half3 color = art.rgb;
