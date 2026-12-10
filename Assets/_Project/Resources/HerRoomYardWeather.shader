@@ -13,6 +13,9 @@ Shader "Happi/UI/HerRoomYardWeather"
         _SnowBanks ("Three snowbank sprites", 2D) = "black" {}
         _SpruceBranches ("Individual spruce tip weights and phase", 2D) = "black" {}
         _AnimateBranches ("Use the stock yard branch weights", Float) = 0
+        _DayFoliage ("Daytime foliage detail source", 2D) = "white" {}
+        _FoliageMask ("Night foliage detail coverage", 2D) = "black" {}
+        _RecoverFoliage ("Recover day plate texture in night foliage", Float) = 0
         _DrawSnowBanks ("Draw Lapland yard snowbanks", Float) = 0
         _AnimateMask ("Use the stock yard motion mask", Float) = 0
     }
@@ -37,8 +40,9 @@ Shader "Happi/UI/HerRoomYardWeather"
             #include "UnityUI.cginc"
 
             sampler2D _MainTex, _NextTex, _MotionMask, _SpruceBranches;
+            sampler2D _DayFoliage, _FoliageMask;
             float4 _TileOrigin, _YardState, _ClipRect, _PlatePixel;
-            float _AnimateMask, _AnimateBranches, _YardTime, _Detail;
+            float _AnimateMask, _AnimateBranches, _YardTime, _Detail, _RecoverFoliage;
 
             struct Varyings
             {
@@ -117,13 +121,32 @@ Shader "Happi/UI/HerRoomYardWeather"
                 return center;
             }
 
+            half DayFoliageGray(float2 uv)
+            {
+                return dot(tex2D(_DayFoliage, uv).rgb, half3(0.23, 0.63, 0.14));
+            }
+
+            half3 RestoreFoliageTexture(half3 paint, float2 uv, float2 radius, float coverage)
+            {
+                float2 horizontal = float2(radius.x, 0.0);
+                float2 vertical = float2(0.0, radius.y);
+                half around = (DayFoliageGray(uv - horizontal) + DayFoliageGray(uv + horizontal)
+                    + DayFoliageGray(uv - vertical) + DayFoliageGray(uv + vertical)) * 0.25;
+                // The daytime plate is registered to the night plate. Take only the
+                // relative leaf and needle texture, and keep the night paint as the light.
+                half textureDetail = (DayFoliageGray(uv) - around) / max(0.15, around);
+                half contrast = clamp(textureDetail * 1.65, -0.34, 0.42);
+                return paint * (1.0 + contrast * coverage);
+            }
+
             half4 frag(Varyings input) : SV_Target
             {
                 float2 uv = input.uv;
                 float2 map = _TileOrigin.xy + float2(uv.x, 1.0 - uv.y) * 0.5;
                 float2 mapUv = float2(map.x, 1.0 - map.y);
                 float2 mapPixel = map * float2(1152.0, 864.0);
-                half4 mask = tex2D(_MotionMask, mapUv) * _AnimateMask;
+                half4 materialMask = tex2D(_MotionMask, mapUv);
+                half4 mask = materialMask * _AnimateMask;
                 float time = _YardTime;
                 float gust = _YardState.z;
 
@@ -163,8 +186,16 @@ Shader "Happi/UI/HerRoomYardWeather"
                 half4 art = PaintedDetail(uv, detailRadius, edge, nightDetail);
                 half3 color = art.rgb;
                 UNITY_BRANCH
+                if (_RecoverFoliage > 0.5 && nightDetail > 0.04 && _Detail > 0.0)
+                {
+                    float foliage = tex2D(_FoliageMask, mapUv).r * nightDetail * edge;
+                    UNITY_BRANCH
+                    if (foliage > 0.02)
+                        color = RestoreFoliageTexture(color, uv, detailRadius * 1.34, foliage);
+                }
+                UNITY_BRANCH
                 if (_DrawSnowBanks > 0.5)
-                    color = SnowBankArt(mapPixel, color);
+                    color = SnowBankArt(mapPixel, color, materialMask.b);
                 float glint = mask.r * (wave * 0.015 + smoothstep(0.27, 0.90, wave * 0.67 + chop * 0.33) * 0.075);
                 color += glint * lerp(0.32, 1.0, day) * half3(0.61, 0.81, 1.0);
                 UNITY_BRANCH

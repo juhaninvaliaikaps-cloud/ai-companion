@@ -8,9 +8,9 @@ static const float2 YardDownwind = float2(1.0, -0.12);
 
 // Coordinates use the same top-left 1152 x 864 map as the yard's collision art.
 static const float4 SnowBankBounds[3] = {
-    float4(304.0, 316.0, 110.0, 56.0),
-    float4(903.0, 670.0, 104.0, 55.0),
-    float4(862.0, 371.0, 100.0, 49.0)
+    float4(418.0, 328.0, 95.0, 33.0),
+    float4(978.0, 625.0, 87.0, 36.0),
+    float4(899.0, 356.0, 97.0, 35.0)
 };
 
 static const float2 SnowBankCrests[3] = {
@@ -70,7 +70,7 @@ float SunlitSnowGlint(float2 pixel, float time, float travel)
     return crystal * smoothstep(0.955, 0.995, seed) * smoothstep(0.58, 0.99, pulse);
 }
 
-half3 SnowBankArt(float2 pixel, half3 ground)
+half3 SnowBankArt(float2 pixel, half3 ground, float groundCoverage)
 {
     [unroll] for (int i = 0; i < 3; i++)
     {
@@ -82,11 +82,12 @@ half3 SnowBankArt(float2 pixel, half3 ground)
             half4 bank = tex2D(_SnowBanks, float2((i + local.x) / 3.0, 1.0 - local.y));
             // Treat the sprite as snow relief over the local paint. Preserve the ground's
             // grain and color, and taper the shading where each drift meets the old snow.
-            half3 relief = clamp(bank.rgb / half3(0.86, 0.865, 0.94), 0.60, 1.10);
+            half3 normalized = bank.rgb / half3(0.86, 0.865, 0.94);
+            half relief = clamp(dot(normalized, half3(0.25, 0.60, 0.15)), 0.69, 1.08);
             float crest = 1.0 - smoothstep(0.43, 0.78, local.y);
             float tail = 1.0 - smoothstep(0.72, 0.98, local.x);
-            float mixAmount = bank.a * lerp(0.12, 0.87, crest) * lerp(0.30, 1.0, tail);
-            return ground * lerp(half3(1.0, 1.0, 1.0), relief, mixAmount);
+            float mixAmount = bank.a * lerp(0.08, 0.78, crest) * lerp(0.30, 1.0, tail) * groundCoverage;
+            return ground * lerp(1.0, relief, mixAmount);
         }
     }
 
