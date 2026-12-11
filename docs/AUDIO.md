@@ -56,6 +56,6 @@ Open Her Room and listen for the room tone fading in over 2 s, and fading out ov
 
 ## Yard footsteps
 
-The Lapland yard plays individual boot crunches from Jussi’s two snow recordings. One short take plays exactly as the yard character reaches a planted walk frame. Actual distance advanced drives both the frames and the sound, so standing still, facing a blocked spot and arriving at a doorway do not invent extra steps. The clips play on Ambience and use the listener-centered position of the player. Sparkle and powder have no effect on the cadence.
+The Lapland yard plays individual boot crunches from Jussi’s two snow recordings. One short take plays exactly as the yard character reaches a planted walk frame. Actual distance advanced drives both the frames and the sound, so standing still, facing a blocked spot and arriving at a doorway do not invent extra steps. The clips play quietly on Ambience at a gain of 0.36 and use the listener-centered position of the player. Sparkle and powder have no effect on the cadence.
 
 For the isolated Windows route check, use `--room-scene=yard-route` and `--room-shots=<folder>` with `--ribbon-ui` and a separate `--data-folder`. It walks to the sauna, returns outside and reaches the dock. It saves the local game mix as `yard-route.wav` and cues the authored bird and ice emitters at fixed route points so their direction can be checked without waiting for the normal random schedule.

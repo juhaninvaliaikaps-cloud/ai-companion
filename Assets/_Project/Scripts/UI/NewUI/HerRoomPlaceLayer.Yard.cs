@@ -100,7 +100,7 @@ namespace AICompanion.NewUI
             {
                 var clip = _yardStepClips[_yardStepTake];
                 _yardStepTake = (_yardStepTake + 1) % _yardStepClips.Length;
-                _yardStepAudio.PlayOneShot(clip, 0.57f);
+                _yardStepAudio.PlayOneShot(clip, 0.36f);
                 YardStepsPlayed++;
             }
             if (door != null)
