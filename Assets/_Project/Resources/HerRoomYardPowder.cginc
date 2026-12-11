@@ -1,7 +1,7 @@
 #ifndef HAPPI_HER_ROOM_YARD_POWDER
 #define HAPPI_HER_ROOM_YARD_POWDER
 
-sampler2D _SnowBanks;
+sampler2D _SnowBanks, _PowderDensity;
 float _DrawSnowBanks;
 // Map pixels, with y increasing toward the bottom of the picture.
 static const float2 YardDownwind = float2(1.0, -0.12);
@@ -15,11 +15,6 @@ static const float4 SnowBankBounds[3] = {
 
 static const float2 SnowBankCrests[3] = {
     float2(0.35, 0.26), float2(0.30, 0.19), float2(0.19, 0.30)
-};
-
-// Bright branches on the same three spruce crowns used by the sway mask.
-static const float2 SprucePowderStarts[3] = {
-    float2(89.0, 304.0), float2(939.0, 110.0), float2(88.0, 773.0)
 };
 
 float WindLee(float2 pixel, float2 center, float2 size)
@@ -94,58 +89,125 @@ half3 SnowBankArt(float2 pixel, half3 ground, float groundCoverage)
     return ground;
 }
 
-float2 LiftedPowder(float2 pixel, float2 source, float reach, float settle, float seed, float gust, float travel, float exposure)
+float PowderGrains(float2 position, float2 spacing, float spread, float seed)
 {
-    reach *= lerp(0.51, 1.0, exposure);
-    float2 local = pixel - source;
-    // Most pixels are outside a plume. Leave its origin and trajectory in map space.
-    UNITY_BRANCH
-    if (local.x < -11.0 || local.x > reach + 24.0 || abs(local.y) > 39.0)
-        return 0.0;
-
-    float2 result = 0.0;
-    [unroll] for (int i = 0; i < 3; i++)
-    {
-        float clock = travel * lerp(0.31, 0.58, exposure) + seed + i * 0.356;
-        float phase = frac(clock);
-        float shape = Hash(float2(floor(clock) + seed * 11.0, i + 19.0));
-        float x = reach * phase * (0.77 + 0.23 * shape);
-        // The gust lifts powder before it fans out and loses height. Snow shed from
-        // branches settles more steeply than the powder skimming over a bank.
-        float height = -sin(phase * 3.14159) * (8.0 + shape * 5.0) + settle * phase * phase;
-        float2 offset = local - (YardDownwind * x + float2(0.0, height));
-        float2 radius = float2(8.5 + phase * 24.0, 3.6 + phase * 8.8);
-        float2 ellipse = offset / radius;
-        float cloud = saturate(1.0 - dot(ellipse, ellipse));
-
-        float2 grains = offset / float2(8.0, 3.4);
-        float2 cell = floor(grains);
-        float grainSeed = Hash(cell + seed * 43.0 + i * 17.0);
-        float2 grain = (frac(grains) - float2(0.5, 0.27 + 0.46 * grainSeed)) * float2(2.1, 4.2);
-        float fleck = saturate(1.0 - dot(grain, grain)) * smoothstep(0.50, 0.87, grainSeed);
-        float life = smoothstep(0.0, 0.09, phase) * (1.0 - smoothstep(0.36, 1.0, phase));
-        result += life * float2(0.30 * cloud * cloud, 1.09 * fleck * cloud) * (0.65 + shape * 0.35);
-    }
-
-    return saturate(result * smoothstep(0.19, 0.79, gust * lerp(0.59, 1.0, exposure)));
+    float2 grid = position / spacing;
+    float2 cell = floor(grid);
+    float random = Hash(cell + seed);
+    float2 jitter = float2(Hash(cell + seed + 21.3), Hash(cell + seed * 1.91));
+    float2 offset = (frac(grid) - (0.22 + 0.56 * jitter)) * spacing;
+    float2 radii = float2(0.75 + 2.45 * spread, 0.42 + 0.48 * jitter.y);
+    float2 ellipse = offset / radii;
+    float distance = dot(ellipse, ellipse);
+    return (1.0 - smoothstep(0.12, 1.6, distance)) * smoothstep(0.48, 0.90, random);
 }
 
-float2 YardLiftedPowder(float2 pixel, float gust, float travel)
+float2 PowderWindCoordinates(float2 pixel)
 {
-    float2 amount = 0.0;
+    return float2(pixel.x, pixel.y - YardDownwind.y * pixel.x);
+}
+
+half3 IcePowder(half3 paint, float2 wind, float mask, float travel, float gust, float sun, float day)
+{
+    // Exposed ice has an almost continuous, low sheet. Long narrow ripples
+    // overtake each other and thin out at the fixed waterline.
+    float2 slow = wind - float2(45.0 * travel, 0.0);
+    float2 fast = wind - float2(70.0 * travel + 127.0, 0.0);
+    half3 eddy = tex2D(_PowderDensity, slow / float2(600.0, 145.0)).rgb;
+    float2 curl = float2(29.0, 13.0) * (eddy.bg - 0.5);
+    float ribbons = tex2D(_PowderDensity, (fast + curl) / float2(495.0, 69.0)).r;
+    float sheet = smoothstep(0.30, 0.72, eddy.g * 0.43 + ribbons * 0.57);
+    float bands = smoothstep(0.36, 0.76, ribbons) * (0.32 + 0.68 * sheet);
+    float strength = mask * (0.43 + 0.57 * gust);
+    paint *= 1.0 - strength * sheet * (0.031 + 0.13 * sun);
+    half3 veil = lerp(half3(0.34, 0.46, 0.66), half3(0.96, 0.984, 1.0), day);
+    float grains = PowderGrains(fast + curl, float2(13.6, 5.2), 0.52 + 0.45 * gust, 27.1);
+    float frost = bands * (0.040 + 0.41 * sun) + grains * (0.028 + 0.47 * sun);
+    return lerp(paint, veil, strength * frost);
+}
+
+half3 GroundPowder(half3 paint, float2 wind, float mask, float exposure, float travel, float gust, float sun, float day)
+{
+    // Behind the buildings and treeline only intermittent, short ribbons make
+    // it through. All of them still travel with the same wind as the lake.
+    float2 slow = wind - float2(29.0 * travel + 41.0, 0.0);
+    half3 eddy = tex2D(_PowderDensity, slow / float2(365.0, 132.0)).rgb;
+    float2 curl = (eddy.gb - 0.5) * float2(22.0, 17.0);
+    float2 flow = wind - float2(44.0 * travel, 0.0) + curl;
+    half3 wisp = tex2D(_PowderDensity, flow / float2(238.0, 63.0)).rgb;
+    float ribbons = smoothstep(0.35, 0.73, 0.45 * eddy.b + 0.55 * wisp.r);
+    float pockets = smoothstep(0.31, 0.72, eddy.r + 0.19 * gust);
+    float strength = mask * exposure * (0.11 + 0.81 * smoothstep(0.13, 0.91, gust));
+    float moving = ribbons * pockets * strength;
+    paint *= 1.0 - moving * (0.032 + 0.18 * sun);
+    half3 dust = lerp(half3(0.25, 0.35, 0.55), half3(0.98, 0.989, 1.0), day);
+    float grains = PowderGrains(flow, float2(9.7, 5.2), gust * 0.56, 58.2);
+    return lerp(paint, dust, moving * ((0.04 + 0.35 * sun) + grains * (0.05 + 0.61 * sun)));
+}
+
+float SnowBankPowder(float2 pixel, float2 wind, float gust, float travel)
+{
     [unroll] for (int i = 0; i < 3; i++)
     {
-        if (_DrawSnowBanks > 0.5)
+        float4 bounds = SnowBankBounds[i];
+        float2 crest = bounds.xy + SnowBankCrests[i] * bounds.zw;
+        float exposure = YardWindExposure(crest);
+        float2 offset = pixel - crest;
+        float reach = lerp(34.0, 75.0, exposure) * lerp(0.76, 1.0, gust);
+        UNITY_BRANCH
+        if (offset.x >= -11.0 && offset.x <= reach && abs(offset.y) <= 23.0)
         {
-            float4 bounds = SnowBankBounds[i];
-            float2 bank = bounds.xy + SnowBankCrests[i] * bounds.zw;
-            amount += LiftedPowder(pixel, bank, 92.0, 10.0, 0.127 + i * 0.235, gust, travel, YardWindExposure(bank));
+            float age = saturate(offset.x / reach);
+            float lift = -15.0 * age * (1.0 - age) + age * age * 10.0;
+            float height = offset.y - YardDownwind.y * offset.x - lift;
+            float wake = (1.0 - smoothstep(0.08, 1.0, abs(height) / lerp(4.5, 14.0, age)))
+                * smoothstep(-11.0, 6.0, offset.x) * (1.0 - smoothstep(0.22, 1.0, age));
+            float2 flow = wind - float2(42.0 * travel, 0.0);
+            half3 density = tex2D(_PowderDensity, flow / float2(198.0, 69.0)).rgb;
+            float wisps = smoothstep(0.26, 0.76, density.r * 0.49 + density.g * 0.51);
+            float grains = PowderGrains(flow + 10.0 * (density.bg - 0.5), float2(8.9, 4.6), age, 41.1);
+            return wake * smoothstep(0.29, 0.91, gust * lerp(0.74, 1.0, exposure))
+                * (wisps * 0.70 + grains * (0.24 + 0.41 * wisps));
         }
-        float2 spruce = SprucePowderStarts[i];
-        amount += LiftedPowder(pixel, spruce, 75.0, 24.0, 0.347 + i * 0.241, gust, travel, YardWindExposure(spruce));
     }
 
-    return saturate(amount);
+    return 0.0;
+}
+
+float SprucePowder(float2 pixel, float2 wind, float time, float gust, float travel)
+{
+    // Bounds cover the three weighted crowns and the snow's short downwind path.
+    bool west = pixel.x < 212.0 && pixel.y > 248.0 && pixel.y < 441.0;
+    bool northeast = pixel.x > 896.0 && pixel.x < 1055.0 && pixel.y > 53.0 && pixel.y < 223.0;
+    bool southwest = pixel.x < 229.0 && pixel.y > 707.0;
+    UNITY_BRANCH
+    if (!(west || northeast || southwest))
+        return 0.0;
+
+    // Trace back into the animated branch mask. Different travel distances
+    // carry earlier tip releases downstream, with only a short drop at first.
+    float2 air = wind - travel * float2(46.0, 8.0);
+    half3 swirl = tex2D(_PowderDensity, air / float2(215.0, 98.0)).rgb;
+    float release = 0.0;
+    [unroll] for (int i = 0; i < 3; i++)
+    {
+        float age = 0.08 + i * 0.28 + 0.17 * swirl.b;
+        float distance = (37.0 + 34.0 * gust) * age;
+        float fall = age * (34.0 * age - 9.0);
+        float2 origin = pixel - YardDownwind * distance - float2(0.0, fall);
+        half4 tips = tex2D(_SpruceBranches, float2(origin.x / 1152.0, 1.0 - origin.y / 864.0));
+        float tip = max(tips.r, max(tips.g, tips.b));
+        float branchPhase = tips.a / max(0.008, tip) * 6.28319;
+        float recoil = sin(time * 1.75 + branchPhase - age * 2.10 + 0.72);
+        float shake = smoothstep(-0.15, 0.67, recoil);
+        release += smoothstep(0.07, 0.69, tip) * shake * (1.0 - 0.68 * age);
+    }
+
+    float exposure = YardWindExposure(pixel);
+    float gustRelease = smoothstep(0.20, 0.78, gust * lerp(0.76, 1.0, exposure));
+    float wisps = smoothstep(0.31, 0.76, swirl.r * 0.63 + swirl.g * 0.37);
+    float grains = PowderGrains(air + 18.0 * (swirl.gb - 0.5), float2(7.5, 5.2), gust * 0.79, 84.9);
+    return saturate(release) * gustRelease * (0.35 * wisps + grains * (0.53 + 0.27 * wisps));
 }
 
 #endif

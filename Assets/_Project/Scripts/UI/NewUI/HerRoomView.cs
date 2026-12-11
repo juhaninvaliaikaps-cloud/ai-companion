@@ -243,6 +243,7 @@ namespace AICompanion.NewUI
                     "yard-weather" => TakeYardWeatherShots(shots),
                     "yard-path" => TakeYardPathShots(shots),
                     "yard-roofs" => TakeYardRoofShots(shots),
+                    "yard-powder" => TakeYardPowderShots(shots),
                     _ => TakeShots(shots),
                 });
             }
@@ -2246,6 +2247,33 @@ namespace AICompanion.NewUI
             Application.Quit();
         }
 
+        IEnumerator TakeYardPowderShots(string folder)
+        {
+            yield return EnterYardForCapture(folder);
+            if (_places == null || !_places.WalkingYardShown)
+                yield break;
+
+            yield return CaptureYardPowderAt(folder, "shore", new Vector2(0.23f, 0.398f));
+            yield return CaptureYardPowderAt(folder, "yard", new Vector2(0.50f, 0.68f));
+            yield return CaptureYardPowderAt(folder, "grove", new Vector2(0.80f, 0.30f));
+            yield return CaptureYardPowderAt(folder, "spruce", new Vector2(0.15f, 0.79f));
+            Application.Quit();
+        }
+
+        IEnumerator CaptureYardPowderAt(string folder, string name, Vector2 position)
+        {
+            yield return WalkToYardCapture(position);
+            _places.SetYardCapture(false, true);
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, name + "-still.png"));
+
+            _places.SetYardCapture(true, true, 0f);
+            yield return CaptureYardMotion(folder, name + "-breeze", 30, 0.066f);
+            _places.SetYardCapture(true, true);
+            yield return CaptureYardMotion(folder, name + "-gust", 40, 0.066f);
+        }
+
         IEnumerator TakeYardPathShots(string folder)
         {
             yield return EnterYardForCapture(folder);
@@ -2273,14 +2301,14 @@ namespace AICompanion.NewUI
             Application.Quit();
         }
 
-        IEnumerator CaptureYardMotion(string folder, string name, int frames)
+        IEnumerator CaptureYardMotion(string folder, string name, int frames, float interval = 0.12f)
         {
             yield return new WaitForSecondsRealtime(1.7f);
             for (var i = 0; i < frames; i++)
             {
                 yield return new WaitForEndOfFrame();
                 SaveShot(Path.Combine(folder, $"{name}-{i:00}.png"));
-                yield return new WaitForSecondsRealtime(0.12f);
+                yield return new WaitForSecondsRealtime(interval);
             }
         }
 
