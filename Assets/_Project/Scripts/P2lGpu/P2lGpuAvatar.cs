@@ -76,7 +76,7 @@ namespace AICompanion.P2lGpu
             }
             catch (Exception error)
             {
-                Debug.LogError("P2lGpuAvatar: " + error.Message, this);
+                UnityEngine.Debug.LogError("P2lGpuAvatar: " + error.Message, this);
                 ReleaseRig();
             }
         }
