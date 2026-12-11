@@ -21,6 +21,8 @@ namespace AICompanion.NewUI
         static readonly int DayFoliage = Shader.PropertyToID("_DayFoliage");
         static readonly int FoliageMask = Shader.PropertyToID("_FoliageMask");
         static readonly int RecoverFoliage = Shader.PropertyToID("_RecoverFoliage");
+        static readonly int FootprintDepth = Shader.PropertyToID("_FootprintDepth");
+        static readonly int DrawFootprints = Shader.PropertyToID("_DrawFootprints");
         static readonly int SaunaPath = Shader.PropertyToID("_SaunaPath");
         static readonly int DrawSaunaPath = Shader.PropertyToID("_DrawSaunaPath");
         static readonly int RoofFlow = Shader.PropertyToID("_RoofFlow");
@@ -87,6 +89,8 @@ namespace AICompanion.NewUI
                     material.SetTexture(VegetationWind, vegetation);
                 if (_hasYardFoliageMask)
                     material.SetTexture(FoliageMask, foliage);
+                if (_yardTrackTexture != null)
+                    material.SetTexture(FootprintDepth, _yardTrackTexture);
                 if (_hasSaunaPath)
                     material.SetTexture(SaunaPath, saunaPath);
                 if (powder != null)
@@ -162,6 +166,7 @@ namespace AICompanion.NewUI
                 if (day != null)
                     material.SetTexture(DayFoliage, day);
                 material.SetFloat(RecoverFoliage, day != null ? 1f : 0f);
+                material.SetFloat(DrawFootprints, stockArt && _yardTrackTexture != null ? 1f : 0f);
                 material.SetFloat(DrawSaunaPath, stockArt && _hasSaunaPath ? 1f : 0f);
                 material.SetFloat(DrawRoofPowder, stockArt && _hasRoofPowder ? 1f : 0f);
             }
@@ -230,6 +235,11 @@ namespace AICompanion.NewUI
 
         public void ReleaseYardWeather()
         {
+            if (_yardTrackTexture != null)
+            {
+                Object.Destroy(_yardTrackTexture);
+                _yardTrackTexture = null;
+            }
             if (_yardShadowTexture != null)
                 Object.Destroy(_yardShadowTexture);
             foreach (var material in _yardMaterials)

@@ -50,6 +50,13 @@ namespace AICompanion.Core
         public bool Walking => _walker.Walking;
         public RoomFacing Facing => _walker.Facing;
 
+        /// <summary>JUH-298: whether a full-yard normalized point is walkable snow.</summary>
+        public bool IsSnow(Vector2 point)
+        {
+            RoomTile tile;
+            return _layout.TryTileAt(point, out tile) && _layout.IsFree(tile);
+        }
+
         public static string TilePath(string picture, string corner)
         {
             const string root = "HerRoom/places/";
