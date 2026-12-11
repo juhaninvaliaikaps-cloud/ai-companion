@@ -8,7 +8,7 @@ from generate_example_rig import W, file_bytes, strings
 
 WIDTH, HEIGHT, STEP = 416, 1192, 20
 PARAMS = ("Outfit", "Hairstyle", "Breath")
-# A variant controls only its own meshes. The face and limbs are shared.
+# A variant controls only its own meshes. Hairstyle key 2 hides both styles.
 LAYERS = (
     ("hair_straight_back", 1, 0),
     ("hair_waves_back", 1, 1),
@@ -53,8 +53,10 @@ def offsets(positions, name, pose):
 
 def scalar_channel(w, parameter, selected):
     w.u8(1).u8(1).u8(0)  # opacity
-    w.u16(1).u32(parameter).floats([0, 1]).u32(2)
-    w.u16(0).f32(1 - selected).u16(1).f32(selected)
+    keys = [0, 1, 2] if parameter == 1 else [0, 1]
+    w.u16(1).u32(parameter).floats(keys).u32(len(keys))
+    for key in keys:
+        w.u16(key).f32(1 if key == selected else 0)
 
 
 def build(layers):
@@ -62,7 +64,8 @@ def build(layers):
     params = W().u32(len(PARAMS))
     for index in range(len(PARAMS)):
         low = -1 if index == 2 else 0
-        params.u32(index).u32(index).f32(low).f32(1).f32(0).u8(0)
+        high = 2 if index == 1 else 1
+        params.u32(index).u32(index).f32(low).f32(high).f32(0).u8(0)
     meshes = W().u32(len(LAYERS))
     draw = W().i32(-1).i32(0).u8(0).u8(0).u32(len(LAYERS))
     pages = W().u32(len(LAYERS))

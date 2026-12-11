@@ -28,23 +28,26 @@ namespace AICompanion.Tests.EditMode
                 Assert.That(frame.MeshCount, Is.EqualTo(8));
 
                 for (var clothes = 0; clothes < 2; clothes++)
-                for (var style = 0; style < 2; style++)
+                for (var style = 0; style < 3; style++)
                 {
                     frame.SetParameter(outfit, clothes);
                     frame.SetParameter(hair, style);
                     frame.Evaluate();
                     frame.Pull();
-                    Assert.That(frame.Meshes[0].Opacity, Is.EqualTo(1 - style));
-                    Assert.That(frame.Meshes[1].Opacity, Is.EqualTo(style));
+                    var straight = style == 0 ? 1f : 0f;
+                    var waves = style == 1 ? 1f : 0f;
+                    Assert.That(frame.Meshes[0].Opacity, Is.EqualTo(straight));
+                    Assert.That(frame.Meshes[1].Opacity, Is.EqualTo(waves));
                     Assert.That(frame.Meshes[2].Opacity, Is.EqualTo(1f));
                     Assert.That(frame.Meshes[3].Opacity, Is.EqualTo(1 - clothes));
                     Assert.That(frame.Meshes[4].Opacity, Is.EqualTo(clothes));
                     Assert.That(frame.Meshes[5].Opacity, Is.EqualTo(1f));
-                    Assert.That(frame.Meshes[6].Opacity, Is.EqualTo(1 - style));
-                    Assert.That(frame.Meshes[7].Opacity, Is.EqualTo(style));
+                    Assert.That(frame.Meshes[6].Opacity, Is.EqualTo(straight));
+                    Assert.That(frame.Meshes[7].Opacity, Is.EqualTo(waves));
                 }
 
                 var rest = frame.Meshes[4].Vertices[1];
+                frame.SetParameter(hair, 1f);
                 frame.SetParameter(breath, 1f);
                 frame.Evaluate();
                 frame.Pull();

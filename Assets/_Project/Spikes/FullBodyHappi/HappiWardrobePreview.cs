@@ -19,7 +19,7 @@ namespace AICompanion.FullBodyHappi
         int _hair;
         int _breath;
         bool _training;
-        bool _wavy;
+        int _hairstyle;
         bool _proof;
         string _fault;
 
@@ -77,16 +77,18 @@ namespace AICompanion.FullBodyHappi
             if (Input.GetKeyDown(KeyCode.O))
                 _training = !_training;
             if (Input.GetKeyDown(KeyCode.H))
-                _wavy = !_wavy;
+                NextHairstyle();
             if (Input.GetKeyDown(KeyCode.Escape))
                 Application.Quit();
-            Apply(_training, _wavy, Mathf.Sin(Time.unscaledTime * 1.45f));
+            Apply(_training, _hairstyle, Mathf.Sin(Time.unscaledTime * 1.45f));
         }
 
-        void Apply(bool training, bool wavy, float motion)
+        void NextHairstyle() => _hairstyle = (_hairstyle + 1) % 3;
+
+        void Apply(bool training, int hairstyle, float motion)
         {
             _avatar.SetParameter(_outfit, training ? 1f : 0f);
-            _avatar.SetParameter(_hair, wavy ? 1f : 0f);
+            _avatar.SetParameter(_hair, hairstyle);
             _avatar.SetParameter(_breath, motion);
         }
 
@@ -103,8 +105,14 @@ namespace AICompanion.FullBodyHappi
             var y = Screen.height - 44;
             if (GUI.Button(new Rect(12, y, width, 32), _training ? "Outfit · Training  [O]" : "Outfit · Swimwear  [O]"))
                 _training = !_training;
-            if (GUI.Button(new Rect(24 + width, y, width, 32), _wavy ? "Hair · Wavy  [H]" : "Hair · Straight  [H]"))
-                _wavy = !_wavy;
+            var hairLabel = _hairstyle switch
+            {
+                0 => "Hair · Straight  [H]",
+                1 => "Hair · Wavy  [H]",
+                _ => "Hair · None  [H]"
+            };
+            if (GUI.Button(new Rect(24 + width, y, width, 32), hairLabel))
+                NextHairstyle();
         }
 
         IEnumerator RecordProof()
@@ -125,13 +133,17 @@ namespace AICompanion.FullBodyHappi
             try
             {
                 yield return new WaitForSecondsRealtime(0.65f);
-                var names = new[] { "straight-swimwear", "straight-training", "wavy-swimwear", "wavy-training" };
+                var names = new[]
+                {
+                    "straight-swimwear", "straight-training", "wavy-swimwear",
+                    "wavy-training", "bald-swimwear", "bald-training"
+                };
                 for (var i = 0; i < names.Length; i++)
                 {
-                    Apply((i & 1) != 0, (i & 2) != 0, 0f);
+                    Apply((i & 1) != 0, i / 2, 0f);
                     yield return Capture(folder, names[i], target, frame);
                 }
-                Apply(true, true, 1f);
+                Apply(true, 1, 1f);
                 yield return Capture(folder, "wavy-training-in-motion", target, frame);
             }
             finally
@@ -141,7 +153,7 @@ namespace AICompanion.FullBodyHappi
                 Destroy(target);
                 Destroy(frame);
             }
-            Debug.Log("Happi wardrobe proof: four combinations and a motion pose.");
+            Debug.Log("Happi wardrobe proof: six combinations and a motion pose.");
             Application.Quit();
         }
 
