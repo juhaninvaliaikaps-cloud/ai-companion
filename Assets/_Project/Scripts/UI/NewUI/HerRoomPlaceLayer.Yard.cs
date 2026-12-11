@@ -30,6 +30,7 @@ namespace AICompanion.NewUI
                 _yardTiles[i] = image;
             }
 
+            BuildYardWeather();
             _yardMap.gameObject.SetActive(false);
         }
 
@@ -37,6 +38,8 @@ namespace AICompanion.NewUI
         {
             _yardActive = enabled;
             _yardMap.gameObject.SetActive(enabled);
+            _yardPlayerShadow.gameObject.SetActive(enabled);
+            _yardHerShadow.gameObject.SetActive(enabled);
             if (!enabled)
                 return;
             if (_yard == null)
@@ -48,6 +51,8 @@ namespace AICompanion.NewUI
 
         void SetYardPictures(Color tint)
         {
+            if (_yardWeatherReady)
+                return;
             for (var i = 0; i < _yardTiles.Length; i++)
             {
                 _yardTiles[i].texture = Load(YardWalk.TilePath(_shownArt, YardCorners[i]));
@@ -59,6 +64,17 @@ namespace AICompanion.NewUI
         {
             if (Active && _yardActive)
                 _yard.Step(facing);
+        }
+
+        public void WalkYardForCapture(Vector2 point) => _yard.WalkTo(point);
+        public Rect YardCaptureCamera => _yardCamera;
+
+        public bool WalkYardDoorForCapture(string id)
+        {
+            if (!WalkingYardShown || !HomeVisit.TrySpot(_visit.Find(id), _visit.UserPlace, out var spot))
+                return false;
+            _yard.WalkToDoor(id, spot);
+            return true;
         }
 
         public void TickYard(float delta)

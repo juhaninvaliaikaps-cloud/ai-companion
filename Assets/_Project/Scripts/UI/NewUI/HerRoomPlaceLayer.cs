@@ -61,6 +61,7 @@ namespace AICompanion.NewUI
 
             _player = Figure(_shell.transform, "Place player");
             _her = Figure(_shell.transform, "Place her");
+            BuildYardWeatherPreview();
             _root.SetActive(false);
         }
 
@@ -93,6 +94,7 @@ namespace AICompanion.NewUI
             if (_yardActive)
                 UpdateYardCamera();
             _caption.transform.parent.SetAsLastSibling();
+            ShowYardWeatherPreview();
         }
 
         /// <summary>The clock tint, the frame size, and a picture change when the gate opens or closes. No allocations: Update calls this.</summary>
@@ -236,6 +238,7 @@ namespace AICompanion.NewUI
         void PlaceFigure(RawImage image, Texture texture, Vector2 feet, float frame)
         {
             image.texture = texture;
+            image.color = Color.white;
             image.enabled = texture != null;
             var rect = image.rectTransform;
             SetFigureAnchor(image, feet);
