@@ -89,7 +89,7 @@ namespace AICompanion.Tests.EditMode
             var attach = source.Substring(source.IndexOf("public void Attach()", StringComparison.Ordinal));
             var guard = attach.IndexOf("QaGuard.Require(", StringComparison.Ordinal);
             Assert.GreaterOrEqual(guard, 0);
-            Assert.Less(guard, attach.IndexOf("StartCoroutine(scene == ", StringComparison.Ordinal));
+            Assert.Less(guard, attach.IndexOf("StartCoroutine(", StringComparison.Ordinal));
             StringAssert.Contains("scene.Length > 0 && !QaGuard.Require(", attach, "the lighting shots without a scene are only screenshots");
         }
     }

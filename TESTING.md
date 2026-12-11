@@ -4,7 +4,7 @@ EditMode and PlayMode tests live under `Assets/_Project/Tests`. The example Edit
 
 ## Run tests locally
 
-The Editor must be open on this project (Unity 6000.6.6f1) for the CLI commands.
+The Editor must be open on this project (Unity 6000.7.0f1) for the CLI commands.
 
 In the Editor: **Window > General > Test Runner**. Choose **EditMode** or **PlayMode**, then **Run All**.
 
@@ -15,17 +15,17 @@ unity command run_editmode_tests
 unity command run_tests --mode playmode
 ```
 
-`run_editmode_tests` is the project command. It runs EditMode tests synchronously and returns pass, fail, and skip counts. `run_tests` is the Pipeline package command. Its `mode` values are `all`, `editor`, and `playmode` ([build, compilation, and test commands](https://docs.unity3d.com/Packages/com.unity.pipeline@0.6/manual/commands/build-and-compilation.html)). `editor` is EditMode. `run_tests` waits for the run on the request, so a long PlayMode run can hit the CLI timeout the same way a blocking player build did. For EditMode, prefer `run_editmode_tests`.
+`run_editmode_tests` is the project command. It runs EditMode tests synchronously and returns pass, fail, and skip counts. `run_tests` is the Pipeline package command. Its `mode` values are `all`, `editor`, and `playmode` ([build, compilation, and test commands](https://docs.unity3d.com/Packages/com.unity.pipeline@1.0/manual/commands/build-and-compilation.html)). `editor` is EditMode. `run_tests` waits for the run on the request, so a long PlayMode run can hit the CLI timeout the same way a blocking player build did. For EditMode, prefer `run_editmode_tests`.
 
 ## What CI does
 
 `.github/workflows/tests.yml` runs on every push to `main` and on every pull request. It uses [GameCI `unity-test-runner` v4.4.0](https://game.ci/docs/github/test-runner) on `ubuntu-latest`, with the game-ci CLI pinned to `v0.1.72`. The job timeout is 60 minutes.
 
-Docker Hub has an image for this editor: `unityci/editor:ubuntu-6000.6.6f1-base-3` (also published as `6000.6.6f1-base-3`). The workflow pins that image with `customImage` and sets `unityVersion` to `6000.6.6f1`. v4.4.0 includes the Unity 6.6 shared-memory fix (`--shm-size=1025m`).
+Docker Hub has an image for this editor: `unityci/editor:ubuntu-6000.7.0f1-base-4.0.0` (also published as `6000.7.0f1-base-4.0.0`). The workflow pins that image with `customImage` and sets `unityVersion` to `6000.7.0f1`. v4.4.0 includes the Unity 6.7 shared-memory fix (`--shm-size=1025m`).
 
 One job runs PlayMode and EditMode (`testMode: all`). That is one activation, then both modes, then the action returns the Personal seat. A second workflow waits on the `unity-personal-license` concurrency group so two runs do not take the seat at once. The job restores a `Library` cache keyed by the editor version and the package manifest. Test results are uploaded as an artifact named `Test results` (`editmode-results.xml` and `playmode-results.xml`). With `githubToken` set, GameCI also posts the run as a GitHub check. Code coverage is off via `GAME_CI_COVERAGE_ENABLED=false`. GameCI documents that coverage instrumentation has crashed PlayMode on Unity 6. Leave the action input `coverageEnabled` unset: `unity-test-runner` v4 forwards `false` as `--no-coverageEnabled`, and the GameCI CLI rejects that flag and exits before the editor starts.
 
-A second job, **Windows player script compile**, starts after that test job finishes so it can take the same seat. It uses [GameCI `unity-builder` v6.0.0](https://game.ci/docs/github/builder) with CLI `v0.1.72`, `targetPlatform: StandaloneWindows64`, and `unityci/editor:ubuntu-6000.6.6f1-windows-mono-3`. The build method `AICompanion.Editor.WindowsPlayerScriptCheck.VerifyStandaloneWindows64` only checks that player scripts compile for that target. It does not write a player. Linux EditMode defines `UNITY_EDITOR`, so `UNITY_STANDALONE_WIN && !UNITY_EDITOR` code is invisible to the test job. The same missing-secret skip applies. This job does not restore `Library`. Restoring the Windows editor cache killed the process with exit code 137 during the first domain reload. A cold `Library` is what completed the job.
+A second job, **Windows player script compile**, starts after that test job finishes so it can take the same seat. It uses [GameCI `unity-builder` v6.0.0](https://game.ci/docs/github/builder) with CLI `v0.1.72`, `targetPlatform: StandaloneWindows64`, and `unityci/editor:ubuntu-6000.7.0f1-windows-mono-4.0.0`. The build method `AICompanion.Editor.WindowsPlayerScriptCheck.VerifyStandaloneWindows64` only checks that player scripts compile for that target. It does not write a player. Linux EditMode defines `UNITY_EDITOR`, so `UNITY_STANDALONE_WIN && !UNITY_EDITOR` code is invisible to the test job. The same missing-secret skip applies. This job does not restore `Library`. Restoring the Windows editor cache killed the process with exit code 137 during the first domain reload. A cold `Library` is what completed the job.
 
 If `UNITY_EMAIL` or `UNITY_PASSWORD` is missing, the job prints a notice and succeeds without running Unity. That keeps the check from failing before the secrets exist. After the secrets are set, the next run executes the tests.
 
@@ -55,12 +55,12 @@ Comment `bugbot run` on a pull request to ask Bugbot again. `bugbot run verbose=
 
 ## Add the Unity license secrets
 
-CI activates a free Personal seat with the Unity account. [game-ci/cli v0.1.63](https://github.com/game-ci/cli/releases/tag/v0.1.63) measured that path on Unity 6000.6: `UNITY_EMAIL` and `UNITY_PASSWORD` are enough, and no serial is required. A `.ulf` (`UNITY_LICENSE`) is bound to the machine that created it. Loading one inside the Ubuntu image fails with `Machine bindings don't match` (code 400) and the editor exits before the tests. Leave `UNITY_LICENSE` unset. A Pro or Plus seat is a different setup (`UNITY_SERIAL`) and these Personal steps do not apply to it.
+CI activates a free Personal seat with the Unity account. [game-ci/cli v0.1.63](https://github.com/game-ci/cli/releases/tag/v0.1.63) measured that path on Unity 6000.7: `UNITY_EMAIL` and `UNITY_PASSWORD` are enough, and no serial is required. A `.ulf` (`UNITY_LICENSE`) is bound to the machine that created it. Loading one inside the Ubuntu image fails with `Machine bindings don't match` (code 400) and the editor exits before the tests. Leave `UNITY_LICENSE` unset. A Pro or Plus seat is a different setup (`UNITY_SERIAL`) and these Personal steps do not apply to it.
 
 1. On GitHub, open this repository, then **Settings > Secrets and variables > Actions**.
 2. Create or update two repository secrets. Paste values only into GitHub. Do not commit them, and do not put them in chat.
    - `UNITY_EMAIL`: the Unity account email
    - `UNITY_PASSWORD`: the Unity account password
-3. Re-run the **Tests** workflow from the **Actions** tab. The skip notice should be gone, and EditMode and PlayMode should run on `unityci/editor:ubuntu-6000.6.6f1-base-3`.
+3. Re-run the **Tests** workflow from the **Actions** tab. The skip notice should be gone, and EditMode and PlayMode should run on `unityci/editor:ubuntu-6000.7.0f1-base-4.0.0`.
 
 The action returns the seat when the job ends. If a later run reports no available Personal seats, open [id.unity.com](https://id.unity.com), release the stuck activation, and re-run **Tests**. An existing `UNITY_LICENSE` secret can stay; the workflow does not read it.

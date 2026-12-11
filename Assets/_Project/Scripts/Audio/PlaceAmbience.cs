@@ -1,4 +1,5 @@
 using System;
+using AICompanion.Core;
 using UnityEngine;
 
 namespace AICompanion.Audio
@@ -13,6 +14,7 @@ namespace AICompanion.Audio
             public AudioClip clip;
             [Range(0f, 1f)] public float volume = 1f;
             public bool nature;
+            public bool yardWind;
         }
 
         /// <summary>
@@ -45,6 +47,8 @@ namespace AICompanion.Audio
 
             /// <summary>Music is never pitch-shifted, whatever the pitch range says.</summary>
             public bool music;
+
+            public YardSpatialAudio.Emitter yardEmitter;
         }
 
         public string placeId = string.Empty;

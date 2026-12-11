@@ -352,7 +352,7 @@ To make her larger than the window allows, raise **Size** on the Overlay tab.
 These commands use a second working folder, so your existing clone and its uncommitted Unity files are not touched. They do not reset, clean or stash anything. They were written from `docs/TESTING.md` and Unity's command line arguments and **have not been run by the author**.
 
 ```powershell
-$unity = "E:\Unity Editor\6000.6.6f1\Editor\Unity.exe"
+$unity = "E:\Unity Editor\6000.7.0f1\Editor\Unity.exe"
 $repo  = "C:\path\to\ai-companion"          # your existing clone. Left as it is.
 $test  = "C:\path\to\ai-companion-pr56"     # a new folder for this test
 
