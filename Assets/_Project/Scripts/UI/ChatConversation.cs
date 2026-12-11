@@ -698,16 +698,16 @@ namespace AICompanion.UI
                 return Task.FromResult(missing);
             }
 
-            AddTurnReminder(request, TurnReminder);
-            var generation = _conversation.Generation;
-            _generation = generation;
-            _memorySources = null;
             _requestUserTexts.Clear();
             for (var i = 0; i < request.Messages.Count; i++)
             {
                 if (request.Messages[i].Role == ChatRole.User)
                     _requestUserTexts.Add(request.Messages[i].Content);
             }
+            AddTurnReminder(request, TurnReminder);
+            var generation = _conversation.Generation;
+            _generation = generation;
+            _memorySources = null;
             if (IncludeMemoryLinks && (options == null || !options.Ephemeral && !options.SingleTurn))
                 request.MemorySources = sources =>
                 {
