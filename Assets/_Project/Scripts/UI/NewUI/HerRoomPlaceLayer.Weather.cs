@@ -16,8 +16,8 @@ namespace AICompanion.NewUI
         static readonly int AnimateMask = Shader.PropertyToID("_AnimateMask");
         static readonly int SnowBanks = Shader.PropertyToID("_SnowBanks");
         static readonly int DrawSnowBanks = Shader.PropertyToID("_DrawSnowBanks");
-        static readonly int SpruceBranches = Shader.PropertyToID("_SpruceBranches");
-        static readonly int AnimateBranches = Shader.PropertyToID("_AnimateBranches");
+        static readonly int VegetationWind = Shader.PropertyToID("_VegetationWind");
+        static readonly int AnimateVegetation = Shader.PropertyToID("_AnimateVegetation");
         static readonly int DayFoliage = Shader.PropertyToID("_DayFoliage");
         static readonly int FoliageMask = Shader.PropertyToID("_FoliageMask");
         static readonly int RecoverFoliage = Shader.PropertyToID("_RecoverFoliage");
@@ -38,7 +38,7 @@ namespace AICompanion.NewUI
         bool _yardWeatherReady;
         bool _hasYardMotionMask;
         bool _hasYardSnowBanks;
-        bool _hasYardBranchMask;
+        bool _hasYardVegetationMask;
         bool _hasYardFoliageMask;
         bool _hasSaunaPath;
         bool _hasRoofPowder;
@@ -70,8 +70,8 @@ namespace AICompanion.NewUI
             _hasYardMotionMask = mask != null;
             var banks = Resources.Load<Texture2D>("HerRoom/places/YardTiles/yard_snowbanks");
             _hasYardSnowBanks = banks != null;
-            var branches = Resources.Load<Texture2D>("HerRoom/places/YardTiles/yard_spruce_branches");
-            _hasYardBranchMask = branches != null;
+            var vegetation = Resources.Load<Texture2D>("HerRoom/places/YardTiles/yard_vegetation_wind");
+            _hasYardVegetationMask = vegetation != null;
             var foliage = Resources.Load<Texture2D>("HerRoom/places/YardTiles/yard_night_foliage");
             _hasYardFoliageMask = foliage != null;
             var saunaPath = Resources.Load<Texture2D>("HerRoom/places/YardTiles/yard_cabin_sauna_path");
@@ -85,8 +85,8 @@ namespace AICompanion.NewUI
                 material.SetTexture(MotionMask, mask != null ? mask : Texture2D.blackTexture);
                 if (_hasYardSnowBanks)
                     material.SetTexture(SnowBanks, banks);
-                if (_hasYardBranchMask)
-                    material.SetTexture(SpruceBranches, branches);
+                if (_hasYardVegetationMask)
+                    material.SetTexture(VegetationWind, vegetation);
                 if (_hasYardFoliageMask)
                     material.SetTexture(FoliageMask, foliage);
                 if (_yardTrackTexture != null)
@@ -161,7 +161,7 @@ namespace AICompanion.NewUI
                 material.SetFloat(Detail, stockArt ? _yardDetail : 0f);
                 material.SetFloat(AnimateMask, _hasYardMotionMask && stockArt && _drawYardMotion ? 1f : 0f);
                 material.SetFloat(DrawSnowBanks, _hasYardSnowBanks && stockArt ? 1f : 0f);
-                material.SetFloat(AnimateBranches, _hasYardBranchMask && stockArt && _drawYardMotion ? 1f : 0f);
+                material.SetFloat(AnimateVegetation, _hasYardVegetationMask && stockArt && _drawYardMotion ? 1f : 0f);
                 var day = restoreFoliage ? Load(YardWalk.TilePath(dayPath, YardCorners[i])) : null;
                 if (day != null)
                     material.SetTexture(DayFoliage, day);
