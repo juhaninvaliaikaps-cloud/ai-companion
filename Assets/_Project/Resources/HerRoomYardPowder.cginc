@@ -52,7 +52,7 @@ float VegetationTempo(float type)
     return lerp(1.43, 2.45, type);
 }
 
-float2 VegetationBend(half4 branch, float time, float gust, float exposure)
+float2 VegetationBend(half4 branch, float2 pixel, float time, float gust, float exposure)
 {
     float type = VegetationType(branch);
     float phase = VegetationPhase(branch);
@@ -63,6 +63,20 @@ float2 VegetationBend(half4 branch, float time, float gust, float exposure)
     strength *= lerp(1.0, 0.68, type);
     float push = (0.41 + 0.34 * sway + 0.18 * flutter) * strength;
     float rebound = (sway * 0.17 + flutter * 0.13) * sin(phase + 0.8) * strength;
+    float birch = smoothstep(0.25, 0.43, type) * (1.0 - smoothstep(0.62, 0.83, type));
+    float bush = smoothstep(0.70, 0.90, type);
+    float twig = smoothstep(0.14, 0.67, branch.r);
+    float twigResponse = birch * twig * smoothstep(0.49, 0.95, gust) * branch.r;
+    float twigFlutter = sin(clock * 2.74 + phase * 0.63);
+    push += twigResponse * (2.65 + sway * 1.85 + twigFlutter * 1.95);
+    rebound += twigResponse * (sway * 0.64 + twigFlutter * 1.04) * sin(phase + 0.8);
+
+    // Neighboring lobes have their own flutter and lean together when a
+    // gust reaches the crown. The baked weights taper to zero at the base.
+    float lobe = sin(time * 2.38 - dot(pixel, float2(0.037, 0.024)));
+    float bushResponse = bush * smoothstep(0.31, 0.92, gust) * branch.r;
+    push += bushResponse * (3.45 + lobe * 2.65 + flutter * 1.04);
+    rebound += bushResponse * (lobe * 0.96 + flutter * 0.58);
     return YardDownwind * push + float2(-YardDownwind.y, YardDownwind.x) * rebound;
 }
 

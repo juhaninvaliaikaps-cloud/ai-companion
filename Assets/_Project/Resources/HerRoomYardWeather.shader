@@ -87,7 +87,16 @@ Shader "Happi/UI/HerRoomYardWeather"
                 return lerp(before, tex2D(_NextTex, uv), _YardState.x);
             }
 
-            half4 PaintedDetail(float2 uv, float2 detailRadius, float edge, float nightDetail)
+            float2 FoliageSample(float2 uv, float footprint, float coverage)
+            {
+                // Bias bilinear interpolation toward the closest painted texel
+                // without snapping during motion. Fade the bias when zoomed out.
+                float2 subpixel = frac(uv / _PlatePixel.xy - 0.5);
+                float factor = 0.45 * coverage * (1.0 - smoothstep(1.38, 2.50, footprint));
+                return uv + (_PlatePixel.xy * (smoothstep(0.0, 1.0, subpixel) - subpixel)) * factor;
+            }
+
+            half4 PaintedDetail(float2 uv, float2 detailRadius, float edge, float nightDetail, float foliage)
             {
                 half4 center = Plate(uv);
                 if (_Detail <= 0.0)
@@ -105,6 +114,19 @@ Shader "Happi/UI/HerRoomYardWeather"
                 half3 nightLimit = min(0.035, 0.004 + center.rgb * 0.26);
                 half3 night = clamp(highPass * 1.28, -nightLimit, nightLimit);
                 half3 correction = lerp(daylight.xxx, night, nightDetail);
+                UNITY_BRANCH
+                if (foliage > 0.02)
+                {
+                    float2 wide = detailRadius * 2.25;
+                    half3 broad = (Plate(uv - float2(wide.x, wide.y)).rgb + Plate(uv + float2(wide.x, wide.y)).rgb
+                        + Plate(uv - float2(wide.x, -wide.y)).rgb + Plate(uv + float2(wide.x, -wide.y)).rgb) * 0.25;
+                    // The plates carry a softer midrange in some foliage.
+                    // Restore that relief on the current plate with a separate
+                    // small clamp so twig outlines keep their painted color.
+                    half3 relief = highPass * lerp(0.67, 0.51, nightDetail) + (neighborhood - broad) * 0.94;
+                    half3 limit = min(0.052, 0.009 + center.rgb * 0.19);
+                    correction += clamp(relief, -limit, limit) * foliage;
+                }
                 center.rgb = saturate(center.rgb + correction * edge * _Detail);
                 return center;
             }
@@ -162,27 +184,30 @@ Shader "Happi/UI/HerRoomYardWeather"
                     half4 branch = tex2D(_VegetationWind, mapUv);
                     UNITY_BRANCH
                     if (branch.r > 0.006)
-                        branches = VegetationBend(branch, time, gust, exposure);
+                        branches = VegetationBend(branch, mapPixel, time, gust, exposure);
                 }
                 float day = _YardState.y;
                 float nightDetail = 1.0 - smoothstep(0.0, 0.61, day);
-                float2 detailRadius = clamp(fwidth(uv) * lerp(0.72, 0.87, nightDetail),
+                float2 pixelFootprint = fwidth(uv);
+                float2 detailRadius = clamp(pixelFootprint * lerp(0.72, 0.87, nightDetail),
                     _PlatePixel.xy, _PlatePixel.xy * 3.0);
+                float foliage = 0.0;
+                UNITY_BRANCH
+                if (_RecoverFoliage > 0.5 && _Detail > 0.0)
+                    foliage = tex2D(_FoliageMask, mapUv).r;
                 // Inverse sampling moves the painted tip downwind on screen. Map y points
                 // down, while the tile's texture v coordinate points up.
                 float2 treeMotion = crown + branches;
                 uv += edge * (refraction - float2(treeMotion.x, -treeMotion.y) * _PlatePixel.xy);
 
-                half4 art = PaintedDetail(uv, detailRadius, edge, nightDetail);
+                float2 coveragePx = pixelFootprint / _PlatePixel.xy;
+                float2 sampleUv = FoliageSample(uv, max(coveragePx.x, coveragePx.y), foliage * edge);
+                half4 art = PaintedDetail(sampleUv, detailRadius, edge, nightDetail, foliage);
                 half3 color = art.rgb;
+                float nightFoliage = foliage * nightDetail * edge;
                 UNITY_BRANCH
-                if (_RecoverFoliage > 0.5 && nightDetail > 0.04 && _Detail > 0.0)
-                {
-                    float foliage = tex2D(_FoliageMask, mapUv).r * nightDetail * edge;
-                    UNITY_BRANCH
-                    if (foliage > 0.02)
-                        color = RestoreFoliageTexture(color, uv, detailRadius * 1.34, foliage);
-                }
+                if (nightFoliage > 0.02)
+                    color = RestoreFoliageTexture(color, sampleUv, detailRadius * 1.34, nightFoliage);
                 UNITY_BRANCH
                 if (_DrawSnowBanks > 0.5)
                     color = SnowBankArt(mapPixel, color, materialMask.b);
