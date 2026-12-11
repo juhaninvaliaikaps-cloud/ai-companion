@@ -302,21 +302,68 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
-        public void StripLooseHeat_RemovesABareLineAndReturnsTheHeat()
+        public void StripLooseCue_RemovesATrailingAttributeLineAndMergesOnlyEmptyFields()
         {
-            var text = "She looks away.\n\nheat=\"hot\"\n";
-            var heat = AnimationCueParser.StripLooseHeat(ref text);
-            Assert.AreEqual(DesireHeat.Hot, heat);
+            var text = "She looks away.\n\nheat=\"hot\" landed=\"flirted\" secret=\"t2\"\n";
+            AnimationCue loose;
+            Assert.IsTrue(AnimationCueParser.StripLooseCue(ref text, out loose));
             StringAssert.DoesNotContain("heat=", text);
             StringAssert.Contains("She looks away.", text);
+            var cue = AnimationCueParser.MergeLooseCue(AnimationCueParser.NeutralCue, loose);
+            Assert.AreEqual(DesireHeat.Hot, cue.Heat);
+            Assert.AreEqual(LandingEvent.Flirted, cue.Landed);
+            Assert.AreEqual("t2", cue.Secret);
         }
 
         [Test]
-        public void StripLooseHeat_LeavesOrdinaryProseAlone()
+        public void StripLooseCue_ReadsEachKnownAttribute()
         {
-            var text = "The heat=\"hot\" radiator clicked.";
-            Assert.AreEqual(DesireHeat.None, AnimationCueParser.StripLooseHeat(ref text));
-            Assert.AreEqual("The heat=\"hot\" radiator clicked.", text);
+            var emotion = Loose("emotion=\"happy\"");
+            Assert.AreEqual(Emotion.Happy, emotion.Emotion);
+            Assert.AreEqual("happy", emotion.EmotionField);
+
+            var intensity = Loose("intensity=\"0.8\"");
+            Assert.AreEqual(0.8f, intensity.Intensity, 0.001f);
+            Assert.AreEqual("0.8", intensity.IntensityField);
+
+            var gesture = Loose("gesture=\"wave\"");
+            Assert.AreEqual("wave", gesture.Gesture);
+
+            var direction = Loose("direction=\"left\"");
+            Assert.AreEqual(-1f, direction.Direction, 0.001f);
+
+            var reaction = Loose("reaction=\"pout\"");
+            Assert.AreEqual("pout", reaction.Reaction);
+
+            var heat = Loose("heat=\"hot\"");
+            Assert.AreEqual(DesireHeat.Hot, heat.Heat);
+
+            var memory = Loose("memory=\"the sea\"");
+            Assert.AreEqual("the sea", memory.Memory);
+        }
+
+        [Test]
+        public void StripLooseCue_LeavesProseAndIncompleteTextAlone()
+        {
+            var prose = "The heat=\"hot\" radiator clicked.";
+            AnimationCue ignored;
+            Assert.IsFalse(AnimationCueParser.StripLooseCue(ref prose, out ignored));
+            Assert.AreEqual("The heat=\"hot\" radiator clicked.", prose);
+
+            var incomplete = "She looks away.\nheat was unbearable.";
+            Assert.IsFalse(AnimationCueParser.StripLooseCue(ref incomplete, out ignored));
+            Assert.AreEqual("She looks away.\nheat was unbearable.", incomplete);
+
+            var ordinary = "She says he";
+            Assert.AreEqual("She says he", AnimationCueParser.HoldLooseCue(ordinary, out ignored));
+        }
+
+        static AnimationCue Loose(string line)
+        {
+            var text = "She looks away.\n" + line;
+            AnimationCue loose;
+            Assert.IsTrue(AnimationCueParser.StripLooseCue(ref text, out loose), line);
+            return AnimationCueParser.MergeLooseCue(AnimationCueParser.NeutralCue, loose);
         }
 
         [Test]

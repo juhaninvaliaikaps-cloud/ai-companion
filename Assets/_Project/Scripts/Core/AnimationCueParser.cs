@@ -161,49 +161,85 @@ namespace AICompanion.Core
             return Scan(reply ?? string.Empty, true).Text;
         }
 
-        static readonly Regex LooseHeatLine = new Regex(
-            @"^[ \t]*heat[ \t]*=[ \t]*[""']?(?<value>[a-z0-9]+)[""']?[ \t]*\r?\n?",
-            RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.Compiled);
+        static readonly Regex LooseCueLine = new Regex(
+            @"^[ \t]*(?:(?:emotion|gesture|intensity|direction|reaction|landed|secret|heat|memory|memory2)\s*=\s*(?:""[^""]*""|'[^']*'|[^\s,;]+)\s*[,;]?\s*)+$",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         /// <summary>
-        /// JUH-170: small models sometimes write a bare heat="hot" line after the reply instead
-        /// of putting it in the animation tag. Strip that whole line and return its heat, so it
-        /// cannot show in chat or silently skip the desire update. Ordinary prose is untouched.
+        /// JUH-170: small models sometimes write a trailing line of bare cue attributes
+        /// (<c>heat="hot"</c>, <c>landed="warm" secret="t2"</c>) instead of putting them in
+        /// the animation tag. Remove that line and return the cue it describes. Ordinary
+        /// prose, or a line with any text outside the attributes, is untouched.
         /// </summary>
-        public static DesireHeat StripLooseHeat(ref string text)
+        public static bool StripLooseCue(ref string text, out AnimationCue cue)
         {
-            var heat = DesireHeat.None;
+            cue = NeutralCue;
             if (string.IsNullOrEmpty(text))
-                return heat;
-            text = LooseHeatLine.Replace(text, match =>
-            {
-                if (heat == DesireHeat.None)
-                    heat = DesireHeats.Parse(match.Groups["value"].Value);
-                return string.Empty;
-            });
-            return heat;
+                return false;
+
+            var end = text.Length;
+            while (end > 0 && char.IsWhiteSpace(text[end - 1]))
+                end--;
+            var start = end;
+            while (start > 0 && text[start - 1] != '\n' && text[start - 1] != '\r')
+                start--;
+            var line = text.Substring(start, end - start).Trim();
+            if (!LooseCueLine.IsMatch(line) || !TryReadCue(line, out cue))
+                return false;
+
+            text = text.Substring(0, start).TrimEnd();
+            return true;
         }
 
         /// <summary>
-        /// Streaming version: strip complete bare heat lines, and hold an unfinished
-        /// trailing line that could still become one. The held tail is released by the
-        /// caller on flush, where <see cref="StripLooseHeat"/> handles an exact line.
+        /// Streaming version: hold a trailing line that could still become bare cue
+        /// attributes. Short prefixes such as "he"/"hea" are released as ordinary speech.
         /// </summary>
-        public static string HoldLooseHeat(string text, out DesireHeat heat)
+        public static string HoldLooseCue(string text, out AnimationCue cue)
         {
-            heat = DesireHeat.None;
+            cue = NeutralCue;
             if (string.IsNullOrEmpty(text))
                 return string.Empty;
 
             var cut = text.LastIndexOf('\n');
             var complete = cut >= 0 ? text.Substring(0, cut + 1) : string.Empty;
             var tail = cut >= 0 ? text.Substring(cut + 1) : text;
-            heat = StripLooseHeat(ref complete);
-
             var probe = tail.TrimStart();
-            var couldBeHeat = probe.StartsWith("heat", StringComparison.OrdinalIgnoreCase)
-                || probe.StartsWith("hea", StringComparison.OrdinalIgnoreCase);
-            return couldBeHeat ? complete : complete + tail;
+            if (probe.Length >= 4 && CouldBeLooseCue(probe))
+                return complete;
+            return complete + tail;
+        }
+
+        static bool CouldBeLooseCue(string probe)
+        {
+            for (var i = 0; i < LooseStarts.Length; i++)
+            {
+                var attribute = LooseStarts[i].TrimEnd('=');
+                if (attribute.StartsWith(probe, StringComparison.OrdinalIgnoreCase) ||
+                    probe.StartsWith(LooseStarts[i], StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>Fills only the cue fields the tag left empty; explicit tag values win.</summary>
+        public static AnimationCue MergeLooseCue(AnimationCue cue, AnimationCue loose)
+        {
+            var emotion = cue.EmotionField.Length > 0 ? cue.Emotion : loose.Emotion;
+            var intensity = cue.IntensityField.Length > 0 ? cue.Intensity : loose.Intensity;
+            var gesture = cue.Gesture.Length > 0 ? cue.Gesture : loose.Gesture;
+            var direction = cue.Direction != 0f ? cue.Direction : loose.Direction;
+            var emotionField = cue.EmotionField.Length > 0 ? cue.EmotionField : loose.EmotionField;
+            var reaction = cue.Reaction.Length > 0 ? cue.Reaction : loose.Reaction;
+            var landed = cue.Landed != LandingEvent.Neutral ? cue.Landed : loose.Landed;
+            var secret = cue.Secret.Length > 0 ? cue.Secret : loose.Secret;
+            var heat = cue.Heat != DesireHeat.None ? cue.Heat : loose.Heat;
+            var memory = cue.Memory != null && cue.Memory.Length > 0 ? cue.Memory : loose.Memory;
+            var memory2 = cue.Memory2 != null && cue.Memory2.Length > 0 ? cue.Memory2 : loose.Memory2;
+            var intensityField = cue.IntensityField.Length > 0 ? cue.IntensityField : loose.IntensityField;
+            return new AnimationCue(emotion, intensity, gesture, direction, emotionField, reaction, landed, secret, heat,
+                memory, memory2, intensityField);
         }
 
         /// <summary>
@@ -352,7 +388,7 @@ namespace AICompanion.Core
                     else if (status != CueParseStatus.Parsed)
                     {
                         // A broken second tag does not undo a good first one.
-                        cue = new AnimationCue(Emotion.Neutral, NeutralIntensity, string.Empty, 0f, parsed.EmotionField, parsed.Reaction, parsed.Landed, parsed.Secret, parsed.Heat);
+                        cue = new AnimationCue(Emotion.Neutral, NeutralIntensity, string.Empty, 0f, parsed.EmotionField, parsed.Reaction, parsed.Landed, parsed.Secret, parsed.Heat, parsed.Memory, parsed.Memory2, parsed.IntensityField);
                         status = CueParseStatus.Invalid;
                         rawTag = raw;
                     }
@@ -507,7 +543,7 @@ namespace AICompanion.Core
             return true;
         }
 
-        static readonly string[] LooseStarts = { "emotion=", "gesture=", "intensity=", "direction=", "reaction=", "landed=", "secret=", "heat=" };
+        static readonly string[] LooseStarts = { "emotion=", "gesture=", "intensity=", "direction=", "reaction=", "landed=", "secret=", "heat=", "memory=", "memory2=" };
 
         static bool LooksLikeCueStart(string text)
         {
@@ -530,6 +566,7 @@ namespace AICompanion.Core
                 trimmed = trimmed.Substring(0, trimmed.Length - 1);
             var emotion = Emotion.Neutral;
             var intensity = DefaultIntensity;
+            var intensityField = string.Empty;
             var gesture = string.Empty;
             var direction = 0f;
             var emotionField = string.Empty;
@@ -568,6 +605,7 @@ namespace AICompanion.Core
                         else
                         {
                             intensity = parsed;
+                            intensityField = value;
                         }
 
                         break;
@@ -604,12 +642,12 @@ namespace AICompanion.Core
             if (!ok)
             {
                 // A reaction named in a tag with a bad emotion still plays.
-                cue = new AnimationCue(Emotion.Neutral, NeutralIntensity, string.Empty, 0f, emotionField, reaction, landed, secret, heat, memory, memory2);
+                cue = new AnimationCue(Emotion.Neutral, NeutralIntensity, string.Empty, 0f, emotionField, reaction, landed, secret, heat, memory, memory2, intensityField);
                 return false;
             }
 
             NormalizeMovementCue(ref gesture, ref direction);
-            cue = new AnimationCue(emotion, intensity, gesture, direction, emotionField, reaction, landed, secret, heat, memory, memory2);
+            cue = new AnimationCue(emotion, intensity, gesture, direction, emotionField, reaction, landed, secret, heat, memory, memory2, intensityField);
             return true;
         }
 
