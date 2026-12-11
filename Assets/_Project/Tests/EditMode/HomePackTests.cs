@@ -70,7 +70,7 @@ namespace AICompanion.Tests.EditMode
         [Test]
         public void Engine_KnowsNoHome_TheCabinIsOnlyData()
         {
-            foreach (var file in new[] { "Core/HomePack.cs", "Core/HomeChoice.cs", "Core/HomeLife.cs", "Core/PackOwnership.cs", "Settings/HomeKeeper.cs",
+            foreach (var file in new[] { "Core/HomePack.cs", "Core/HomeChoice.cs", "Core/HomeLife.cs", "Core/HomePlaces.cs", "Core/PackOwnership.cs", "Settings/HomeKeeper.cs",
                          "UI/NewUI/Wheel/ProfilePanel.Home.cs" })
             {
                 var source = File.ReadAllText(Path.Combine(Application.dataPath, "_Project", "Scripts", file));

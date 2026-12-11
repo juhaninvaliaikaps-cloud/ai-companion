@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using AICompanion.Audio;
 using AICompanion.Core;
 using AICompanion.Voice;
 using UnityEngine;
@@ -51,6 +52,7 @@ namespace AICompanion.Settings
             _source.loop = false;
             _source.spatialBlend = 0f;
             _source.dopplerLevel = 0f;
+            AudioRouting.Route(_source, AudioBus.HappiVoice);
             Refresh();
             _nextReload = Time.unscaledTime + ReloadSeconds;
         }

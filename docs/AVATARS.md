@@ -70,7 +70,7 @@ An AI mesh with no skeleton will not map. This project does not auto-rig it. Run
 
 [Free Test Character Asuna](https://assetstore.unity.com/packages/3d/characters/humanoids/sci-fi/free-test-character-asuna-205897) by MSGDI is the local avatar. It is Humanoid, has 52 ARKit blendshapes, and ships with URP materials. The Asset Store EULA does not allow committing it to this public repo. It is gitignored.
 
-1. Open this project in Unity **6000.6.6f1** and wait until the Universal RP and UniVRM packages finish importing.
+1. Open this project in Unity **6000.7.0f1** and wait until the Universal RP and UniVRM packages finish importing.
 2. Download Asuna from the Asset Store and import the `.unitypackage` (**Assets > Import Package > Custom Package**, or Package Manager if it is in your account).
 3. If the imported root is not already gitignored, drag that folder onto `Assets/LocalAvatars` **in the Project window**. Moving it in the Editor keeps the prefab GUIDs. Likely roots that are already ignored: `Assets/Asuna`, `Assets/MSGDI`, `Assets/FreeTestCharacterAsuna`, and `Assets/Free Test Character Asuna`.
 4. Select `Assets/_Project/Settings/AvatarSelection.asset`.
@@ -92,7 +92,7 @@ They are not Mixamo, VRoid Hub, or Asset Store models. The VRM is VRM 1.0. Both 
 
 ## Transparency
 
-The project uses **URP 17.6.0**, the Universal RP version bundled with Unity 6000.6.6f1. The built-in pipeline cannot show Asuna's materials on Unity 6.
+The project uses **URP 17.7.0**, the Universal RP version bundled with Unity 6000.7.0f1. The built-in pipeline cannot show Asuna's materials on Unity 6.
 
 These settings keep the desktop visible around the model:
 
