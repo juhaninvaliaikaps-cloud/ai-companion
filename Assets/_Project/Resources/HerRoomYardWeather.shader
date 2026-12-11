@@ -20,6 +20,9 @@ Shader "Happi/UI/HerRoomYardWeather"
         _DrawSaunaPath ("Draw the Lapland sauna path", Float) = 0
         _FootprintDepth ("Depth of boot impressions", 2D) = "black" {}
         _DrawFootprints ("Draw boot impressions", Float) = 0
+        _RoofFlow ("Roof surfaces and eave wakes", 2D) = "black" {}
+        _RoofPowderDensity ("Windblown roof snow density", 2D) = "black" {}
+        _DrawRoofPowder ("Draw the Lapland roof powder", Float) = 0
         _DrawSnowBanks ("Draw Lapland yard snowbanks", Float) = 0
         _AnimateMask ("Use the stock yard motion mask", Float) = 0
     }
@@ -77,6 +80,7 @@ Shader "Happi/UI/HerRoomYardWeather"
             }
 
             #include "HerRoomYardPowder.cginc"
+            #include "HerRoomYardRoofFlow.cginc"
 
             float2 DriftingSnow(float2 map, float travel, float gust)
             {
@@ -264,14 +268,15 @@ Shader "Happi/UI/HerRoomYardWeather"
                     if (gust > 0.19)
                     {
                         float2 airborne = YardLiftedPowder(mapPixel, gust, travel);
-                        float2 roof = RoofLiftedPowder(mapPixel, gust, travel);
                         float airSun = sun * max(groundSun, max(iceSun * mask.g, mask.r * 0.88));
-                        float roofSun = sun * max(0.44, groundSun);
-                        color += ambient * ((airborne.x + airborne.y) * 0.22 + (roof.x + roof.y) * 0.16);
-                        float litPowder = airSun * (airborne.x * 0.72 + airborne.y * 1.12)
-                            + roofSun * (roof.x * 0.86 + roof.y * 1.16);
+                        color += ambient * (airborne.x + airborne.y) * 0.22;
+                        float litPowder = airSun * (airborne.x * 0.72 + airborne.y * 1.12);
                         color = lerp(color, sunCrystal, saturate(litPowder));
                     }
+
+                    UNITY_BRANCH
+                    if (_DrawRoofPowder > 0.5)
+                        color = WindblownRoof(color, mapUv, mapPixel, travel, gust, sun, day);
                 }
 
                 half alpha = art.a * input.color.a;

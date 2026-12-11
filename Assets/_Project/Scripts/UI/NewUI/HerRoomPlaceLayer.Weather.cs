@@ -25,6 +25,9 @@ namespace AICompanion.NewUI
         static readonly int DrawFootprints = Shader.PropertyToID("_DrawFootprints");
         static readonly int SaunaPath = Shader.PropertyToID("_SaunaPath");
         static readonly int DrawSaunaPath = Shader.PropertyToID("_DrawSaunaPath");
+        static readonly int RoofFlow = Shader.PropertyToID("_RoofFlow");
+        static readonly int RoofPowderDensity = Shader.PropertyToID("_RoofPowderDensity");
+        static readonly int DrawRoofPowder = Shader.PropertyToID("_DrawRoofPowder");
 
         readonly Material[] _yardMaterials = new Material[YardCorners.Length];
         readonly YardWind _yardWind = new YardWind();
@@ -38,6 +41,7 @@ namespace AICompanion.NewUI
         bool _hasYardBranchMask;
         bool _hasYardFoliageMask;
         bool _hasSaunaPath;
+        bool _hasRoofPowder;
         bool _drawYardMotion = true;
         float _yardDetail = 1f;
         RawImage _yardPlayerShadow;
@@ -72,6 +76,9 @@ namespace AICompanion.NewUI
             _hasYardFoliageMask = foliage != null;
             var saunaPath = Resources.Load<Texture2D>("HerRoom/places/YardTiles/yard_cabin_sauna_path");
             _hasSaunaPath = saunaPath != null;
+            var roofFlow = Resources.Load<Texture2D>("HerRoom/places/YardTiles/yard_roof_flow");
+            var roofPowder = Resources.Load<Texture2D>("HerRoom/places/YardTiles/yard_roof_powder_density");
+            _hasRoofPowder = roofFlow != null && roofPowder != null;
             for (var i = 0; i < _yardTiles.Length; i++)
             {
                 var material = new Material(shader);
@@ -86,6 +93,11 @@ namespace AICompanion.NewUI
                     material.SetTexture(FootprintDepth, _yardTrackTexture);
                 if (_hasSaunaPath)
                     material.SetTexture(SaunaPath, saunaPath);
+                if (_hasRoofPowder)
+                {
+                    material.SetTexture(RoofFlow, roofFlow);
+                    material.SetTexture(RoofPowderDensity, roofPowder);
+                }
                 material.SetVector(TileOrigin, new Vector4(i % 2 * 0.5f, i / 2 * 0.5f, 0f, 0f));
                 _yardMaterials[i] = material;
                 _yardTiles[i].material = material;
@@ -157,6 +169,7 @@ namespace AICompanion.NewUI
                 material.SetFloat(RecoverFoliage, day != null ? 1f : 0f);
                 material.SetFloat(DrawFootprints, stockArt && _yardTrackTexture != null ? 1f : 0f);
                 material.SetFloat(DrawSaunaPath, stockArt && _hasSaunaPath ? 1f : 0f);
+                material.SetFloat(DrawRoofPowder, stockArt && _hasRoofPowder ? 1f : 0f);
             }
         }
 

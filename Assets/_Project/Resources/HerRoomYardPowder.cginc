@@ -22,13 +22,6 @@ static const float2 SprucePowderStarts[3] = {
     float2(89.0, 304.0), float2(939.0, 110.0), float2(88.0, 773.0)
 };
 
-// Snow on the roof slopes and leeward eaves. The lower roof positions
-// are on the main cabin and the upper pair is on the red sauna.
-static const float2 RoofPowderStarts[4] = {
-    float2(427.0, 456.0), float2(480.0, 491.0),
-    float2(704.0, 771.0), float2(758.0, 811.0)
-};
-
 float WindLee(float2 pixel, float2 center, float2 size)
 {
     float2 offset = (pixel - center) / size;
@@ -153,24 +146,6 @@ float2 YardLiftedPowder(float2 pixel, float gust, float travel)
     }
 
     return saturate(amount);
-}
-
-float2 RoofLiftedPowder(float2 pixel, float gust, float travel)
-{
-    // The roofs are above the sheltered ground wind. Wait for a gust strong
-    // enough to strip the loose crystals, then let them settle beyond the eaves.
-    float lift = smoothstep(0.47, 0.83, gust);
-    bool atSauna = all(pixel >= float2(416.0, 417.0)) && all(pixel <= float2(601.0, 530.0));
-    bool atCabin = all(pixel >= float2(693.0, 732.0)) && all(pixel <= float2(882.0, 850.0));
-    UNITY_BRANCH
-    if (lift <= 0.001 || !(atSauna || atCabin))
-        return 0.0;
-
-    float2 powder = 0.0;
-    [unroll] for (int i = 0; i < 4; i++)
-        powder += LiftedPowder(pixel, RoofPowderStarts[i], 98.0, 31.0, 0.195 + i * 0.193, gust, travel, 0.94);
-
-    return saturate(powder) * lift;
 }
 
 #endif
