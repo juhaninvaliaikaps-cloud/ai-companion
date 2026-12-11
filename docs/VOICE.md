@@ -87,7 +87,7 @@ Implement `ITtsProvider.Synthesize` and construct it from `VoiceSpeaker` instead
 
 ## Try it in the editor
 
-1. Open the project in Unity 6000.6.6f1.
+1. Open the project in Unity 6000.7.0f1.
 2. Set a key with **AI Companion > Set xAI API Key**, or the password row on the panel. Restart the editor first if you use `XAI_API_KEY`.
 3. Open `Assets/_Project/Scenes/Main.unity` and enter Play mode. Click the Game view so it has keyboard focus.
 4. Confirm **AppBootstrap** has **Voice Speaker**, and that **Voice Settings** is the asset above (`eve`, `en`, cloud TTS for local replies off).
@@ -117,7 +117,7 @@ The mic button is a hold, not a toggle. Letting go, or sliding off the button, e
 
 ### Local Whisper
 
-The engine is [whisper.unity](https://github.com/Macoron/whisper.unity) 1.4.0 (whisper.cpp v1.7.5, commit `529a628`), embedded at `Packages/com.whisper.unity`. The binding, whisper.cpp, and the OpenAI Whisper weights are MIT, which is fine for this public repository. The copy in this repo adds a `UnityEngine.UI` reference and drops the JetBrains annotations so it compiles in Unity 6000.6. It includes the Windows and Linux CPU plugins and leaves out the Vulkan backend. The Windows plugins are enabled for the Windows editor and the Windows player, and they load on the first transcription, not at startup. The Linux plugins are for a Linux player only, so the Linux test editor does not load them. There is no Python service and no cloud speech-to-text call. Audio is not uploaded and is not written to a file.
+The engine is [whisper.unity](https://github.com/Macoron/whisper.unity) 1.4.0 (whisper.cpp v1.7.5, commit `529a628`), embedded at `Packages/com.whisper.unity`. The binding, whisper.cpp, and the OpenAI Whisper weights are MIT, which is fine for this public repository. The copy in this repo adds a `UnityEngine.UI` reference and drops the JetBrains annotations so it compiles in Unity 6000.7. It includes the Windows and Linux CPU plugins and leaves out the Vulkan backend. The Windows plugins are enabled for the Windows editor and the Windows player, and they load on the first transcription, not at startup. The Linux plugins are for a Linux player only, so the Linux test editor does not load them. There is no Python service and no cloud speech-to-text call. Audio is not uploaded and is not written to a file.
 
 `ggml.dll` still imports `ggml_backend_vk_reg` from `ggml-vulkan.dll`. This repo ships a stub of that library that returns null, so the import resolves and Vulkan stays off. On Windows, Unity loads `libwhisper.dll` by a full path and does not search the plugin folder for the `ggml*.dll` files beside it. `WhisperNativeLoad` loads those siblings from the plugin folder before the first transcription. After you pull this change, quit the Unity Editor completely and open the project again so the new DLL is imported into a fresh process. Entering Play mode again in a process that already failed to load `libwhisper` keeps that failure. No Vulkan driver is required. If a later `STT:` line says `ggml-cpu.dll win32=126`, install the Microsoft Visual C++ 2015-2022 Redistributable (x64). The Editor install normally already includes it.
 
@@ -195,7 +195,7 @@ A missing model, no microphone, or a microphone the OS refused becomes a **Note*
 
 ### Try it in the editor
 
-1. Check out `cursor/juh-12-whisper-stt-1850`. Pull with Git LFS so `Packages/com.whisper.unity/Plugins/Windows/ggml-vulkan.dll` is a real DLL of a few KB. Quit the Unity Editor completely, then open the project in Unity 6000.6.6f1 and let the Whisper package import.
+1. Check out `cursor/juh-12-whisper-stt-1850`. Pull with Git LFS so `Packages/com.whisper.unity/Plugins/Windows/ggml-vulkan.dll` is a real DLL of a few KB. Quit the Unity Editor completely, then open the project in Unity 6000.7.0f1 and let the Whisper package import.
 2. Run **AI Companion > Download Whisper Model (base)** and confirm `Assets/StreamingAssets/Whisper/ggml-base.bin` exists.
 3. Open `Assets/_Project/Scenes/Main.unity` and enter Play mode. Click the Game view so it has keyboard focus.
 4. Confirm **Speech Listener** is on **AppBootstrap** and **Stt Settings** is the asset above.

@@ -45,6 +45,10 @@ namespace AICompanion.Core
         public string[] where = new string[0];
 
         public HomePlace[] places = new HomePlace[0];
+
+        /// <summary>JUH-300: doors between places. Empty for a home that is still one room.</summary>
+        public HomeDoor[] doors = new HomeDoor[0];
+
         public HomeRhythmLine[] rhythm = new HomeRhythmLine[0];
         public HomeRoom room = new HomeRoom();
         public HomeFraming[] framings = new HomeFraming[0];
@@ -67,12 +71,57 @@ namespace AICompanion.Core
         public HomeAwayMoment[] away = new HomeAwayMoment[0];
     }
 
-    /// <summary>One place in a home (phase 1 has one: the room).</summary>
+    /// <summary>
+    /// One place in a home. <see cref="art"/> is a Resources path without the extension.
+    /// Empty, or the same as the pack's room layout, means this place is that room.
+    /// Any other path is a picture: swapping the final art is a change to this path.
+    /// </summary>
     [Serializable]
     public sealed class HomePlace
     {
         public string id = string.Empty;
         public string name = string.Empty;
+        public string art = string.Empty;
+
+        /// <summary>
+        /// Optional picture used only while the 18+ gate is open. Empty means there is none, and
+        /// <see cref="art"/> is used either way. The picture stays off the shared pack.
+        /// </summary>
+        public string adultArt = string.Empty;
+
+        /// <summary>
+        /// Optional dawn, day, dusk and night pictures. When all four are set, the place shows
+        /// the one for the current part of the day and is not tinted again: the pictures already
+        /// have their light. Empty means <see cref="art"/> is used and the clock tint applies.
+        /// </summary>
+        public HomeDayPictures dayPictures;
+
+        // The bundled Lapland yard uses four tiles and a following camera.
+        public bool walkableYard;
+    }
+
+    /// <summary>Four pictures of one place, one for each part of the day. Paths are Resources paths without the extension.</summary>
+    [Serializable]
+    public sealed class HomeDayPictures
+    {
+        public string dawn = string.Empty;
+        public string day = string.Empty;
+        public string dusk = string.Empty;
+        public string night = string.Empty;
+    }
+
+    /// <summary>
+    /// JUH-300: a door between two places. Each spot is <c>x, y, width, height</c> as fractions of
+    /// that place's picture, x to the right and y down from the top left.
+    /// </summary>
+    [Serializable]
+    public sealed class HomeDoor
+    {
+        public string id = string.Empty;
+        public string from = string.Empty;
+        public string to = string.Empty;
+        public float[] fromSpot = new float[0];
+        public float[] toSpot = new float[0];
     }
 
     /// <summary>One stretch of the home's day: "07:00"–"09:00", what happens. Read from phase 3 (life in the home).</summary>
@@ -395,7 +444,8 @@ namespace AICompanion.Core
             else if (whereWords > MaxWhereWords)
                 Problem("where has " + whereWords + " words; keep it to " + MaxWhereWords + " so it fits the local model");
 
-            CheckPlaces(m.places, Problem);
+            CheckPlaces(m, resourceExists, Problem);
+            CheckDoors(m, Problem);
             CheckRhythm(m.rhythm, Problem);
             CheckRoom(m.room, resourceExists, Problem);
             CheckFramings(m.framings, Problem);
@@ -408,8 +458,9 @@ namespace AICompanion.Core
             return problems;
         }
 
-        static void CheckPlaces(HomePlace[] places, Action<string> problem)
+        static void CheckPlaces(HomePackManifest m, Func<string, bool> resourceExists, Action<string> problem)
         {
+            var places = m.places;
             if (places == null || places.Length == 0)
             {
                 problem("places has none (a home needs at least one place)");
@@ -417,6 +468,8 @@ namespace AICompanion.Core
             }
 
             var seen = new HashSet<string>(StringComparer.Ordinal);
+            string roomPlace = null;
+            var roomLayout = m.room != null ? m.room.layout : null;
             for (var i = 0; i < places.Length; i++)
             {
                 var place = places[i];
@@ -432,6 +485,114 @@ namespace AICompanion.Core
                     problem("place '" + place.id + "' is listed twice");
                 if (string.IsNullOrWhiteSpace(place.name))
                     problem("place '" + place.id + "' has no name");
+
+                var art = place.art != null ? place.art.Trim() : string.Empty;
+                var adult = place.adultArt != null ? place.adultArt.Trim() : string.Empty;
+                var usesRoom = art.Length == 0 || (!string.IsNullOrEmpty(roomLayout) && art == roomLayout);
+                if (usesRoom)
+                {
+                    if (roomPlace != null)
+                        problem("place '" + place.id + "' also uses the room picture; only '" + roomPlace + "' can");
+                    else
+                        roomPlace = place.id;
+                    if (adult.Length > 0)
+                        problem("place '" + place.id + "' is the room, so it has no adultArt");
+                }
+                else if (resourceExists != null && !resourceExists(art))
+                    problem("place '" + place.id + "' art '" + art + "' wasn't found");
+
+                if (!usesRoom && adult.Length > 0 && resourceExists != null && !resourceExists(adult))
+                    problem("place '" + place.id + "' adultArt '" + adult + "' wasn't found");
+
+                CheckDayPictures(place, usesRoom, resourceExists, problem);
+            }
+        }
+
+        static void CheckDayPictures(HomePlace place, bool usesRoom, Func<string, bool> resourceExists, Action<string> problem)
+        {
+            var pictures = place.dayPictures;
+            if (pictures == null)
+                return;
+            var dawn = pictures.dawn != null ? pictures.dawn.Trim() : string.Empty;
+            var day = pictures.day != null ? pictures.day.Trim() : string.Empty;
+            var dusk = pictures.dusk != null ? pictures.dusk.Trim() : string.Empty;
+            var night = pictures.night != null ? pictures.night.Trim() : string.Empty;
+            if (dawn.Length == 0 && day.Length == 0 && dusk.Length == 0 && night.Length == 0)
+                return;
+            if (usesRoom)
+            {
+                problem("place '" + place.id + "' is the room, so it has no dayPictures");
+                return;
+            }
+
+            if (dawn.Length == 0 || day.Length == 0 || dusk.Length == 0 || night.Length == 0)
+            {
+                problem("place '" + place.id + "' dayPictures needs dawn, day, dusk and night");
+                return;
+            }
+
+            CheckDayPicture(place.id, "dawn", dawn, resourceExists, problem);
+            CheckDayPicture(place.id, "day", day, resourceExists, problem);
+            CheckDayPicture(place.id, "dusk", dusk, resourceExists, problem);
+            CheckDayPicture(place.id, "night", night, resourceExists, problem);
+        }
+
+        static void CheckDayPicture(string placeId, string part, string path, Func<string, bool> resourceExists, Action<string> problem)
+        {
+            if (resourceExists != null && !resourceExists(path))
+                problem("place '" + placeId + "' " + part + " '" + path + "' wasn't found");
+        }
+
+        static void CheckDoors(HomePackManifest m, Action<string> problem)
+        {
+            if (m.doors == null || m.doors.Length == 0)
+                return;
+
+            var placeIds = new HashSet<string>(StringComparer.Ordinal);
+            if (m.places != null)
+            {
+                foreach (var place in m.places)
+                {
+                    if (place != null && !string.IsNullOrWhiteSpace(place.id))
+                        placeIds.Add(place.id);
+                }
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < m.doors.Length; i++)
+            {
+                var door = m.doors[i];
+                var name = door == null || string.IsNullOrWhiteSpace(door.id) ? "door " + (i + 1) : "door '" + door.id + "'";
+                if (door == null || string.IsNullOrWhiteSpace(door.id))
+                {
+                    problem(name + " has no id");
+                    continue;
+                }
+
+                if (!IsId(door.id))
+                    problem(name + " id may only use lowercase letters, digits and dashes");
+                if (!seen.Add(door.id))
+                {
+                    problem(name + " is listed twice");
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(door.from))
+                    problem(name + " has no from");
+                else if (!placeIds.Contains(door.from))
+                    problem(name + " goes from '" + door.from + "', which isn't a place");
+
+                if (string.IsNullOrWhiteSpace(door.to))
+                    problem(name + " has no to");
+                else if (!placeIds.Contains(door.to))
+                    problem(name + " goes to '" + door.to + "', which isn't a place");
+                else if (door.from == door.to)
+                    problem(name + " starts and ends at '" + door.from + "'");
+
+                if (!HomeSpots.TryRect(door.fromSpot, out _))
+                    problem(name + " fromSpot should be x, y, width and height inside the picture (each from 0 to 1)");
+                if (!HomeSpots.TryRect(door.toSpot, out _))
+                    problem(name + " toSpot should be x, y, width and height inside the picture (each from 0 to 1)");
             }
         }
 
