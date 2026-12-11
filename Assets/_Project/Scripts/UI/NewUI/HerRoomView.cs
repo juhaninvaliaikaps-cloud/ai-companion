@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using AICompanion.Audio;
 using AICompanion.Core;
 using AICompanion.Memory;
 using AICompanion.NewUI.Wheel;
@@ -105,6 +106,8 @@ namespace AICompanion.NewUI
         float[] _depths;
         int[] _order;
         float _nextLight;
+        RoomDayPart _dayPart = RoomDayPart.Day;
+        RoomSun _yardSun;
         RectTransform _doorway;
         Image _doorwayImage;
         RectTransform _doorPanel;
@@ -187,6 +190,11 @@ namespace AICompanion.NewUI
         readonly Dictionary<string, RawImage> _pieceImages = new Dictionary<string, RawImage>(StringComparer.Ordinal);
         readonly Dictionary<string, RawImage> _giftImages = new Dictionary<string, RawImage>(StringComparer.Ordinal);
         readonly RoomDoor _door = new RoomDoor();
+
+        // JUH-300: places and doors from the pack that owns this room. The layer covers the room
+        // while the user is somewhere else; the room keeps running underneath.
+        HomeVisit _visit;
+        HerRoomPlaceLayer _places;
         OverlayWindow _overlay;
         HappiSettingsView _settingsView;
         HappiWheelHost _wheel;
@@ -225,7 +233,20 @@ namespace AICompanion.NewUI
                     return;
                 }
 
-                StartCoroutine(scene == "sit" ? TakeSitShots(shots) : scene == "invite" ? TakeInviteShots(shots) : scene == "bed" ? TakeBedShots(shots) : scene == "gift" || scene == "place" ? TakePlaceShots(shots) : scene == "memory" ? TakeMemoryShots(shots) : TakeShots(shots));
+                StartCoroutine(scene switch
+                {
+                    "sit" => TakeSitShots(shots),
+                    "invite" => TakeInviteShots(shots),
+                    "bed" => TakeBedShots(shots),
+                    "gift" or "place" => TakePlaceShots(shots),
+                    "memory" => TakeMemoryShots(shots),
+                    "yard-weather" => TakeYardWeatherShots(shots),
+                    "yard-path" => TakeYardPathShots(shots),
+                    "yard-roofs" => TakeYardRoofShots(shots),
+                    "yard-powder" => TakeYardPowderShots(shots),
+                    "yard-route" => TakeYardRouteShots(shots),
+                    _ => TakeShots(shots),
+                });
             }
         }
 
@@ -322,7 +343,7 @@ namespace AICompanion.NewUI
                 LoadWallpaper();
             }
 
-            _door.Open();
+            var doorMoved = _door.Open();
             _nextLight = 0f;
             HerRoomNow.IsOpen = true;
             if (!_holdFigures)
@@ -331,12 +352,18 @@ namespace AICompanion.NewUI
             var walk = GetComponent<IWalkRequest>();
             walk?.RequestStop();
             _canvas.gameObject.SetActive(true);
+            AmbienceManager.SetPlaceOn(gameObject, "main-room");
+            if (doorMoved)
+                AmbienceManager.PlayDoorOn(gameObject);
         }
 
         public void Close()
         {
             EndPlacing();
-            _door.Close();
+            var doorMoved = _door.Close();
+            AmbienceManager.SetPlaceOn(gameObject, string.Empty);
+            if (doorMoved)
+                AmbienceManager.PlayDoorOn(gameObject);
         }
 
         bool Build()
@@ -495,6 +522,10 @@ namespace AICompanion.NewUI
             _gifts.PlaceRequested = BeginPlacing;
             _placer = new HerRoomPlacer();
             _placer.Build(_content);
+
+            _places = new HerRoomPlaceLayer();
+            _places.Build(_content);
+            _places.DoorClicked = OnPlaceDoor;
 
             _canvas.gameObject.SetActive(false);
             _built = true;
@@ -672,6 +703,7 @@ namespace AICompanion.NewUI
             if (_poolMask != null)
                 Destroy(_poolMask);
             DisposeLit();
+            _places?.ReleaseYardWeather();
             _canvas = null;
             _poolMask = null;
             DestroyContactShadow();
@@ -786,6 +818,8 @@ namespace AICompanion.NewUI
 
             if (doorEvent == RoomDoorEvent.Closed)
             {
+                _visit?.Reset();
+                _places?.Hide();
                 _canvas.gameObject.SetActive(false);
                 ReleaseWallpaper();
                 HerRoomNow.Reset();
@@ -803,6 +837,7 @@ namespace AICompanion.NewUI
             {
                 PublishScene();
                 PlaceFigures();
+                SyncPlace(now, delta);
                 return;
             }
 
@@ -820,6 +855,7 @@ namespace AICompanion.NewUI
 
             if (!_bed.Busy)
                 ReadArrows();
+            _places?.TickYard(delta);
             _playerWalk.Tick(delta);
             _herWalk.Tick(delta);
 
@@ -836,6 +872,7 @@ namespace AICompanion.NewUI
                 ObserveMoments();
                 PublishScene();
                 PlaceFigures();
+                SyncPlace(now, delta);
                 return;
             }
 
@@ -880,6 +917,7 @@ namespace AICompanion.NewUI
             ObserveMoments();
             PublishScene();
             PlaceFigures();
+            SyncPlace(now, delta);
         }
 
         /// <summary>
@@ -980,6 +1018,7 @@ namespace AICompanion.NewUI
             var manual = settings != null ? settings.RoomLatitude : (float)RoomLatitude.DefaultLatitude;
             var geo = RoomLatitude.Resolve(mode, manual, out _);
             var sun = RoomDaylight.ForDate(now, geo.Latitude, geo.Longitude);
+            _yardSun = sun;
             var season = RoomSeasons.ForDate(now, geo.Latitude);
             if (!_seasonLoaded || season != _season)
             {
@@ -994,16 +1033,19 @@ namespace AICompanion.NewUI
             }
 
             var light = RoomClock.At(now, sun);
+            _dayPart = RoomClock.Part(now, sun);
             var hour = (float)now.TimeOfDay.TotalHours;
             var lit = LitOn;
             // JUH-259: in the lit look the tint is the ambient light under the lamp and the sun.
             var tint = lit ? RoomLitLights.Ambient(light, hour) : light.Tint;
             for (var i = 0; i < _tinted.Count; i++)
                 _tinted[i].color = tint;
+            _places?.Tint(PlaceTint());
             _sky.color = RoomLighting.SkyTint(light.Sky);
             _beam.Set(sun, hour, _layout);
             _fireOn = _hearthOverride ?? (season == RoomSeason.Winter && (hour >= 17f || hour < 6f));
             _fireplace?.Set(_fireOn);
+            AmbienceManager.SetConditionOn(gameObject, AmbienceManager.FireplaceCondition, _fireOn);
             UpdateHearth();
 
             if (lit)
@@ -1173,6 +1215,19 @@ namespace AICompanion.NewUI
             }
 
             PlaceShadow();
+            // JUH-300: she is drawn here only while the room is her place. He is drawn here only while it is shown.
+            // After PlaceShadow, which turns her shadow back on.
+            if (_visit != null && _visit.HerPlace != HomeVisit.RoomPlace(_visit.Pack))
+            {
+                _her.enabled = false;
+                if (_herShadow != null)
+                    _herShadow.enabled = false;
+                if (_herContactShadow != null)
+                    _herContactShadow.enabled = false;
+            }
+
+            if (_visit != null && !_visit.ShownIsRoom)
+                _player.enabled = false;
             PlaceBubble(side);
             if (_fireOn)
                 UpdateHearth();
@@ -1755,11 +1810,11 @@ namespace AICompanion.NewUI
                 return frame != null ? frame : fallback;
             }
 
-            public Texture2D Frame(bool walking, RoomFacing facing, float time)
+            public Texture2D Frame(bool walking, RoomFacing facing, float time, int? gaitFrame = null)
             {
                 var direction = (int)facing;
                 if (walking)
-                    return Walk[direction * 4 + RoomFrames.Walk(time)];
+                    return Walk[direction * 4 + (gaitFrame ?? RoomFrames.Walk(time))];
                 if (facing == RoomFacing.Down)
                     return Idle[RoomFrames.Idle(time)];
                 return Walk[direction * 4 + RoomFrames.StandFrame];
@@ -1777,13 +1832,136 @@ namespace AICompanion.NewUI
             var right = eventData.button == PointerEventData.InputButton.Right;
             if (!_door.IsOpen || (!left && !right))
                 return;
-            Vector2 local;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_content, eventData.position, eventData.pressEventCamera, out local))
+            Vector2 point;
+            if (!PicturePoint(_content, eventData, out point))
                 return;
-            var r = _content.rect;
-            var point = new Vector2((local.x - r.xMin) / r.width, 1f - (local.y - r.yMin) / r.height);
+            // JUH-300: a left click on a door leaves this room. Placing and the bed keep the click.
+            if (left && !_placing.Active && (_bed == null || !_bed.Busy) && TryLeave(point))
+                return;
 
             UseFloorPoint(point, right);
+        }
+
+        static bool PicturePoint(RectTransform rect, PointerEventData eventData, out Vector2 point)
+        {
+            point = default;
+            Vector2 local;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, eventData.position, eventData.pressEventCamera, out local))
+                return false;
+            var r = rect.rect;
+            if (r.width <= 0f || r.height <= 0f)
+                return false;
+            point = new Vector2((local.x - r.xMin) / r.width, 1f - (local.y - r.yMin) / r.height);
+            return true;
+        }
+
+        void EnsureVisit()
+        {
+            if (_visit != null)
+                return;
+            var keeper = GetComponent<HomeKeeper>();
+            if (keeper == null)
+                return;
+            _visit = HomeVisit.Begin(HomeVisit.PackForRoom(keeper.Packs, RoomArt + "room_shell"));
+        }
+
+        /// <summary>Moves the user through the door under this point. False when the point is not a door.</summary>
+        bool TryLeave(Vector2 point)
+        {
+            EnsureVisit();
+            if (_visit == null || !_visit.ShownIsRoom)
+                return false;
+            var door = _visit.DoorAt(_visit.UserPlace, point);
+            if (door == null || !_visit.MoveUser(door.id))
+                return false;
+            Arrive(door.id);
+            return true;
+        }
+
+        void OnPlaceDoor(string doorId)
+        {
+            if (_visit == null || !_visit.MoveUser(doorId))
+                return;
+            Arrive(doorId);
+        }
+
+        /// <summary>The shown place just changed. The room place puts him by the door he came through; any other place covers the room.</summary>
+        void Arrive(string doorId)
+        {
+            Debug.Log("Her room: place " + _visit.UserPlace + " (door " + doorId + ").");
+            // JUH-303: the yard has its own sounds. The old place fades out and the new one fades in.
+            AmbienceManager.SetPlaceOn(gameObject, HomeAmbience.For(_visit));
+            if (_visit.ShownIsRoom)
+            {
+                _places?.Hide();
+                var point = _layout.PointOf(_layout.PlayerEntry);
+                Rect spot;
+                var door = _visit.Find(doorId);
+                if (door != null && HomeVisit.TrySpot(door, _visit.UserPlace, out spot))
+                    point = spot.center;
+                var tile = _layout.NearestFree(point);
+                _playerUse.Cancel();
+                _bedOfferPending = false;
+                if (_bed != null)
+                    _bed.SetOffer(false);
+                var center = _layout.PointOf(_layout.Columns * 0.5f, _layout.Rows * 0.5f);
+                _playerWalk.Place(tile, FacingToward(_layout.FeetOf(tile.X, tile.Y), center));
+                return;
+            }
+
+            // He has left the room, so the walk he was on stops where it was. She keeps her routine.
+            _playerUse.Cancel();
+            _bedOfferPending = false;
+            if (_bed != null)
+                _bed.SetOffer(false);
+            _playerWalk.Place(_playerWalk.Tile, _playerWalk.Facing);
+            _places?.Show(_visit, PlaceTint(), _playerArt.Idle[0], _herArt.Idle[0], _content.rect.height * FigureFrame,
+                ShownPicture());
+        }
+
+        void SyncPlace(DateTime now, float delta)
+        {
+            if (_places == null || !_places.Active)
+                return;
+            _places.Refresh(PlaceTint(), _content.rect.height * FigureFrame, ShownPicture());
+            if (!_places.WalkingYardShown)
+                return;
+
+            var time = Time.unscaledTime;
+            var hour = (float)now.TimeOfDay.TotalHours;
+            var storm = HomeNow.ActiveEvent == "snowstorm";
+            _places.AnimateYard(_places.PreviewYardHour(hour), _yardSun, time, delta, storm, _places.PreviewYardGust);
+            AmbienceManager.SetYardPerspectiveOn(gameObject, _places.YardFeet, _places.YardGust);
+            _places.SetYardPlayerFrame(_playerArt.Frame(_places.YardWalking, _places.YardFacing, time, _places.YardGaitFrame));
+        }
+
+        /// <summary>The shown place's picture. The adult one only while the 18+ gate is open and the pack names it. A place with day pictures uses the solar part from the last <see cref="Light"/>.</summary>
+        string ShownPicture()
+        {
+            if (_visit == null)
+                return string.Empty;
+            return HomeVisit.Picture(_visit.Place(_visit.UserPlace), IntimateExpressions.Active, _dayPart);
+        }
+
+        /// <summary>
+        /// The cabin tint, except for a place whose pictures already include the time of day.
+        /// Those stay white so the clock does not darken them a second time.
+        /// </summary>
+        Color PlaceTint()
+        {
+            if (_visit == null || _visit.ShownIsRoom)
+                return _shell.color;
+            var place = _visit.Place(_visit.UserPlace);
+            return HomeVisit.KeepsOwnLight(place, IntimateExpressions.Active) ? Color.white : _shell.color;
+        }
+
+        static RoomFacing FacingToward(Vector2 from, Vector2 to)
+        {
+            var dx = to.x - from.x;
+            var dy = to.y - from.y;
+            if (Mathf.Abs(dx) > Mathf.Abs(dy))
+                return dx >= 0f ? RoomFacing.Right : RoomFacing.Left;
+            return dy >= 0f ? RoomFacing.Down : RoomFacing.Up;
         }
 
         bool HappiHasHearth()
@@ -1872,7 +2050,21 @@ namespace AICompanion.NewUI
 
         void ReadArrows()
         {
-            if (_playerWalk.Walking || !CanTakeKeys())
+            if (!CanTakeKeys())
+                return;
+            if (_places != null && _places.Active)
+            {
+                if (Input.GetKey(KeyCode.LeftArrow))
+                    _places.StepYard(RoomFacing.Left);
+                else if (Input.GetKey(KeyCode.RightArrow))
+                    _places.StepYard(RoomFacing.Right);
+                else if (Input.GetKey(KeyCode.UpArrow))
+                    _places.StepYard(RoomFacing.Up);
+                else if (Input.GetKey(KeyCode.DownArrow))
+                    _places.StepYard(RoomFacing.Down);
+                return;
+            }
+            if (_playerWalk.Walking)
                 return;
             if (_playerUse.Doing != RoomActivity.None && (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.RightArrow)
                     || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.DownArrow)))
@@ -1926,6 +2118,7 @@ namespace AICompanion.NewUI
             if (_poolMask != null)
                 Destroy(_poolMask);
             DisposeLit();
+            _places?.ReleaseYardWeather();
             if (_canvas != null)
                 Destroy(_canvas.gameObject);
         }
@@ -1994,6 +2187,225 @@ namespace AICompanion.NewUI
         /// room window at 8:00, 12:30, 18:00 and 21:30 with the old layers and the new lit look.
         /// The saved lighting switch isn't changed.
         /// </summary>
+        // Attach already requires a separate QA data folder for scene captures.
+        IEnumerator EnterYardForCapture(string folder)
+        {
+            Directory.CreateDirectory(folder);
+            yield return new WaitForSecondsRealtime(4f);
+            GetComponent<SetupWizard>()?.Hide();
+            _hourOverride = SceneHour(12f);
+            Open();
+            var deadline = Time.unscaledTime + 10f;
+            while (_built && !_door.IsOpen && Time.unscaledTime < deadline)
+                yield return null;
+
+            EnsureVisit();
+            OnPlaceDoor("cabin-door");
+            if (_places == null || !_places.WalkingYardShown)
+            {
+                Debug.LogError("Yard capture could not enter the walking yard.");
+                Application.Quit(1);
+            }
+        }
+
+        // Start at the real cabin door, stop with the dock in view, then capture fixed-camera
+        // reference frames and moving frames.
+        IEnumerator TakeYardWeatherShots(string folder)
+        {
+            yield return EnterYardForCapture(folder);
+            if (_places == null || !_places.WalkingYardShown)
+                yield break;
+
+            yield return WalkToYardCapture(new Vector2(0.29f, 0.43f));
+            yield return CaptureYardStill(folder, "dock");
+
+            _places.SetYardCapture(true, true, 0f);
+            yield return CaptureYardMotion(folder, "yard-breeze", 18);
+            _places.SetYardCapture(true, true);
+            yield return CaptureYardMotion(folder, "yard-motion", 26);
+
+            yield return WalkToYardCapture(new Vector2(0.70f, 0.72f));
+            yield return CaptureYardStill(folder, "woodshed");
+            Application.Quit();
+        }
+
+        IEnumerator TakeYardRoofShots(string folder)
+        {
+            yield return EnterYardForCapture(folder);
+            if (_places == null || !_places.WalkingYardShown)
+                yield break;
+
+            yield return WalkToYardCapture(new Vector2(498f / YardWalk.TileWidth, 692f / YardWalk.TileHeight));
+            _places.SetYardCapture(false, true);
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "roof-reference.png"));
+
+            _places.SetYardCapture(true, true, 0f);
+            yield return CaptureYardMotion(folder, "roof-breeze", 22);
+            _places.SetYardCapture(true, true);
+            yield return CaptureYardMotion(folder, "roof-gust", 32);
+            Application.Quit();
+        }
+
+        IEnumerator TakeYardPowderShots(string folder)
+        {
+            yield return EnterYardForCapture(folder);
+            if (_places == null || !_places.WalkingYardShown)
+                yield break;
+
+            yield return CaptureYardPowderAt(folder, "shore", new Vector2(0.23f, 0.398f));
+            yield return CaptureYardPowderAt(folder, "yard", new Vector2(0.50f, 0.68f));
+            yield return CaptureYardPowderAt(folder, "grove", new Vector2(0.62f, 0.331f));
+            yield return CaptureYardPowderAt(folder, "spruce", new Vector2(0.15f, 0.79f));
+            Application.Quit();
+        }
+
+        IEnumerator CaptureYardPowderAt(string folder, string name, Vector2 position)
+        {
+            yield return WalkToYardCapture(position);
+            _places.SetYardCapture(false, true);
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, name + "-still.png"));
+
+            _places.SetYardCapture(true, true, 0f);
+            yield return CaptureYardMotion(folder, name + "-breeze", 30, 0.066f);
+            _places.SetYardCapture(true, true);
+            yield return CaptureYardMotion(folder, name + "-gust", 40, 0.066f);
+        }
+
+        IEnumerator TakeYardRouteShots(string folder)
+        {
+            yield return EnterYardForCapture(folder);
+            if (_places == null || !_places.WalkingYardShown)
+                yield break;
+
+            var recorder = gameObject.AddComponent<YardRouteMix>();
+            var recording = recorder.Begin(Path.Combine(folder, "yard-route.wav"));
+            var initial = _places.YardStepsPlayed;
+            yield return new WaitForSecondsRealtime(1.0f);
+            var silentAtRest = _places.YardStepsPlayed == initial;
+            var ambience = GetComponent<AmbienceManager>();
+            var west = ambience != null && ambience.PlayYardEmitterForCapture(YardSpatialAudio.Emitter.WestGrove);
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "cabin-yard-exit.png"));
+
+            yield return WalkToYardCapture(new Vector2(444f / YardWalk.TileWidth, 692.4f / YardWalk.TileHeight));
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "cabin-to-sauna.png"));
+            _holdFigures = false;
+            var started = _places.WalkYardDoorForCapture("dressing-door");
+            var deadline = Time.unscaledTime + 20f;
+            while (started && _places.WalkingYardShown && Time.unscaledTime < deadline)
+                yield return null;
+
+            var saunaSteps = _places.YardStepsPlayed - initial;
+            var reachedSauna = _visit.UserPlace == "dressing-room";
+            if (!reachedSauna || saunaSteps == 0)
+            {
+                recorder.Finish();
+                Debug.LogError("Yard route did not reach the sauna with audible foot contacts.");
+                Application.Quit(1);
+                yield break;
+            }
+
+            OnPlaceDoor("sauna-door");
+            var insideSauna = _visit.UserPlace == "sauna";
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "inside-sauna.png"));
+            yield return new WaitForSecondsRealtime(0.65f);
+            var silentInside = _places.YardStepsPlayed - initial == saunaSteps;
+            OnPlaceDoor("sauna-door");
+            OnPlaceDoor("dressing-door");
+            if (!_places.WalkingYardShown)
+            {
+                recorder.Finish();
+                Debug.LogError("Yard route could not return outdoors from the sauna.");
+                Application.Quit(1);
+                yield break;
+            }
+
+            yield return WalkToYardCapture(new Vector2(0.23f, 0.398f));
+            var reachedDock = Vector2.Distance(_places.YardFeet, new Vector2(0.23f, 0.398f)) < 0.04f;
+            var dockSteps = _places.YardStepsPlayed - initial - saunaSteps;
+            var east = ambience != null && ambience.PlayYardEmitterForCapture(YardSpatialAudio.Emitter.EastGrove);
+            yield return new WaitForSecondsRealtime(1.25f);
+            var lake = ambience != null && ambience.PlayYardEmitterForCapture(YardSpatialAudio.Emitter.Lake);
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "dock.png"));
+            yield return new WaitForSecondsRealtime(2.0f);
+            var samples = recorder.Finish();
+            var pass = insideSauna && reachedDock && silentAtRest && silentInside && dockSteps > 0
+                && west && east && lake && recording && samples > 0;
+            Debug.Log($"Yard route: sauna steps {saunaSteps}, dock steps {dockSteps}, idle quiet {silentAtRest}, indoor quiet {silentInside}, dock reached {reachedDock}, mix samples {samples}.");
+            if (!pass)
+                Debug.LogError("Yard route did not pass all movement and audio checks.");
+            Application.Quit(pass ? 0 : 1);
+        }
+
+        IEnumerator TakeYardPathShots(string folder)
+        {
+            yield return EnterYardForCapture(folder);
+            if (_places == null || !_places.WalkingYardShown)
+                yield break;
+
+            yield return WalkToYardCapture(new Vector2(444f / YardWalk.TileWidth, 692.4f / YardWalk.TileHeight));
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "cabin-to-sauna-path.png"));
+
+            _holdFigures = false;
+            var started = _places.WalkYardDoorForCapture("dressing-door");
+            var deadline = Time.unscaledTime + 20f;
+            while (started && _places.WalkingYardShown && Time.unscaledTime < deadline)
+                yield return null;
+            if (_visit.UserPlace != "dressing-room")
+            {
+                Debug.LogError("Yard path capture did not reach the sauna dressing room.");
+                Application.Quit(1);
+                yield break;
+            }
+
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "sauna-dressing-room-arrival.png"));
+            Application.Quit();
+        }
+
+        IEnumerator CaptureYardMotion(string folder, string name, int frames, float interval = 0.12f)
+        {
+            yield return new WaitForSecondsRealtime(1.7f);
+            for (var i = 0; i < frames; i++)
+            {
+                yield return new WaitForEndOfFrame();
+                SaveShot(Path.Combine(folder, $"{name}-{i:00}.png"));
+                yield return new WaitForSecondsRealtime(interval);
+            }
+        }
+
+        IEnumerator WalkToYardCapture(Vector2 point)
+        {
+            _holdFigures = false;
+            _places.WalkYardForCapture(point);
+            var deadline = Time.unscaledTime + 20f;
+            while (_places.YardWalking && Time.unscaledTime < deadline)
+                yield return null;
+            _holdFigures = true;
+            Debug.Log($"Yard capture: feet {_places.YardFeet:F4}, camera {_places.YardCaptureCamera:F4}, frame {_frameRect:F2}, content {_content.rect:F2}.");
+        }
+
+        IEnumerator CaptureYardStill(string folder, string name)
+        {
+            _places.SetYardCapture(false, false);
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, name + "-reference.png"));
+
+            _places.SetYardCapture(false, true);
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, name + "-detail.png"));
+        }
+
         IEnumerator TakeShots(string folder)
         {
             Directory.CreateDirectory(folder);

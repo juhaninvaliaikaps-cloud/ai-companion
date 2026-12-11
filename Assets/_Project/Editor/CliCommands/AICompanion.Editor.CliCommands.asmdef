@@ -3,6 +3,7 @@
     "rootNamespace": "Unity.Pipeline.Commands",
     "references": [
         "Unity.Pipeline",
+        "Unity.Pipeline.Attributes",
         "UnityEditor.TestRunner"
     ],
     "includePlatforms": [
