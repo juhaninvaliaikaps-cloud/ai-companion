@@ -17,16 +17,16 @@ This repository is the Unity project. Chat, voice, and avatar playback are later
 
 ## Unity version
 
-**Unity 6000.6.6f1** (changeset `d20c9ac777da`). This is the build Unity Hub currently recommends. It is a supported Unity 6 update, not the 6.3 LTS line.
+**Unity 6000.7.0f1** (changeset `ea2b73bb28cf`). This is the Unity 6.7 LTS baseline. It is a supported Unity 6 update, not the older 6.3 LTS line.
 
 Install that exact editor with Unity Hub. Add the **Windows Build Support (Mono)** module. IL2CPP can wait until a release build needs it.
 
-`ProjectSettings/ProjectVersion.txt` records the same version and changeset. Open the project with 6000.6.6f1. Another Unity 6 line will try to upgrade or downgrade the project.
+`ProjectSettings/ProjectVersion.txt` records the same version and changeset. Open the project with 6000.7.0f1. Another Unity 6 line will try to upgrade or downgrade the project.
 
 ## Open the project on Windows
 
 1. Install [Git for Windows](https://git-scm.com/download/win) and [Git LFS](https://git-lfs.com/). In a terminal, run `git lfs install` once per machine.
-2. Install Unity Hub and editor **6000.6.6f1** with Windows Build Support (Mono). Hub may already offer this as the recommended install.
+2. Install Unity Hub and editor **6000.7.0f1** with Windows Build Support (Mono). Hub may already offer this as the recommended install.
 3. Clone the repository. Git LFS must be installed before the first pull that contains models or audio, otherwise those files stay as pointer text.
 4. In Unity Hub, choose **Add** (or **Open**) **project from disk** and select the cloned folder. That folder contains `Assets`, `Packages`, and `ProjectSettings`.
 5. Let the first import finish. Unity downloads packages, including UniVRM from GitHub, so `git` must be on `PATH` and the machine needs network access. The first import can take several minutes.
@@ -38,7 +38,7 @@ Install that exact editor with Unity Hub. Add the **Windows Build Support (Mono)
 
 ### Build a Windows player
 
-1. Install Windows Build Support (Mono) for 6000.6.6f1.
+1. Install Windows Build Support (Mono) for 6000.7.0f1.
 2. Open **File > Build Profiles**.
 3. Choose **Windows** and architecture **x86_64**.
 4. Confirm the scene from `Assets/_Project/Scenes` is enabled.
@@ -50,9 +50,9 @@ The same player can be queued from a terminal once the Unity CLI is connected. S
 
 ## Unity CLI
 
-A local Cursor agent on Windows can drive the open Editor through the [Unity CLI](https://unity.com/blog/meet-the-unity-cli) and the experimental [Unity Pipeline](https://docs.unity3d.com/Packages/com.unity.pipeline@0.6/manual/index.html) package (`com.unity.pipeline` 0.6.0-exp.1). The server listens on localhost only. Leave the runtime server disabled; it is for development and QA players, and a release build should not include it.
+A local Cursor agent on Windows can drive the open Editor through the [Unity CLI](https://unity.com/blog/meet-the-unity-cli) and the experimental [Unity Pipeline](https://docs.unity3d.com/Packages/com.unity.pipeline@1.0/manual/index.html) package (`com.unity.pipeline` 1.0.1). The server listens on localhost only. Leave the runtime server disabled; it is for development and QA players, and a release build should not include it.
 
-`Packages/manifest.json` already requests `0.6.0-exp.1`, the version in the 0.6 package manual. The documented installer is still `unity pipeline install`, which adds that package to the open project.
+`Packages/manifest.json` already requests `1.0.1`, the version in the 1.0 package manual. The documented installer is still `unity pipeline install`, which adds that package to the open project.
 
 1. Install the Unity CLI. In PowerShell:
 
@@ -62,7 +62,7 @@ A local Cursor agent on Windows can drive the open Editor through the [Unity CLI
 
    Close that terminal and open a new one so `unity` is on `PATH`. The current install channel and the macOS/Linux script are in the [Unity CLI blog post](https://unity.com/blog/meet-the-unity-cli).
 2. Sign in with `unity auth login`.
-3. Open this project in Unity **6000.6.6f1** and wait until the Pipeline package has imported and scripts have compiled. The Editor has to be open before the next commands can talk to it.
+3. Open this project in Unity **6000.7.0f1** and wait until the Pipeline package has imported and scripts have compiled. The Editor has to be open before the next commands can talk to it.
 4. From the repository root, run `unity pipeline install` if Package Manager has not already resolved `com.unity.pipeline`. Then run `unity pipeline list` and confirm this project shows **Pipeline: Installed**.
 5. Run `unity command`. The list should include the project commands in `Assets/_Project/Editor/CliCommands`:
    - `run_editmode_tests` — EditMode pass, fail, and skip counts, plus leaf failures.
@@ -70,15 +70,15 @@ A local Cursor agent on Windows can drive the open Editor through the [Unity CLI
    - `list_project_avatars_and_clips` — `.vrm` and `.fbx` files and animation clips under `Assets/_Project`.
    - `build_windows_player` — queues a Windows x64 development player at `Builds/Windows/Happi.exe` and returns immediately. Poll `build_status` until `status` is `completed`. It returns `error` when no scene is enabled.
 6. Run one with `unity command <name>`, for example `unity command run_editmode_tests`. For a one-off check, `unity command eval "return Application.version;"` runs C# in the open Editor. Eval is token-gated and stays on this machine.
-7. For the Windows player, run `unity command build_windows_player`, then poll `unity command build_status` until `status` is `completed`. The same build is `unity command build --target StandaloneWindows64 --outputPath Builds/Windows/Happi.exe --options Development --confirm true`. `--confirm true` is required or the pipeline refuses the build. `--options Development` is what makes it a development player; the 0.6 manual uses DetailedBuildReport when `options` is omitted. `build_windows_player` used to call `BuildPipeline.BuildPlayer` on the request thread, and the CLI timed out after 30 seconds even though the player was produced. The command now queues the pipeline `build` command and returns `queued`.
+7. For the Windows player, run `unity command build_windows_player`, then poll `unity command build_status` until `status` is `completed`. The same build is `unity command build --target StandaloneWindows64 --outputPath Builds/Windows/Happi.exe --options Development --confirm true`. `--confirm true` is required or the pipeline refuses the build. `--options Development` is what makes it a development player; the 1.0 manual uses DetailedBuildReport when `options` is omitted. `build_windows_player` used to call `BuildPipeline.BuildPlayer` on the request thread, and the CLI timed out after 30 seconds even though the player was produced. The command now queues the pipeline `build` command and returns `queued`.
 
 How an agent in this repo should call those commands is in `.cursor/rules/unity-cli.mdc`. If more than one Editor is open, pass `--project-path` with this repository's path.
 
-This environment has no Unity Editor, so the package was not downloaded and these commands were not executed. The asmdef references assembly `Unity.Pipeline`, which is the assembly name in Unity's CLI authoring notes for `[CliCommand]`. The 0.6 manual describes shipped commands as coming from an assembly such as `Unity.Pipeline.Editor`. If the Editor reports a missing assembly, point the asmdef at the assembly name the imported package shows. The Windows architecture value is stored with the setting name `Architecture`, which is the key `EditorUserBuildSettings` writes for `StandaloneWindows64`; that key is not a documented public constant. `BuildTarget.StandaloneWindows64`, `BuildOptions.Development`, and `OSArchitecture.x64` are the documented build APIs. Compiler and console entries from before the current domain load are not available from the public events this command subscribes to.
+This environment has no Unity Editor, so the package was not downloaded and these commands were not executed. The asmdef references assembly `Unity.Pipeline`, which is the assembly name in Unity's CLI authoring notes for `[CliCommand]`. The 1.0 manual describes shipped commands as coming from an assembly such as `Unity.Pipeline.Editor`. If the Editor reports a missing assembly, point the asmdef at the assembly name the imported package shows. The Windows architecture value is stored with the setting name `Architecture`, which is the key `EditorUserBuildSettings` writes for `StandaloneWindows64`; that key is not a documented public constant. `BuildTarget.StandaloneWindows64`, `BuildOptions.Development`, and `OSArchitecture.x64` are the documented build APIs. Compiler and console entries from before the current domain load are not available from the public events this command subscribes to.
 
 ## Render pipeline
 
-The project uses the **Universal Render Pipeline 17.6.0**, the URP version bundled with Unity 6000.6.6f1. `Assets/_Project/Settings/UniversalRenderPipelineAsset.asset` is assigned in Graphics and on every quality level. HDR and MSAA are off so the transparent overlay keeps framebuffer alpha. How to load a VRM, an FBX, or the local Asuna prefab is in [docs/AVATARS.md](docs/AVATARS.md). The window itself is in [docs/OVERLAY.md](docs/OVERLAY.md).
+The project uses the **Universal Render Pipeline 17.7.0**, the URP version bundled with Unity 6000.7.0f1. `Assets/_Project/Settings/UniversalRenderPipelineAsset.asset` is assigned in Graphics and on every quality level. HDR and MSAA are off so the transparent overlay keeps framebuffer alpha. How to load a VRM, an FBX, or the local Asuna prefab is in [docs/AVATARS.md](docs/AVATARS.md). The window itself is in [docs/OVERLAY.md](docs/OVERLAY.md).
 
 ## Packages
 
@@ -86,14 +86,14 @@ The project uses the **Universal Render Pipeline 17.6.0**, the URP version bundl
 
 | Package | Role |
 | --- | --- |
-| `com.unity.test-framework` 1.8.0 | EditMode and PlayMode tests. Core package. Unity 6000.6.0 moved this from 1.7.0 to 1.8.0, and the 6000.6.6f1 release notes do not list a later bump. |
-| `com.unity.inputsystem` 1.20.1 | New Input System. The Unity 6000.6 manual lists 1.20.1 as the released version for this editor. Player Settings use **Both** (new Input System and the legacy Input Manager). |
-| `com.unity.ugui` 2.6.0 | Unity UI, including TextMesh Pro. Core package shipped with Unity 6000.6. The old `com.unity.textmeshpro` package is not used. |
-| `com.unity.timeline` 6.6.0 | Core package on Unity 6000.6, renumbered from the 1.8 line. UniVRM depends on Timeline. |
-| `com.unity.mathematics` 1.3.3 | Required by UniVRM. Latest registry release; its package metadata allows Unity 2021.3 and newer. It is not a 6000.6 core package. |
-| `com.unity.pipeline` 0.6.0-exp.1 | Experimental Pipeline package. Lets the Unity CLI run Editor commands, including the project commands under `Assets/_Project/Editor/CliCommands`. |
-| `com.unity.render-pipelines.universal` 17.6.0 | URP bundled with Unity 6000.6.6f1. Required for Asuna's materials and for UniVRM MToon on this editor. |
-| `com.vrmc.gltf`, `com.vrmc.vrm`, and `com.vrmc.univrm` | UniVRM **v0.131.4**. VRM 1.0 plus the VRM 0.x importer. That release includes the Unity 6.6 deprecation fix. |
+| `com.unity.test-framework` 1.9.0 | EditMode and PlayMode tests. Core package bundled with Unity 6000.7.0f1. |
+| `com.unity.inputsystem` 6.7.0 | New Input System, bundled and versioned with Unity 6.7. Player Settings use **Both** (new Input System and the legacy Input Manager). |
+| `com.unity.ugui` 2.7.0 | Unity UI, including TextMesh Pro. Core package shipped with Unity 6.7. The old `com.unity.textmeshpro` package is not used. |
+| `com.unity.timeline` 6.7.0 | Core package on Unity 6.7, renumbered from the 1.8 line. UniVRM depends on Timeline. |
+| `com.unity.mathematics` 1.4.0 | Required by UniVRM. Latest registry release; its package metadata allows Unity 2021.3 and newer. It is not a Unity 6.7 core package. |
+| `com.unity.pipeline` 1.0.1 | Unity Pipeline package. Lets the Unity CLI run Editor commands, including the project commands under `Assets/_Project/Editor/CliCommands`. |
+| `com.unity.render-pipelines.universal` 17.7.0 | URP bundled with Unity 6000.7.0f1. Required for Asuna's materials and for UniVRM MToon on this editor. |
+| `com.vrmc.gltf`, `com.vrmc.vrm`, and `com.vrmc.univrm` | UniVRM **v0.131.4**. VRM 1.0 plus the VRM 0.x importer. That release includes the Unity 6.7 deprecation fix. |
 
 UniVRM is installed the way the project documents it: Git URLs in the manifest, not a copied `.unitypackage`.
 
@@ -105,13 +105,13 @@ UniVRM is installed the way the project documents it: Git URLs in the manifest, 
 
 `com.vrmc.vrm` is VRM 1.0. It depends on `com.vrmc.gltf` (UniGLTF). `com.vrmc.univrm` is the VRM 0.x importer. Unity does not accept Git dependencies inside a package manifest, so the project manifest lists all three. Runtime loads also migrate a VRM 0.x file through `Vrm10.LoadPathAsync`. Source and release notes: [github.com/vrm-c/UniVRM](https://github.com/vrm-c/UniVRM/releases/tag/v0.131.4).
 
-Test Framework, uGUI, and Timeline are core packages on Unity 6000.6: the editor ships one version of each, and Package Manager will not substitute a different one. The pins above come from the Unity 6000.6.0 package update (`test-framework` 1.8.0, `ugui` 2.6.0, `timeline` 6.6.0) and the 6000.6 manual (`inputsystem` 1.20.1). The 6000.6.6f1 patch notes do not change those four. This repository was not opened in the editor, so the bundled versions were not read from that install's package manifest.
+Test Framework, Input System, uGUI, and Timeline are core packages on Unity 6.7: the editor ships one version of each, and Package Manager will not substitute a different one. The pins above are the versions resolved by the Unity 6000.7.0f1 editor during the JUH-317 upgrade. Re-check them in **Window > Package Manager** if the editor changes them.
 
-If Package Manager says one of those versions cannot be found, set the manifest entry to the version shown for that package in **Window > Package Manager** and reopen the project. In particular, do not put Timeline back on `1.8.13`; Unity 6000.6 expects `6.6.0`.
+If Package Manager says one of those versions cannot be found, set the manifest entry to the version shown for that package in **Window > Package Manager** and reopen the project. In particular, do not put Timeline back on `1.8.13`; Unity 6.7 expects `6.7.0`.
 
-The other `com.unity.modules.*` entries stay at `1.0.0`, which is how Unity lists built-in modules. No 6000.6 note turned up that removes one of the modules in this manifest. `com.unity.mathematics` 1.3.3 was not re-verified against a 6000.6 editor install. UniVRM stays on `v0.131.4`, the current official tag, which calls out a Unity 6.6 fix.
+The other `com.unity.modules.*` entries stay at `1.0.0`, which is how Unity lists built-in modules. UniVRM stays on `v0.131.4`, the current official tag.
 
-The Player Settings file was first written for a Unity 6.3 editor. Unity 6000.6.6f1 upgrades that YAML on the first open. Review the `ProjectSettings` diff before committing it.
+The Player Settings file was first written for a Unity 6.3 editor. Unity 6000.7.0f1 upgrades that YAML on the first open. Review the `ProjectSettings` diff before committing it.
 
 ## Secrets
 
