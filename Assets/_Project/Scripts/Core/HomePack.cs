@@ -95,6 +95,9 @@ namespace AICompanion.Core
         /// have their light. Empty means <see cref="art"/> is used and the clock tint applies.
         /// </summary>
         public HomeDayPictures dayPictures;
+
+        // The bundled Lapland yard uses four tiles and a following camera.
+        public bool walkableYard;
     }
 
     /// <summary>Four pictures of one place, one for each part of the day. Paths are Resources paths without the extension.</summary>
