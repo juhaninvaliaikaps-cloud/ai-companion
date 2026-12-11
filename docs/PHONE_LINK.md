@@ -30,7 +30,7 @@ prompt appears on first use rather than at every launch.
 
 ## Why TCP and AES-CBC/HMAC, not TLS
 
-A Unity 6.6 Windows probe found:
+A Unity 6.7 Windows probe found:
 
 - `TcpListener` works.
 - `AesGcm` is present but throws `PlatformNotSupportedException`.

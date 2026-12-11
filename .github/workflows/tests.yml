@@ -64,9 +64,9 @@ jobs:
           # The player build job caches a Windows Library. Restoring that into this Linux
           # container made Unity convert it and the process was killed (exit 137, out of
           # memory), so the test cache gets its own key prefix.
-          key: Library-tests-6000.6.6f1-${{ hashFiles('Packages/manifest.json', 'Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}
+          key: Library-tests-6000.7.0f1-${{ hashFiles('Packages/manifest.json', 'Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}
           restore-keys: |
-            Library-tests-6000.6.6f1-
+            Library-tests-6000.7.0f1-
 
       - name: Run Unity tests
         if: steps.license.outputs.skip != 'true'
@@ -79,7 +79,7 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           # Unity 6 Personal on an ephemeral runner. game-ci/cli v0.1.63+
-          # (measured on 6000.6) activates from the account. A .ulf is bound
+          # (measured on 6000.7) activates from the account. A .ulf is bound
           # to the machine that created it, so UNITY_LICENSE is not passed.
           GAME_CI_UNITY_LICENSING_METHOD: personal
           # unity-test-runner v4.4.0 turns coverageEnabled: false into
@@ -92,8 +92,8 @@ jobs:
           # if the pin is removed.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          unityVersion: 6000.6.6f1
-          customImage: unityci/editor:ubuntu-6000.6.6f1-base-3
+          unityVersion: 6000.7.0f1
+          customImage: unityci/editor:ubuntu-6000.7.0f1-base-4.0.0
           # playmode, then editmode, in this container, after one activation.
           # The action returns the Personal seat when the step ends.
           # PlayMode produced no results file inside the container (no display), which made
@@ -125,8 +125,8 @@ jobs:
           GAME_CI_COVERAGE_ENABLED: "false"
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          unityVersion: 6000.6.6f1
-          customImage: unityci/editor:ubuntu-6000.6.6f1-base-3
+          unityVersion: 6000.7.0f1
+          customImage: unityci/editor:ubuntu-6000.7.0f1-base-4.0.0
           testMode: ${{ inputs.testMode || 'editmode' }}
           customParameters: '-nographics'
           cliVersion: v0.1.72
@@ -190,8 +190,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           targetPlatform: StandaloneWindows64
-          unityVersion: 6000.6.6f1
-          customImage: unityci/editor:ubuntu-6000.6.6f1-windows-mono-3
+          unityVersion: 6000.7.0f1
+          customImage: unityci/editor:ubuntu-6000.7.0f1-windows-mono-4.0.0
           cliVersion: v0.1.72
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           versioning: None

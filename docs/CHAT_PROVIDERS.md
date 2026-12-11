@@ -39,7 +39,7 @@ The value is not written to the Console, to exception text, or to the chat reply
 
 ### In the Unity editor
 
-1. Open this project in Unity 6000.6.6f1.
+1. Open this project in Unity 6000.7.0f1.
 2. **AI Companion > Set xAI API Key**. Paste the key and choose **Save**. The window shows the file path. The field clears after a save.
 3. Or set `XAI_API_KEY` in the environment before you start the editor. Restart the editor after changing it.
 

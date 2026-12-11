@@ -112,7 +112,7 @@ This session is a Linux VM. It cannot call Windows Graphics Capture, and it cann
 
 ## Try it on your PC
 
-Unity **6000.6.6f1**. Close the Editor before a batch run so it does not fight a second process. `AvatarSelection.asset` is local (avatar path and ground offset). Put it back after Unity exits so a batch import does not leave your machine’s copy in a commit.
+Unity **6000.7.0f1**. Close the Editor before a batch run so it does not fight a second process. `AvatarSelection.asset` is local (avatar path and ground offset). Put it back after Unity exits so a batch import does not leave your machine’s copy in a commit.
 
 ```powershell
 $root = "C:\path\to\ai-companion"
@@ -121,7 +121,7 @@ $backup = Join-Path $env:TEMP "AvatarSelection.asset.bak"
 Copy-Item $avatar $backup -Force
 Copy-Item "$avatar.meta" "$backup.meta" -Force
 
-& "E:\Unity Editor\6000.6.6f1\Editor\Unity.exe" -batchmode -nographics `
+& "E:\Unity Editor\6000.7.0f1\Editor\Unity.exe" -batchmode -nographics `
   -projectPath $root `
   -runTests -testPlatform EditMode `
   -testResults "$env:TEMP\editmode.xml" `
@@ -141,7 +141,7 @@ Player build, Editor closed, same backup around it:
 Copy-Item $avatar $backup -Force
 Copy-Item "$avatar.meta" "$backup.meta" -Force
 
-& "E:\Unity Editor\6000.6.6f1\Editor\Unity.exe" -batchmode -nographics `
+& "E:\Unity Editor\6000.7.0f1\Editor\Unity.exe" -batchmode -nographics `
   -projectPath $root `
   -buildWindows64Player "$root\Builds\Windows\Happi.exe" `
   -logFile "$env:TEMP\player-build.log"
