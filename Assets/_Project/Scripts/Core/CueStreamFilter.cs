@@ -41,7 +41,7 @@ namespace AICompanion.Core
             }
 
             var visible = AnimationCueParser.VisiblePrefix(_raw.ToString());
-            visible = AnimationCueParser.HoldLooseHeat(visible, out _);
+            visible = AnimationCueParser.HoldLooseCue(visible, out _);
             return TakeNew(visible);
         }
 
@@ -49,13 +49,11 @@ namespace AICompanion.Core
         {
             var result = AnimationCueParser.Parse(_raw.ToString());
             var text = result.Text;
-            var heat = AnimationCueParser.StripLooseHeat(ref text);
-            Cue = result.Cue;
-            if (heat != DesireHeat.None && Cue.Heat == DesireHeat.None)
-            {
-                Cue = new AnimationCue(Cue.Emotion, Cue.Intensity, Cue.Gesture, Cue.Direction,
-                    Cue.EmotionField, Cue.Reaction, Cue.Landed, Cue.Secret, heat, Cue.Memory, Cue.Memory2);
-            }
+            AnimationCue loose;
+            if (AnimationCueParser.StripLooseCue(ref text, out loose))
+                Cue = AnimationCueParser.MergeLooseCue(result.Cue, loose);
+            else
+                Cue = result.Cue;
             Status = result.Status;
             Text = text;
             RawTag = result.RawTag;
