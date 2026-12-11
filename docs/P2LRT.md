@@ -49,3 +49,11 @@ Unity play mode and the transparent window were not run here. There is no GPU on
 2. The desktop shows through around the quad. The quad itself is not a solid rectangle of alpha 1.
 3. Masked green, the screen-blended group, and the additive yellow square read the same way as a `p2l_render` screenshot.
 4. Profiler: `P2lGpu.Draw` at 1024 and, if useful, with `pixelWidth` set to 1400, while the local model is running.
+
+## Full-body Happi wardrobe proof (JUH-316)
+
+The standalone `Assets/_Project/Spikes/FullBodyHappi/HappiWardrobe.unity` uses the approved front full-body illustration. Both outfits share the same face and extremities. Each hairstyle has separate front and back layers with one common selection. `Outfit`, `Hairstyle`, and `Breath` are independent rig parameters. The small idle deformation is shared across the outfit cuts, with additional sway in the hair ends.
+
+The preview has buttons for both selections. Press **O** for outfit, **H** for hairstyle, and **Esc** to close. It uses a separate `--data-folder=<path>`. The standard avatar player and the earlier portrait previews are outside this build.
+
+Build only this scene with `-executeMethod AICompanion.Editor.BuildHappiWardrobePreview.BuildWindows -wardrobeOutput <absolute-exe-path>`. Add `--wardrobe-proof` in the standalone player to save all four combinations and a motion pose into `WardrobeProof` under the isolated data folder. The rig can be regenerated from the eight registered transparent layers with `python -B tools/p2l/build_full_body.py <layers-directory> <output.bytes>`.

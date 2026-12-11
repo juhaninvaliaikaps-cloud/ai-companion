@@ -1,0 +1,8 @@
+{
+    "name": "AICompanion.FullBodyHappi",
+    "rootNamespace": "AICompanion.FullBodyHappi",
+    "references": [
+        "AICompanion.Core",
+        "AICompanion.P2lGpu"
+    ]
+}
