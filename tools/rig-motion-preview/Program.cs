@@ -14,7 +14,7 @@ using AICompanion.RigMotion;
 // and clamped by RigParameterMap exactly as the app will do it.
 static class Program
 {
-    const float SimSeconds = 16f;
+    const float SimSeconds = 20f;
 
     static int Main(string[] args)
     {
@@ -142,7 +142,7 @@ static class Program
     static string F(float v) => v.ToString("0.#####", CultureInfo.InvariantCulture);
 }
 
-/// <summary>The scripted 16 seconds: cursor path, two lines of speech, a turn drag, a window drag.</summary>
+/// <summary>The scripted 20 seconds: cursor path, two lines of speech, a turn drag, a window drag, a calm end.</summary>
 sealed class Scenario
 {
     public const float VoiceStart1 = 1.0f;
@@ -161,7 +161,7 @@ sealed class Scenario
         { 3.4f, -170f, 70f },
         { 4.8f, 40f, 120f },
         { 6.2f, 180f, -50f },
-        { 16f, 180f, -50f }      // then still: she drifts back to neutral after 2.5 s
+        { 20f, 180f, -50f }      // then still: she drifts back to neutral after 2.5 s
     };
 
     readonly Wav _voice;
