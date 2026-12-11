@@ -2255,7 +2255,7 @@ namespace AICompanion.NewUI
 
             yield return CaptureYardPowderAt(folder, "shore", new Vector2(0.23f, 0.398f));
             yield return CaptureYardPowderAt(folder, "yard", new Vector2(0.50f, 0.68f));
-            yield return CaptureYardPowderAt(folder, "grove", new Vector2(0.80f, 0.30f));
+            yield return CaptureYardPowderAt(folder, "grove", new Vector2(0.62f, 0.331f));
             yield return CaptureYardPowderAt(folder, "spruce", new Vector2(0.15f, 0.79f));
             Application.Quit();
         }
