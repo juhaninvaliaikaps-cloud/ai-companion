@@ -59,6 +59,41 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void YardGaitAndFootContactsFollowTravelAndResetOnArrival()
+        {
+            var yard = new YardWalk();
+            yard.Enter("cabin-door");
+            Assert.AreEqual(RoomFrames.StandFrame, yard.GaitFrame);
+            Assert.IsFalse(yard.FootPlanted);
+
+            var start = yard.Feet;
+            var target = start + new Vector2(3f * 24f / YardWalk.TileWidth, 0f);
+            yard.WalkTo(target);
+            yard.Tick(0.0625f);
+            Assert.IsFalse(yard.FootPlanted);
+            yard.Tick(0.0625f);
+            Assert.IsTrue(yard.FootPlanted);
+            Assert.AreEqual(2, yard.GaitFrame);
+            yard.Tick(0.125f);
+            Assert.IsFalse(yard.FootPlanted);
+            Assert.AreEqual(3, yard.GaitFrame);
+            yard.Tick(0.25f);
+            Assert.IsTrue(yard.FootPlanted);
+            Assert.AreEqual(1, yard.GaitFrame);
+            yard.Tick(0f);
+            Assert.IsFalse(yard.FootPlanted);
+            yard.Tick(3f);
+            Assert.IsTrue(yard.FootPlanted);
+            Assert.IsFalse(yard.Walking);
+            yard.Tick(3f);
+            Assert.IsFalse(yard.FootPlanted);
+
+            yard.Enter("dressing-door");
+            Assert.AreEqual(RoomFrames.StandFrame, yard.GaitFrame);
+            Assert.IsFalse(yard.FootPlanted);
+        }
+
+        [Test]
         public void FloorClick_ReplacesPendingDoorAndReachesSnow()
         {
             var yard = new YardWalk();
