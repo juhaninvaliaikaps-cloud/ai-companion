@@ -19,7 +19,7 @@ Shader "Happi/UI/HerRoomYardWeather"
         _SaunaPath ("Packed snow between the cabin and sauna", 2D) = "black" {}
         _DrawSaunaPath ("Draw the Lapland sauna path", Float) = 0
         _RoofFlow ("Roof surfaces and eave wakes", 2D) = "black" {}
-        _RoofPowderDensity ("Windblown roof snow density", 2D) = "black" {}
+        _PowderDensity ("Windblown snow density", 2D) = "black" {}
         _DrawRoofPowder ("Draw the Lapland roof powder", Float) = 0
         _DrawSnowBanks ("Draw Lapland yard snowbanks", Float) = 0
         _AnimateMask ("Use the stock yard motion mask", Float) = 0
@@ -78,26 +78,6 @@ Shader "Happi/UI/HerRoomYardWeather"
 
             #include "HerRoomYardPowder.cginc"
             #include "HerRoomYardRoofFlow.cginc"
-
-            float2 DriftingSnow(float2 map, float travel, float gust)
-            {
-                // Both bands travel left to right with a slight rise on screen. Different
-                // heights and speeds keep them from reading as a single repeated streak.
-                float turbulence = 0.0025 * sin(map.x * 23.0 + map.y * 19.0 - travel * 0.38);
-                float acrossWind = map.y - (YardDownwind.y * 1152.0 / 864.0) * map.x;
-                float2 wind = float2(map.x, acrossWind + turbulence);
-                float2 fine = wind * float2(39.0, 155.0) - float2(travel * 3.05, 0.0);
-                float2 wisps = wind * float2(11.0, 52.0) - float2(travel * 0.79, 0.0);
-                float2 fineCell = floor(fine);
-                float2 wispCell = floor(wisps);
-                float2 a = frac(fine) - float2(0.50, 0.22 + 0.56 * Hash(fineCell + 81.7));
-                float2 b = frac(wisps) - float2(0.50, 0.35 + 0.30 * Hash(wispCell + 27.1));
-                float flecks = saturate(1.0 - length(a * float2(2.25, 4.8)));
-                float cloud = saturate(1.0 - length(b * float2(2.08, 3.6)));
-                float sparse = flecks * flecks * smoothstep(0.59 - 0.22 * gust, 0.96, Hash(fineCell));
-                float sheets = cloud * cloud * smoothstep(0.43, 0.93, Hash(wispCell));
-                return float2(sheets * (0.19 + gust * 0.13), sparse * 0.80);
-            }
 
             half4 Plate(float2 uv)
             {
@@ -217,14 +197,10 @@ Shader "Happi/UI/HerRoomYardWeather"
                 if (_AnimateMask > 0.5)
                 {
                     float travel = _YardState.w;
-                    float yardWind = YardWindExposure(mapPixel);
-                    float2 iceDrift = DriftingSnow(map, travel * 1.08, 0.53 + 0.45 * gust)
-                        * mask.g * (0.55 + 0.43 * gust);
-                    float2 yardDrift = DriftingSnow(map, travel * 0.55, gust * 0.71)
-                        * mask.b * yardWind * (0.15 + 0.80 * gust);
-
-                    // The plates already paint the shadows. Bright warm snow catches the sun;
-                    // blue shadows receive a trace of ambient light without dark moving patches.
+                    float2 wind = PowderWindCoordinates(mapPixel);
+                    float exposure = YardWindExposure(mapPixel);
+                    // The plates already paint the shadows. Direct sun lights the
+                    // powder on bright snow, while the shadowed areas get ambient light.
                     float sun = smoothstep(0.52, 0.93, day);
                     half3 painted = art.rgb;
                     float blueCast = painted.b - painted.r;
@@ -232,25 +208,34 @@ Shader "Happi/UI/HerRoomYardWeather"
                         * (1.0 - smoothstep(0.13, 0.26, blueCast));
                     float iceSun = smoothstep(0.55, 0.80, painted.r)
                         * (1.0 - smoothstep(0.23, 0.42, blueCast));
+                    UNITY_BRANCH
+                    if (mask.g > 0.004)
+                        color = IcePowder(color, wind, mask.g, travel, gust, sun * iceSun, day);
+                    UNITY_BRANCH
+                    if (mask.b > 0.004)
+                        color = GroundPowder(color, wind, mask.b, exposure, travel, gust, sun * groundSun, day);
+
                     const half3 sunCrystal = half3(1.0, 0.992, 0.978);
-                    half3 ambient = half3(0.030, 0.036, 0.050);
-
-                    color += ambient * (iceDrift.x + iceDrift.y * 0.70 + (yardDrift.x + yardDrift.y) * 0.18);
-                    float2 litDrift = sun * (iceDrift * iceSun + yardDrift * groundSun);
-                    color = lerp(color, sunCrystal, saturate(litDrift.x * 0.59 + litDrift.y));
-
                     float surfaceLight = sun * saturate(groundSun * (mask.b + mask.a * 0.19) + iceSun * mask.g * 0.33);
                     float crystal = SunlitSnowGlint(mapPixel, time, travel) * surfaceLight * (0.56 + 0.40 * gust);
                     color = lerp(color, sunCrystal, crystal);
 
                     UNITY_BRANCH
-                    if (gust > 0.19)
+                    if (gust > 0.20)
                     {
-                        float2 airborne = YardLiftedPowder(mapPixel, gust, travel);
-                        float airSun = sun * max(groundSun, max(iceSun * mask.g, mask.r * 0.88));
-                        color += ambient * (airborne.x + airborne.y) * 0.22;
-                        float litPowder = airSun * (airborne.x * 0.72 + airborne.y * 1.12);
-                        color = lerp(color, sunCrystal, saturate(litPowder));
+                        half3 ambientCrystal = lerp(half3(0.30, 0.42, 0.62), half3(0.95, 0.97, 1.0), day);
+                        UNITY_BRANCH
+                        if (_DrawSnowBanks > 0.5 && mask.b > 0.004)
+                        {
+                            float plume = SnowBankPowder(mapPixel, wind, gust, travel) * mask.b;
+                            color = lerp(color, ambientCrystal, plume * (0.06 + 0.55 * sun * groundSun));
+                        }
+                        UNITY_BRANCH
+                        if (_AnimateBranches > 0.5)
+                        {
+                            float shaken = SprucePowder(mapPixel, wind, time, gust, travel);
+                            color = lerp(color, ambientCrystal, shaken * (0.078 + 0.64 * sun));
+                        }
                     }
 
                     UNITY_BRANCH
