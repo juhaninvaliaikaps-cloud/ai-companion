@@ -155,6 +155,26 @@ namespace AICompanion.Core
                     trace?.Invoke($"{slot} r{span.Alias}: rejected, no shared distinctive detail");
                     continue;
                 }
+                var heard = false;
+                if (userTexts != null)
+                {
+                    for (var i = 0; i < userTexts.Count && !heard; i++)
+                    {
+                        var said = Stems(userTexts[i]);
+                        foreach (var detail in details)
+                        {
+                            if (!said.Contains(detail))
+                                continue;
+                            heard = true;
+                            break;
+                        }
+                    }
+                }
+                if (heard)
+                {
+                    trace?.Invoke($"{slot} r{span.Alias}: rejected, the user already said that in this request");
+                    continue;
+                }
                 var score = details.Count;
                 var rival = 0;
                 for (var i = 0; i < _items.Count; i++)
