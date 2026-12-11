@@ -18,6 +18,8 @@ Shader "Happi/UI/HerRoomYardWeather"
         _RecoverFoliage ("Recover day plate texture in night foliage", Float) = 0
         _SaunaPath ("Packed snow between the cabin and sauna", 2D) = "black" {}
         _DrawSaunaPath ("Draw the Lapland sauna path", Float) = 0
+        _FootprintDepth ("Depth of boot impressions", 2D) = "black" {}
+        _DrawFootprints ("Draw boot impressions", Float) = 0
         _RoofFlow ("Roof surfaces and eave wakes", 2D) = "black" {}
         _PowderDensity ("Windblown snow density", 2D) = "black" {}
         _DrawRoofPowder ("Draw the Lapland roof powder", Float) = 0
@@ -46,10 +48,11 @@ Shader "Happi/UI/HerRoomYardWeather"
 
             sampler2D _MainTex, _NextTex, _MotionMask, _VegetationWind;
             sampler2D _DayFoliage, _FoliageMask;
-            sampler2D _SaunaPath;
+            sampler2D _SaunaPath, _FootprintDepth;
             float4 _TileOrigin, _YardState, _ClipRect, _PlatePixel;
             float _AnimateMask, _AnimateVegetation, _YardTime, _Detail, _RecoverFoliage;
-            float _DrawSaunaPath;
+            float4 _FootprintDepth_TexelSize;
+            float _DrawSaunaPath, _DrawFootprints;
 
             struct Varyings
             {
@@ -150,6 +153,21 @@ Shader "Happi/UI/HerRoomYardWeather"
                 return paint * (1.0 + contrast * coverage);
             }
 
+            half3 BootImpression(half3 paint, float2 map, half coverage)
+            {
+                // SetPixelData writes the top-down world rows into the texture in that
+                // order. The first map row is already at v=0, unlike the PNG masks.
+                half depth = tex2D(_FootprintDepth, map).r;
+                if (depth < 0.005)
+                    return paint;
+
+                float2 offset = _FootprintDepth_TexelSize.xy * 0.68;
+                half slope = tex2D(_FootprintDepth, map - offset).r - tex2D(_FootprintDepth, map + offset).r;
+                // Shade a shallow depression in the snow already lit by the yard.
+                // The imprint follows the same plate blend, clipping and powder as its ground.
+                return paint * (1.0 - coverage * depth * (0.25 + 0.08 * slope));
+            }
+
             half4 frag(Varyings input) : SV_Target
             {
                 float2 uv = input.uv;
@@ -217,6 +235,9 @@ Shader "Happi/UI/HerRoomYardWeather"
                     half packed = tex2D(_SaunaPath, mapUv).r * materialMask.b;
                     color *= 1.0 - 0.106 * packed;
                 }
+                UNITY_BRANCH
+                if (_DrawFootprints > 0.5 && materialMask.b > 0.01)
+                    color = BootImpression(color, map, materialMask.b);
                 float glint = mask.r * (wave * 0.015 + smoothstep(0.27, 0.90, wave * 0.67 + chop * 0.33) * 0.075);
                 color += glint * lerp(0.32, 1.0, day) * half3(0.61, 0.81, 1.0);
                 UNITY_BRANCH

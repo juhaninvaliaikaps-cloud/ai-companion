@@ -17,6 +17,10 @@ namespace AICompanion.NewUI
         AudioSource _yardStepAudio;
         AudioClip[] _yardStepClips;
         int _yardStepTake;
+        Texture2D _yardTrackTexture;
+        byte[] _yardTrackPixels;
+        YardSnowTracks _yardSnow;
+        YardFootprintStepper _yardFootprints;
 
         public bool YardWalking => _yardActive && _yard.Walking;
         public RoomFacing YardFacing => _yardActive ? _yard.Facing : RoomFacing.Down;
@@ -36,6 +40,7 @@ namespace AICompanion.NewUI
                 _yardTiles[i] = image;
             }
 
+            BuildYardTracks();
             BuildYardWeather();
             _yardStepClips = Resources.LoadAll<AudioClip>("Audio/YardSteps");
             if (_yardStepClips.Length != 0)
@@ -60,6 +65,18 @@ namespace AICompanion.NewUI
                 _yard = new YardWalk();
             _yard.Enter(visit.UserDoor);
             _yardHerFeet = _yard.Feet + new Vector2(0.035f, 0f);
+            if (_yardTrackTexture != null)
+            {
+                if (_yardSnow == null)
+                {
+                    _yardSnow = new YardSnowTracks(_yard.IsSnow);
+                    _yardFootprints = new YardFootprintStepper(_yardSnow);
+                }
+
+                _yardSnow.Clear();
+                _yardFootprints.Reset(_yard.Feet);
+                UploadYardTracks();
+            }
             UpdateYardCamera();
         }
 
@@ -105,12 +122,43 @@ namespace AICompanion.NewUI
             }
             if (door != null)
                 DoorClicked?.Invoke(door);
+
+            // YardWalk.Feet is the only position source. The track map is in full-yard
+            // coordinates, so camera motion and the four tile seams cannot move a print.
+            if (WalkingYardShown && _yardFootprints != null && _yardFootprints.Observe(_yard.Feet, _yard.Facing))
+                UploadYardTracks();
         }
 
         public void SetYardPlayerFrame(Texture frame)
         {
             if (Active && _yardActive)
                 _player.texture = frame;
+        }
+
+        void BuildYardTracks()
+        {
+            if (!SystemInfo.SupportsTextureFormat(TextureFormat.R8))
+                return;
+            _yardTrackTexture = new Texture2D(YardSnowTracks.MapWidth, YardSnowTracks.MapHeight,
+                TextureFormat.R8, false, true)
+            {
+                name = "Yard footprint depth",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.DontSave,
+            };
+            _yardTrackPixels = new byte[YardSnowTracks.MapWidth * YardSnowTracks.MapHeight];
+            _yardTrackTexture.SetPixelData(_yardTrackPixels, 0);
+            _yardTrackTexture.Apply(false, false);
+        }
+
+        void UploadYardTracks()
+        {
+            if (_yardSnow == null || _yardTrackTexture == null)
+                return;
+            _yardSnow.CopyTo(_yardTrackPixels);
+            _yardTrackTexture.SetPixelData(_yardTrackPixels, 0);
+            _yardTrackTexture.Apply(false, false);
         }
 
         void UpdateYardCamera()
