@@ -986,7 +986,7 @@ namespace AICompanion.NewUI
                 HappiUiKit.Stretch(initial.rectTransform, 0f, 0f, 0f, 0f);
             }
 
-            var shownName = PersonaMenuNames.Display(id, card.Name);
+            var shownName = PersonaMenuNames.Display(card.MenuName, card.Name);
             if (string.Equals(_renamingPersonaId, id, StringComparison.OrdinalIgnoreCase))
             {
                 var rename = HappiUiKit.Input(button.Rect, "Rename persona", shownName, _theme.FontBody * _s, false);
@@ -995,6 +995,7 @@ namespace AICompanion.NewUI
                 HappiUiKit.Place((RectTransform)rename.transform, pad, pad + size + 2f * _s, width - 2f * pad, 22f * _s);
                 rename.onEndEdit.AddListener(value => CommitPersonaMenuName(id, value));
                 rename.onSubmit.AddListener(value => CommitPersonaMenuName(id, value));
+                _fields.Add(rename);
                 rename.ActivateInputField();
                 rename.Select();
             }
@@ -1063,7 +1064,7 @@ namespace AICompanion.NewUI
         {
             if (_building || string.IsNullOrWhiteSpace(id))
                 return;
-            PersonaMenuNames.Set(id, value);
+            _settings.SetPersonaMenuName(id, value);
             _renamingPersonaId = null;
             _rebuild = true;
         }
@@ -1073,7 +1074,7 @@ namespace AICompanion.NewUI
             var id = card.Id;
             if (string.Equals(_gridDeleteId, id, StringComparison.OrdinalIgnoreCase))
             {
-                Note("Delete " + PersonaMenuNames.Display(id, card.Name) + "? This can't be undone.");
+                Note("Delete " + PersonaMenuNames.Display(card.MenuName, card.Name) + "? This can't be undone.");
                 Button("Confirm delete", () =>
                 {
                     string message;
@@ -1086,7 +1087,7 @@ namespace AICompanion.NewUI
                 return;
             }
 
-            Section(PersonaMenuNames.Display(id, card.Name));
+            Section(PersonaMenuNames.Display(card.MenuName, card.Name));
             if ((card.Actions & PersonaCardActions.OpenInStudio) != 0)
                 Button("Open in Studio", () => { _gridMenuId = null; OpenStudio(id); });
             if ((card.Actions & PersonaCardActions.Duplicate) != 0)
