@@ -35,19 +35,35 @@ float YardWindExposure(float2 pixel)
     return lerp(0.34, 0.91, lakeBreeze) * lerp(0.64, 1.0, clearing) * (1.0 - 0.56 * lee);
 }
 
-float2 SpruceBranchBend(half4 branches, float2 pixel, float time, float gust)
+// R is branch flexibility, G is weighted phase, B is weighted foliage
+// type (spruce, deciduous, shrub), and A is the loose snow on that branch.
+float VegetationPhase(half4 branch)
 {
-    float3 tips = branches.rgb;
-    float weight = max(tips.r, max(tips.g, tips.b));
-    // The alpha stores phase multiplied by weight. Dividing keeps the timing
-    // constant even as the feather brings the displacement down to zero.
-    float phase = branches.a / max(0.008, weight) * 6.28319;
-    float slow = sin(time * 1.75 + phase);
-    float flutter = sin(time * 3.40 + phase * 1.33);
-    float strength = lerp(0.75, 4.9, gust) * lerp(0.54, 1.0, YardWindExposure(pixel));
-    float push = dot(tips, float3(0.94, 1.0, 0.48)) * (0.49 + slow * 0.34 + flutter * 0.15);
-    float lift = dot(tips, float3(-0.88, 0.90, 0.81)) * (slow * 0.15 + flutter * 0.10);
-    return (YardDownwind * push + float2(-YardDownwind.y, YardDownwind.x) * lift) * strength;
+    return branch.g / max(0.008, branch.r) * 6.28319;
+}
+
+float VegetationType(half4 branch)
+{
+    return saturate(branch.b / max(0.008, branch.r));
+}
+
+float VegetationTempo(float type)
+{
+    return lerp(1.43, 2.45, type);
+}
+
+float2 VegetationBend(half4 branch, float time, float gust, float exposure)
+{
+    float type = VegetationType(branch);
+    float phase = VegetationPhase(branch);
+    float clock = time * VegetationTempo(type) + phase;
+    float sway = sin(clock);
+    float flutter = sin(clock * 2.07 + phase * 0.39);
+    float strength = (0.50 + 4.25 * gust) * lerp(0.57, 1.0, exposure) * branch.r;
+    strength *= lerp(1.0, 0.68, type);
+    float push = (0.41 + 0.34 * sway + 0.18 * flutter) * strength;
+    float rebound = (sway * 0.17 + flutter * 0.13) * sin(phase + 0.8) * strength;
+    return YardDownwind * push + float2(-YardDownwind.y, YardDownwind.x) * rebound;
 }
 
 float SunlitSnowGlint(float2 pixel, float time, float travel)
@@ -174,40 +190,41 @@ float SnowBankPowder(float2 pixel, float2 wind, float gust, float travel)
     return 0.0;
 }
 
-float SprucePowder(float2 pixel, float2 wind, float time, float gust, float travel)
+float2 VegetationPowder(float2 pixel, float2 wind, float time, float gust, float travel, float exposure)
 {
-    // Bounds cover the three weighted crowns and the snow's short downwind path.
-    bool west = pixel.x < 212.0 && pixel.y > 248.0 && pixel.y < 441.0;
-    bool northeast = pixel.x > 896.0 && pixel.x < 1055.0 && pixel.y > 53.0 && pixel.y < 223.0;
-    bool southwest = pixel.x < 229.0 && pixel.y > 707.0;
-    UNITY_BRANCH
-    if (!(west || northeast || southwest))
-        return 0.0;
-
-    // Trace back into the animated branch mask. Different travel distances
-    // carry earlier tip releases downstream, with only a short drop at first.
-    float2 air = wind - travel * float2(46.0, 13.0);
-    half3 swirl = tex2D(_PowderDensity, air / float2(215.0, 98.0)).rgb;
+    // Trace backwards to real branch tips at a few ages. Shrubs shed close to
+    // their tops, while conifer powder remains airborne farther downwind.
+    float2 air = wind - travel * float2(45.0, 12.0);
+    float phaseJitter = 0.08 + 0.19 * Hash(floor(pixel * float2(0.029, 0.047)));
+    float threshold = gust * lerp(0.84, 1.0, exposure);
     float release = 0.0;
     [unroll] for (int i = 0; i < 3; i++)
     {
-        float age = 0.08 + i * 0.28 + 0.17 * swirl.b;
-        float distance = (37.0 + 43.0 * gust) * age;
-        float fall = age * (34.0 * age - 9.0);
-        float2 origin = pixel - YardDownwind * distance - float2(0.0, fall);
-        half4 tips = tex2D(_SpruceBranches, float2(origin.x / 1152.0, 1.0 - origin.y / 864.0));
-        float tip = max(tips.r, max(tips.g, tips.b));
-        float branchPhase = tips.a / max(0.008, tip) * 6.28319;
-        float recoil = sin(time * 1.75 + branchPhase - age * 2.10 + 0.72);
-        float shake = smoothstep(-0.15, 0.67, recoil);
-        release += smoothstep(0.055, 0.61, tip) * shake * (1.0 - 0.68 * age);
+        float age = phaseJitter + i * 0.28;
+        float distance = (28.0 + 51.0 * gust) * age;
+        float fall = age * (32.0 * age - 8.5);
+        float2 source = pixel - YardDownwind * distance - float2(0.0, fall);
+        half4 branch = tex2D(_VegetationWind, float2(source.x / 1152.0, 1.0 - source.y / 864.0));
+        float type = VegetationType(branch);
+        float recoil = sin(time * VegetationTempo(type) + VegetationPhase(branch) - 2.30 * age + 0.68);
+        float shake = smoothstep(-0.15, 0.72, recoil);
+        float life = 1.0 - smoothstep(0.18, lerp(1.07, 0.59, type), age);
+        float load = smoothstep(0.026, lerp(0.44, 0.33, type), branch.a);
+        float lift = smoothstep(lerp(0.16, 0.24, type), lerp(0.71, 0.83, type), threshold);
+        release += load * shake * life * lift;
     }
 
-    float exposure = YardWindExposure(pixel);
-    float gustRelease = smoothstep(0.20, 0.78, gust * lerp(0.81, 1.0, exposure));
-    float wisps = smoothstep(0.31, 0.76, swirl.r * 0.63 + swirl.g * 0.37);
-    float grains = PowderGrains(air + 18.0 * (swirl.gb - 0.5), float2(7.5, 5.2), gust * 0.79, 84.9);
-    return saturate(release) * gustRelease * (0.40 * wisps + grains * (0.64 + 0.31 * wisps));
+    UNITY_BRANCH
+    if (release < 0.003)
+        return 0.0;
+
+    half3 swirl = tex2D(_PowderDensity, air / float2(216.0, 93.0)).rgb;
+    float wisp = smoothstep(0.34, 0.77, swirl.r * 0.60 + swirl.g * 0.40);
+    float2 curl = 16.0 * (swirl.gb - 0.5);
+    float grain = PowderGrains(air + curl, float2(7.7, 5.3), gust * 0.73, 84.9);
+    float finer = PowderGrains(air + curl * 0.71 - float2(travel * 13.0, 0.0),
+        float2(9.3, 5.7), gust * 0.54, 38.3);
+    return saturate(release) * float2(wisp * 0.43, saturate(grain * 0.86 + finer * 0.64));
 }
 
 #endif

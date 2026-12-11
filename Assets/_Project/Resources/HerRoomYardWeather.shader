@@ -11,8 +11,8 @@ Shader "Happi/UI/HerRoomYardWeather"
         _Detail ("Detail recovery", Float) = 1
         _PlatePixel ("One source pixel in tile UV", Vector) = (0.000868, 0.001157, 0, 0)
         _SnowBanks ("Three snowbank sprites", 2D) = "black" {}
-        _SpruceBranches ("Individual spruce tip weights and phase", 2D) = "black" {}
-        _AnimateBranches ("Use the stock yard branch weights", Float) = 0
+        _VegetationWind ("Branch weights, phase, foliage type, and snow", 2D) = "black" {}
+        _AnimateVegetation ("Animate stock yard foliage", Float) = 0
         _DayFoliage ("Daytime foliage detail source", 2D) = "white" {}
         _FoliageMask ("Night foliage detail coverage", 2D) = "black" {}
         _RecoverFoliage ("Recover day plate texture in night foliage", Float) = 0
@@ -44,11 +44,11 @@ Shader "Happi/UI/HerRoomYardWeather"
             #include "UnityCG.cginc"
             #include "UnityUI.cginc"
 
-            sampler2D _MainTex, _NextTex, _MotionMask, _SpruceBranches;
+            sampler2D _MainTex, _NextTex, _MotionMask, _VegetationWind;
             sampler2D _DayFoliage, _FoliageMask;
             sampler2D _SaunaPath;
             float4 _TileOrigin, _YardState, _ClipRect, _PlatePixel;
-            float _AnimateMask, _AnimateBranches, _YardTime, _Detail, _RecoverFoliage;
+            float _AnimateMask, _AnimateVegetation, _YardTime, _Detail, _RecoverFoliage;
             float _DrawSaunaPath;
 
             struct Varyings
@@ -155,13 +155,14 @@ Shader "Happi/UI/HerRoomYardWeather"
                 float bendPixels = 9.2 * crownGust * bend;
                 float2 crown = YardDownwind * bendPixels * mask.a;
                 float2 branches = 0.0;
+                float exposure = YardWindExposure(mapPixel);
                 UNITY_BRANCH
-                if (_AnimateBranches > 0.5)
+                if (_AnimateVegetation > 0.5)
                 {
-                    half4 tips = tex2D(_SpruceBranches, mapUv);
+                    half4 branch = tex2D(_VegetationWind, mapUv);
                     UNITY_BRANCH
-                    if (max(tips.r, max(tips.g, tips.b)) > 0.001)
-                        branches = SpruceBranchBend(tips, mapPixel, time, gust);
+                    if (branch.r > 0.006)
+                        branches = VegetationBend(branch, time, gust, exposure);
                 }
                 float day = _YardState.y;
                 float nightDetail = 1.0 - smoothstep(0.0, 0.61, day);
@@ -198,7 +199,6 @@ Shader "Happi/UI/HerRoomYardWeather"
                 {
                     float travel = _YardState.w;
                     float2 wind = PowderWindCoordinates(mapPixel);
-                    float exposure = YardWindExposure(mapPixel);
                     // The plates already paint the shadows. Direct sun lights the
                     // powder on bright snow, while the shadowed areas get ambient light.
                     float sun = smoothstep(0.52, 0.93, day);
@@ -221,7 +221,7 @@ Shader "Happi/UI/HerRoomYardWeather"
                     color = lerp(color, sunCrystal, crystal);
 
                     UNITY_BRANCH
-                    if (gust > 0.20)
+                    if (gust > 0.16)
                     {
                         half3 ambientCrystal = lerp(half3(0.30, 0.42, 0.62), half3(0.95, 0.97, 1.0), day);
                         UNITY_BRANCH
@@ -231,10 +231,13 @@ Shader "Happi/UI/HerRoomYardWeather"
                             color = lerp(color, ambientCrystal, plume * (0.06 + 0.55 * sun * groundSun));
                         }
                         UNITY_BRANCH
-                        if (_AnimateBranches > 0.5)
+                        if (_AnimateVegetation > 0.5)
                         {
-                            float shaken = SprucePowder(mapPixel, wind, time, gust, travel);
-                            color = lerp(color, ambientCrystal, shaken * (0.078 + 0.64 * sun));
+                            float2 airborne = VegetationPowder(mapPixel, wind, time, gust, travel, exposure);
+                            half3 moonlitPowder = half3(0.50, 0.64, 0.86);
+                            half3 foliageCrystal = lerp(moonlitPowder, half3(0.97, 0.985, 1.0), day);
+                            float amount = airborne.x * (0.19 + 0.19 * sun) + airborne.y * (0.33 + 0.43 * sun);
+                            color = lerp(color, foliageCrystal, saturate(amount));
                         }
                     }
 
