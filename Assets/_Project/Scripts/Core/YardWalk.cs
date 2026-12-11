@@ -39,6 +39,8 @@ namespace AICompanion.Core
         readonly RoomLayout _layout;
         readonly RoomWalker _walker;
         string _pendingDoor;
+        float _strideTiles;
+        const float FrameRounding = 0.0001f;
 
         public YardWalk()
         {
@@ -49,6 +51,8 @@ namespace AICompanion.Core
         public Vector2 Feet => _layout.FeetOf(_walker.X, _walker.Y);
         public bool Walking => _walker.Walking;
         public RoomFacing Facing => _walker.Facing;
+        public int GaitFrame => Mathf.FloorToInt(_strideTiles * 2f + 1f + FrameRounding) % 4;
+        public bool FootPlanted { get; private set; }
 
         public static string TilePath(string picture, string corner)
         {
@@ -61,6 +65,8 @@ namespace AICompanion.Core
         public void Enter(string doorId)
         {
             _pendingDoor = null;
+            _strideTiles = 0f;
+            FootPlanted = false;
             var target = _layout.NearestFree(Approach(doorId, new Vector2(0.55f, 0.75f)));
             _walker.Place(target, doorId == "dressing-door" ? RoomFacing.Down : RoomFacing.Up);
         }
@@ -90,7 +96,14 @@ namespace AICompanion.Core
         /// <summary>Returns the door once, after reaching its approach tile.</summary>
         public string Tick(float delta)
         {
-            if (_walker.Tick(delta))
+            var walking = _walker.Tick(delta, out var moved);
+            // The four walk drawings plant on frames 0 and 2. At the
+            // yard's 4 tiles/s, one tile of travel advances two frames.
+            var before = Mathf.FloorToInt(_strideTiles + 0.5f + FrameRounding);
+            _strideTiles += moved;
+            FootPlanted = Mathf.FloorToInt(_strideTiles + 0.5f + FrameRounding) > before;
+            _strideTiles %= 2f;
+            if (walking)
                 return null;
             var door = _pendingDoor;
             _pendingDoor = null;

@@ -263,6 +263,25 @@ namespace AICompanion.Audio
                 _shots[i]?.Tick(now, _yardFeet);
         }
 
+        /// <summary>Plays an authored source on cue in the isolated yard route capture.</summary>
+        public bool PlayYardEmitterForCapture(YardSpatialAudio.Emitter emitter)
+        {
+            if (_placeId != "yard" || _current?.Place == null || !_yardFeet.HasValue)
+                return false;
+            var place = _current.Place;
+            foreach (var shot in place.oneShots)
+            {
+                if (shot?.clip == null || shot.yardEmitter != emitter)
+                    continue;
+                YardSpatialAudio.Mix(emitter, _yardFeet.Value, out var pan, out var gain);
+                Debug.Log($"Yard route audio: {emitter}, pan {pan:F2}, gain {gain:F2}, clip {shot.clip.name}.");
+                StartOneShot(shot, (shot.minVolume + shot.maxVolume) * 0.5f, 1f, place);
+                return true;
+            }
+
+            return false;
+        }
+
         void StartOneShot(PlaceAmbience.OneShot shot, float volume, float pitch, PlaceAmbience place)
         {
             if (shot == null || shot.clip == null || _shots == null)

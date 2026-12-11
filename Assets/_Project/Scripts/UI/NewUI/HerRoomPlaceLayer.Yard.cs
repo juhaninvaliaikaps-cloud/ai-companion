@@ -1,3 +1,4 @@
+using AICompanion.Audio;
 using AICompanion.Core;
 using UnityEngine;
 using UnityEngine.UI;
@@ -13,9 +14,14 @@ namespace AICompanion.NewUI
         Rect _yardCamera;
         Vector2 _yardHerFeet;
         bool _yardActive;
+        AudioSource _yardStepAudio;
+        AudioClip[] _yardStepClips;
+        int _yardStepTake;
 
         public bool YardWalking => _yardActive && _yard.Walking;
         public RoomFacing YardFacing => _yardActive ? _yard.Facing : RoomFacing.Down;
+        public int YardGaitFrame => _yard.GaitFrame;
+        public int YardStepsPlayed { get; private set; }
 
         void BuildYard()
         {
@@ -31,6 +37,14 @@ namespace AICompanion.NewUI
             }
 
             BuildYardWeather();
+            _yardStepClips = Resources.LoadAll<AudioClip>("Audio/YardSteps");
+            if (_yardStepClips.Length != 0)
+            {
+                _yardStepAudio = _yardMap.gameObject.AddComponent<AudioSource>();
+                _yardStepAudio.playOnAwake = false;
+                _yardStepAudio.spatialBlend = 0f;
+                AudioRouting.Route(_yardStepAudio, AudioBus.Ambience);
+            }
             _yardMap.gameObject.SetActive(false);
         }
 
@@ -82,6 +96,13 @@ namespace AICompanion.NewUI
             if (!Active || !_yardActive)
                 return;
             var door = _yard.Tick(delta);
+            if (_yard.FootPlanted && _yardStepAudio != null)
+            {
+                var clip = _yardStepClips[_yardStepTake];
+                _yardStepTake = (_yardStepTake + 1) % _yardStepClips.Length;
+                _yardStepAudio.PlayOneShot(clip, 0.57f);
+                YardStepsPlayed++;
+            }
             if (door != null)
                 DoorClicked?.Invoke(door);
         }
