@@ -53,3 +53,9 @@ Exposed volume parameters: `MasterVolume`, `AmbienceVolume`, `NatureVolume`, `Ha
 ## Hand check
 
 Open Her Room and listen for the room tone fading in over 2 s, and fading out over 2 s on close. In winter after 17:00 or before 06:00 the fire crackle should be there too; click the fireplace to put it out and the crackle fades. A thunderstorm, snowstorm, thaw or hard frost in the cabin pack plays its sound while that event is active. Piano or guitar may appear after a minute and a half, never sped up or slowed down. The door plays once as the room opens and once as it closes. Click the door in the entry to step out to the yard: the cabin should fade out and the winter wind fade in over 2 s, with birds, a waxwing or an ice boom now and then, and the snowstorm wind while a snowstorm is active. Step back in and the cabin comes back over 2 s.
+
+## Yard footsteps
+
+The Lapland yard plays individual boot crunches from Jussi’s two snow recordings. One short take plays exactly as the yard character reaches a planted walk frame. Actual distance advanced drives both the frames and the sound, so standing still, facing a blocked spot and arriving at a doorway do not invent extra steps. The clips play quietly on Ambience at a gain of 0.36 and use the listener-centered position of the player. Sparkle and powder have no effect on the cadence.
+
+For the isolated Windows route check, use `--room-scene=yard-route` and `--room-shots=<folder>` with `--ribbon-ui` and a separate `--data-folder`. It walks to the sauna, returns outside and reaches the dock. It saves the local game mix as `yard-route.wav` and cues the authored bird and ice emitters at fixed route points so their direction can be checked without waiting for the normal random schedule.

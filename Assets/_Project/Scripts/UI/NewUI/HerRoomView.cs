@@ -107,6 +107,7 @@ namespace AICompanion.NewUI
         int[] _order;
         float _nextLight;
         RoomDayPart _dayPart = RoomDayPart.Day;
+        RoomSun _yardSun;
         RectTransform _doorway;
         Image _doorwayImage;
         RectTransform _doorPanel;
@@ -232,7 +233,20 @@ namespace AICompanion.NewUI
                     return;
                 }
 
-                StartCoroutine(scene == "sit" ? TakeSitShots(shots) : scene == "invite" ? TakeInviteShots(shots) : scene == "bed" ? TakeBedShots(shots) : scene == "gift" || scene == "place" ? TakePlaceShots(shots) : scene == "memory" ? TakeMemoryShots(shots) : TakeShots(shots));
+                StartCoroutine(scene switch
+                {
+                    "sit" => TakeSitShots(shots),
+                    "invite" => TakeInviteShots(shots),
+                    "bed" => TakeBedShots(shots),
+                    "gift" or "place" => TakePlaceShots(shots),
+                    "memory" => TakeMemoryShots(shots),
+                    "yard-weather" => TakeYardWeatherShots(shots),
+                    "yard-path" => TakeYardPathShots(shots),
+                    "yard-roofs" => TakeYardRoofShots(shots),
+                    "yard-powder" => TakeYardPowderShots(shots),
+                    "yard-route" => TakeYardRouteShots(shots),
+                    _ => TakeShots(shots),
+                });
             }
         }
 
@@ -689,6 +703,7 @@ namespace AICompanion.NewUI
             if (_poolMask != null)
                 Destroy(_poolMask);
             DisposeLit();
+            _places?.ReleaseYardWeather();
             _canvas = null;
             _poolMask = null;
             DestroyContactShadow();
@@ -822,7 +837,7 @@ namespace AICompanion.NewUI
             {
                 PublishScene();
                 PlaceFigures();
-                SyncPlace();
+                SyncPlace(now, delta);
                 return;
             }
 
@@ -840,6 +855,7 @@ namespace AICompanion.NewUI
 
             if (!_bed.Busy)
                 ReadArrows();
+            _places?.TickYard(delta);
             _playerWalk.Tick(delta);
             _herWalk.Tick(delta);
 
@@ -856,7 +872,7 @@ namespace AICompanion.NewUI
                 ObserveMoments();
                 PublishScene();
                 PlaceFigures();
-                SyncPlace();
+                SyncPlace(now, delta);
                 return;
             }
 
@@ -901,7 +917,7 @@ namespace AICompanion.NewUI
             ObserveMoments();
             PublishScene();
             PlaceFigures();
-            SyncPlace();
+            SyncPlace(now, delta);
         }
 
         /// <summary>
@@ -1002,6 +1018,7 @@ namespace AICompanion.NewUI
             var manual = settings != null ? settings.RoomLatitude : (float)RoomLatitude.DefaultLatitude;
             var geo = RoomLatitude.Resolve(mode, manual, out _);
             var sun = RoomDaylight.ForDate(now, geo.Latitude, geo.Longitude);
+            _yardSun = sun;
             var season = RoomSeasons.ForDate(now, geo.Latitude);
             if (!_seasonLoaded || season != _season)
             {
@@ -1793,11 +1810,11 @@ namespace AICompanion.NewUI
                 return frame != null ? frame : fallback;
             }
 
-            public Texture2D Frame(bool walking, RoomFacing facing, float time)
+            public Texture2D Frame(bool walking, RoomFacing facing, float time, int? gaitFrame = null)
             {
                 var direction = (int)facing;
                 if (walking)
-                    return Walk[direction * 4 + RoomFrames.Walk(time)];
+                    return Walk[direction * 4 + (gaitFrame ?? RoomFrames.Walk(time))];
                 if (facing == RoomFacing.Down)
                     return Idle[RoomFrames.Idle(time)];
                 return Walk[direction * 4 + RoomFrames.StandFrame];
@@ -1902,11 +1919,20 @@ namespace AICompanion.NewUI
                 ShownPicture());
         }
 
-        void SyncPlace()
+        void SyncPlace(DateTime now, float delta)
         {
             if (_places == null || !_places.Active)
                 return;
             _places.Refresh(PlaceTint(), _content.rect.height * FigureFrame, ShownPicture());
+            if (!_places.WalkingYardShown)
+                return;
+
+            var time = Time.unscaledTime;
+            var hour = (float)now.TimeOfDay.TotalHours;
+            var storm = HomeNow.ActiveEvent == "snowstorm";
+            _places.AnimateYard(_places.PreviewYardHour(hour), _yardSun, time, delta, storm, _places.PreviewYardGust);
+            AmbienceManager.SetYardPerspectiveOn(gameObject, _places.YardFeet, _places.YardGust);
+            _places.SetYardPlayerFrame(_playerArt.Frame(_places.YardWalking, _places.YardFacing, time, _places.YardGaitFrame));
         }
 
         /// <summary>The shown place's picture. The adult one only while the 18+ gate is open and the pack names it. A place with day pictures uses the solar part from the last <see cref="Light"/>.</summary>
@@ -2024,9 +2050,21 @@ namespace AICompanion.NewUI
 
         void ReadArrows()
         {
-            if (_places != null && _places.Active)
+            if (!CanTakeKeys())
                 return;
-            if (_playerWalk.Walking || !CanTakeKeys())
+            if (_places != null && _places.Active)
+            {
+                if (Input.GetKey(KeyCode.LeftArrow))
+                    _places.StepYard(RoomFacing.Left);
+                else if (Input.GetKey(KeyCode.RightArrow))
+                    _places.StepYard(RoomFacing.Right);
+                else if (Input.GetKey(KeyCode.UpArrow))
+                    _places.StepYard(RoomFacing.Up);
+                else if (Input.GetKey(KeyCode.DownArrow))
+                    _places.StepYard(RoomFacing.Down);
+                return;
+            }
+            if (_playerWalk.Walking)
                 return;
             if (_playerUse.Doing != RoomActivity.None && (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.RightArrow)
                     || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.DownArrow)))
@@ -2080,6 +2118,7 @@ namespace AICompanion.NewUI
             if (_poolMask != null)
                 Destroy(_poolMask);
             DisposeLit();
+            _places?.ReleaseYardWeather();
             if (_canvas != null)
                 Destroy(_canvas.gameObject);
         }
@@ -2148,6 +2187,225 @@ namespace AICompanion.NewUI
         /// room window at 8:00, 12:30, 18:00 and 21:30 with the old layers and the new lit look.
         /// The saved lighting switch isn't changed.
         /// </summary>
+        // Attach already requires a separate QA data folder for scene captures.
+        IEnumerator EnterYardForCapture(string folder)
+        {
+            Directory.CreateDirectory(folder);
+            yield return new WaitForSecondsRealtime(4f);
+            GetComponent<SetupWizard>()?.Hide();
+            _hourOverride = SceneHour(12f);
+            Open();
+            var deadline = Time.unscaledTime + 10f;
+            while (_built && !_door.IsOpen && Time.unscaledTime < deadline)
+                yield return null;
+
+            EnsureVisit();
+            OnPlaceDoor("cabin-door");
+            if (_places == null || !_places.WalkingYardShown)
+            {
+                Debug.LogError("Yard capture could not enter the walking yard.");
+                Application.Quit(1);
+            }
+        }
+
+        // Start at the real cabin door, stop with the dock in view, then capture fixed-camera
+        // reference frames and moving frames.
+        IEnumerator TakeYardWeatherShots(string folder)
+        {
+            yield return EnterYardForCapture(folder);
+            if (_places == null || !_places.WalkingYardShown)
+                yield break;
+
+            yield return WalkToYardCapture(new Vector2(0.29f, 0.43f));
+            yield return CaptureYardStill(folder, "dock");
+
+            _places.SetYardCapture(true, true, 0f);
+            yield return CaptureYardMotion(folder, "yard-breeze", 18);
+            _places.SetYardCapture(true, true);
+            yield return CaptureYardMotion(folder, "yard-motion", 26);
+
+            yield return WalkToYardCapture(new Vector2(0.70f, 0.72f));
+            yield return CaptureYardStill(folder, "woodshed");
+            Application.Quit();
+        }
+
+        IEnumerator TakeYardRoofShots(string folder)
+        {
+            yield return EnterYardForCapture(folder);
+            if (_places == null || !_places.WalkingYardShown)
+                yield break;
+
+            yield return WalkToYardCapture(new Vector2(498f / YardWalk.TileWidth, 692f / YardWalk.TileHeight));
+            _places.SetYardCapture(false, true);
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "roof-reference.png"));
+
+            _places.SetYardCapture(true, true, 0f);
+            yield return CaptureYardMotion(folder, "roof-breeze", 22);
+            _places.SetYardCapture(true, true);
+            yield return CaptureYardMotion(folder, "roof-gust", 32);
+            Application.Quit();
+        }
+
+        IEnumerator TakeYardPowderShots(string folder)
+        {
+            yield return EnterYardForCapture(folder);
+            if (_places == null || !_places.WalkingYardShown)
+                yield break;
+
+            yield return CaptureYardPowderAt(folder, "shore", new Vector2(0.23f, 0.398f));
+            yield return CaptureYardPowderAt(folder, "yard", new Vector2(0.50f, 0.68f));
+            yield return CaptureYardPowderAt(folder, "grove", new Vector2(0.62f, 0.331f));
+            yield return CaptureYardPowderAt(folder, "spruce", new Vector2(0.15f, 0.79f));
+            Application.Quit();
+        }
+
+        IEnumerator CaptureYardPowderAt(string folder, string name, Vector2 position)
+        {
+            yield return WalkToYardCapture(position);
+            _places.SetYardCapture(false, true);
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, name + "-still.png"));
+
+            _places.SetYardCapture(true, true, 0f);
+            yield return CaptureYardMotion(folder, name + "-breeze", 30, 0.066f);
+            _places.SetYardCapture(true, true);
+            yield return CaptureYardMotion(folder, name + "-gust", 40, 0.066f);
+        }
+
+        IEnumerator TakeYardRouteShots(string folder)
+        {
+            yield return EnterYardForCapture(folder);
+            if (_places == null || !_places.WalkingYardShown)
+                yield break;
+
+            var recorder = gameObject.AddComponent<YardRouteMix>();
+            var recording = recorder.Begin(Path.Combine(folder, "yard-route.wav"));
+            var initial = _places.YardStepsPlayed;
+            yield return new WaitForSecondsRealtime(1.0f);
+            var silentAtRest = _places.YardStepsPlayed == initial;
+            var ambience = GetComponent<AmbienceManager>();
+            var west = ambience != null && ambience.PlayYardEmitterForCapture(YardSpatialAudio.Emitter.WestGrove);
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "cabin-yard-exit.png"));
+
+            yield return WalkToYardCapture(new Vector2(444f / YardWalk.TileWidth, 692.4f / YardWalk.TileHeight));
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "cabin-to-sauna.png"));
+            _holdFigures = false;
+            var started = _places.WalkYardDoorForCapture("dressing-door");
+            var deadline = Time.unscaledTime + 20f;
+            while (started && _places.WalkingYardShown && Time.unscaledTime < deadline)
+                yield return null;
+
+            var saunaSteps = _places.YardStepsPlayed - initial;
+            var reachedSauna = _visit.UserPlace == "dressing-room";
+            if (!reachedSauna || saunaSteps == 0)
+            {
+                recorder.Finish();
+                Debug.LogError("Yard route did not reach the sauna with audible foot contacts.");
+                Application.Quit(1);
+                yield break;
+            }
+
+            OnPlaceDoor("sauna-door");
+            var insideSauna = _visit.UserPlace == "sauna";
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "inside-sauna.png"));
+            yield return new WaitForSecondsRealtime(0.65f);
+            var silentInside = _places.YardStepsPlayed - initial == saunaSteps;
+            OnPlaceDoor("sauna-door");
+            OnPlaceDoor("dressing-door");
+            if (!_places.WalkingYardShown)
+            {
+                recorder.Finish();
+                Debug.LogError("Yard route could not return outdoors from the sauna.");
+                Application.Quit(1);
+                yield break;
+            }
+
+            yield return WalkToYardCapture(new Vector2(0.23f, 0.398f));
+            var reachedDock = Vector2.Distance(_places.YardFeet, new Vector2(0.23f, 0.398f)) < 0.04f;
+            var dockSteps = _places.YardStepsPlayed - initial - saunaSteps;
+            var east = ambience != null && ambience.PlayYardEmitterForCapture(YardSpatialAudio.Emitter.EastGrove);
+            yield return new WaitForSecondsRealtime(1.25f);
+            var lake = ambience != null && ambience.PlayYardEmitterForCapture(YardSpatialAudio.Emitter.Lake);
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "dock.png"));
+            yield return new WaitForSecondsRealtime(2.0f);
+            var samples = recorder.Finish();
+            var pass = insideSauna && reachedDock && silentAtRest && silentInside && dockSteps > 0
+                && west && east && lake && recording && samples > 0;
+            Debug.Log($"Yard route: sauna steps {saunaSteps}, dock steps {dockSteps}, idle quiet {silentAtRest}, indoor quiet {silentInside}, dock reached {reachedDock}, mix samples {samples}.");
+            if (!pass)
+                Debug.LogError("Yard route did not pass all movement and audio checks.");
+            Application.Quit(pass ? 0 : 1);
+        }
+
+        IEnumerator TakeYardPathShots(string folder)
+        {
+            yield return EnterYardForCapture(folder);
+            if (_places == null || !_places.WalkingYardShown)
+                yield break;
+
+            yield return WalkToYardCapture(new Vector2(444f / YardWalk.TileWidth, 692.4f / YardWalk.TileHeight));
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "cabin-to-sauna-path.png"));
+
+            _holdFigures = false;
+            var started = _places.WalkYardDoorForCapture("dressing-door");
+            var deadline = Time.unscaledTime + 20f;
+            while (started && _places.WalkingYardShown && Time.unscaledTime < deadline)
+                yield return null;
+            if (_visit.UserPlace != "dressing-room")
+            {
+                Debug.LogError("Yard path capture did not reach the sauna dressing room.");
+                Application.Quit(1);
+                yield break;
+            }
+
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, "sauna-dressing-room-arrival.png"));
+            Application.Quit();
+        }
+
+        IEnumerator CaptureYardMotion(string folder, string name, int frames, float interval = 0.12f)
+        {
+            yield return new WaitForSecondsRealtime(1.7f);
+            for (var i = 0; i < frames; i++)
+            {
+                yield return new WaitForEndOfFrame();
+                SaveShot(Path.Combine(folder, $"{name}-{i:00}.png"));
+                yield return new WaitForSecondsRealtime(interval);
+            }
+        }
+
+        IEnumerator WalkToYardCapture(Vector2 point)
+        {
+            _holdFigures = false;
+            _places.WalkYardForCapture(point);
+            var deadline = Time.unscaledTime + 20f;
+            while (_places.YardWalking && Time.unscaledTime < deadline)
+                yield return null;
+            _holdFigures = true;
+            Debug.Log($"Yard capture: feet {_places.YardFeet:F4}, camera {_places.YardCaptureCamera:F4}, frame {_frameRect:F2}, content {_content.rect:F2}.");
+        }
+
+        IEnumerator CaptureYardStill(string folder, string name)
+        {
+            _places.SetYardCapture(false, false);
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, name + "-reference.png"));
+
+            _places.SetYardCapture(false, true);
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            SaveShot(Path.Combine(folder, name + "-detail.png"));
+        }
+
         IEnumerator TakeShots(string folder)
         {
             Directory.CreateDirectory(folder);

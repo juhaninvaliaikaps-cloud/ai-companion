@@ -83,7 +83,7 @@ The password row at the bottom writes the same per-user key file as **AI Compani
 
 ## Try it in the editor
 
-1. Open the project in Unity 6000.6.6f1.
+1. Open the project in Unity 6000.7.0f1.
 2. Set a key with **AI Companion > Set xAI API Key**, or with the password row on the panel. Restart the editor first if you use the `XAI_API_KEY` environment variable.
 3. Open `Assets/_Project/Scenes/Main.unity` and enter Play mode. Click the Game view so it has keyboard focus.
 4. The panel starts open to the left of the model, with a clear gap between its right edge and her silhouette. It should not cover her face or body, and it stays inside the Game view while you rotate her. **F10** hides it. **F10** again shows it and focuses the field. Quit and Play again: the last open or closed state comes back. To change the spacing, select **AppBootstrap** and edit **Chat Panel > Side Gap**. The Console logs `ChatPanel: pos ...` at most once a second when the rect changes.

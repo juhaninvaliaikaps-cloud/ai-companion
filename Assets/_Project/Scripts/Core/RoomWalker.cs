@@ -102,8 +102,12 @@ namespace AICompanion.Core
         }
 
         /// <summary>Moves along the walk. Returns true while still walking.</summary>
-        public bool Tick(float deltaSeconds)
+        public bool Tick(float deltaSeconds) => Tick(deltaSeconds, out _);
+
+        /// <summary>Also returns the actual distance advanced through the path, in tiles.</summary>
+        public bool Tick(float deltaSeconds, out float moved)
         {
+            moved = 0f;
             var budget = Mathf.Max(0f, deltaSeconds) * Speed;
             while (budget > 0f && _next < _path.Count)
             {
@@ -117,12 +121,14 @@ namespace AICompanion.Core
                     X = target.X;
                     Y = target.Y;
                     budget -= distance;
+                    moved += distance;
                     _next++;
                 }
                 else
                 {
                     X += Mathf.Sign(dx) * Mathf.Min(Mathf.Abs(dx), budget);
                     Y += Mathf.Sign(dy) * Mathf.Min(Mathf.Abs(dy), budget);
+                    moved += budget;
                     budget = 0f;
                 }
             }
