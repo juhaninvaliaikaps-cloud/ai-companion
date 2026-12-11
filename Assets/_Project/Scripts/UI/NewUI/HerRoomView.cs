@@ -2239,6 +2239,8 @@ namespace AICompanion.NewUI
             yield return new WaitForEndOfFrame();
             SaveShot(Path.Combine(folder, "roof-reference.png"));
 
+            _places.SetYardCapture(true, true, 0f);
+            yield return CaptureYardMotion(folder, "roof-breeze", 22);
             _places.SetYardCapture(true, true);
             yield return CaptureYardMotion(folder, "roof-gust", 32);
             Application.Quit();
