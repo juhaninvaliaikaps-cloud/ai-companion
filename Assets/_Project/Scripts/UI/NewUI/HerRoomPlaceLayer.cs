@@ -13,7 +13,7 @@ namespace AICompanion.NewUI
     /// and whoever is standing there. The room keeps running underneath and shows again when he comes back.
     /// Clicks on a door are reported; the visit decides where they lead.
     /// </summary>
-    sealed class HerRoomPlaceLayer
+    sealed partial class HerRoomPlaceLayer
     {
         const float FeetPivot = 16f / 256f;
 
@@ -44,6 +44,7 @@ namespace AICompanion.NewUI
             _shell = Raw(bars.transform, "Picture", Texture2D.whiteTexture, true);
             HappiUiKit.Stretch(_shell.rectTransform, 0f, 0f, 0f, 0f);
             _shell.gameObject.AddComponent<HerRoomInput>().Pressed = OnPressed;
+            BuildYard();
 
             var caption = HappiUiKit.Text(_shell.transform, "Place name", string.Empty, 18f,
                 new Color(0.98f, 0.95f, 0.9f), TextAlignmentOptions.Center, true);
@@ -60,6 +61,7 @@ namespace AICompanion.NewUI
 
             _player = Figure(_shell.transform, "Place player");
             _her = Figure(_shell.transform, "Place her");
+            BuildYardWeatherPreview();
             _root.SetActive(false);
         }
 
@@ -77,11 +79,9 @@ namespace AICompanion.NewUI
             _visit = visit;
             _root.SetActive(true);
             _root.transform.SetAsLastSibling();
-            _shownArt = artPath ?? string.Empty;
-            _shell.texture = Load(_shownArt);
-            Fit(_shell.texture);
-            _shell.color = tint;
             var place = visit.Place(visit.UserPlace);
+            ShowYard(visit, place != null && place.walkableYard);
+            ChangePicture(artPath ?? string.Empty, tint);
             _caption.text = place != null ? place.name : string.Empty;
             _caption.fontSize = HappiTheme.Current.FontBody;
             _frame = -1f;
@@ -91,7 +91,10 @@ namespace AICompanion.NewUI
             if (herHere)
                 PlaceFigure(_her, her, visit.StandHer(), frame);
             LayoutDoors(visit);
+            if (_yardActive)
+                UpdateYardCamera();
             _caption.transform.parent.SetAsLastSibling();
+            ShowYardWeatherPreview();
         }
 
         /// <summary>The clock tint, the frame size, and a picture change when the gate opens or closes. No allocations: Update calls this.</summary>
@@ -103,16 +106,24 @@ namespace AICompanion.NewUI
             _shell.color = tint;
             artPath = artPath ?? string.Empty;
             if (_shownArt != artPath)
-            {
-                _shownArt = artPath;
-                _shell.texture = Load(_shownArt);
-                Fit(_shell.texture);
-            }
+                ChangePicture(artPath, tint);
+            if (_yardActive)
+                UpdateYardCamera();
             if (Mathf.Abs(_frame - frame) < 0.5f)
                 return;
             _frame = frame;
             _player.rectTransform.sizeDelta = new Vector2(frame, frame);
             _her.rectTransform.sizeDelta = new Vector2(frame, frame);
+        }
+
+        void ChangePicture(string artPath, Color tint)
+        {
+            _shownArt = artPath;
+            _shell.texture = _yardActive ? Texture2D.whiteTexture : Load(artPath);
+            Fit(_shell.texture);
+            _shell.color = tint;
+            if (_yardActive)
+                SetYardPictures(tint);
         }
 
         public void Tint(Color tint)
@@ -159,8 +170,18 @@ namespace AICompanion.NewUI
             if (r.width <= 0f || r.height <= 0f)
                 return;
             var point = new Vector2((local.x - r.xMin) / r.width, 1f - (local.y - r.yMin) / r.height);
+            if (_yardActive)
+                point = YardWalk.ToMap(_yardCamera, point);
             var door = _visit.DoorAt(_visit.UserPlace, point);
-            if (door != null)
+            if (_yardActive)
+            {
+                Rect spot;
+                if (door != null && HomeVisit.TrySpot(door, _visit.UserPlace, out spot))
+                    _yard.WalkToDoor(door.id, spot);
+                else
+                    _yard.WalkTo(point);
+            }
+            else if (door != null)
                 DoorClicked(door.id);
         }
 
@@ -179,7 +200,11 @@ namespace AICompanion.NewUI
                     var widget = Widget(used);
                     used++;
                     widget.Root.SetActive(true);
-                    Anchor(widget.Root, spot.xMin, spot.yMin, spot.xMax, spot.yMax);
+                    widget.Spot = spot;
+                    if (_yardActive)
+                        SetYardAnchors(widget.Root, spot);
+                    else
+                        Anchor(widget.Root, spot.xMin, spot.yMin, spot.xMax, spot.yMax);
                     var other = visit.Place(HomeVisit.Other(door, visit.UserPlace));
                     widget.Label.text = other != null ? other.name : string.Empty;
                     widget.Label.fontSize = HappiTheme.Current.FontBody * 0.8f;
@@ -213,13 +238,23 @@ namespace AICompanion.NewUI
         void PlaceFigure(RawImage image, Texture texture, Vector2 feet, float frame)
         {
             image.texture = texture;
+            image.color = Color.white;
             image.enabled = texture != null;
             var rect = image.rectTransform;
-            rect.anchorMin = rect.anchorMax = new Vector2(feet.x, 1f - feet.y);
+            SetFigureAnchor(image, feet);
             rect.pivot = new Vector2(0.5f, FeetPivot);
-            rect.anchoredPosition = Vector2.zero;
             rect.sizeDelta = new Vector2(frame, frame);
             image.transform.SetAsLastSibling();
+        }
+
+        static void SetFigureAnchor(RawImage image, Vector2 feet)
+        {
+            var rect = image.rectTransform;
+            var anchor = new Vector2(feet.x, 1f - feet.y);
+            if (rect.anchorMin == anchor && rect.anchorMax == anchor)
+                return;
+            rect.anchorMin = rect.anchorMax = anchor;
+            rect.anchoredPosition = Vector2.zero;
         }
 
         Texture Load(string path)
@@ -270,6 +305,7 @@ namespace AICompanion.NewUI
         {
             public GameObject Root;
             public TextMeshProUGUI Label;
+            public Rect Spot;
         }
     }
 }

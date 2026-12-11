@@ -4,7 +4,7 @@
 
 - **EditMode tests** on every push to `main` and every pull request (`EditMode and PlayMode tests` check).
 - The job authenticates Unity Personal and returns the seat when it ends. It is serialized through the `unity-personal-license` concurrency group because Personal has one seat.
-- The Unity editor image is pinned: `unityci/editor:ubuntu-6000.6.6f1-base-3`.
+- The Unity editor image is pinned: `unityci/editor:ubuntu-6000.7.0f1-base-4.0.0`.
 
 ### Why EditMode only
 
@@ -30,7 +30,7 @@ Window capture is covered in [SCREEN_LOOK.md](SCREEN_LOOK.md). Encrypted local f
 EditMode:
 
 ```powershell
-& "E:\Unity Editor\6000.6.6f1\Editor\Unity.exe" -batchmode -nographics `
+& "E:\Unity Editor\6000.7.0f1\Editor\Unity.exe" -batchmode -nographics `
   -projectPath "C:\path\to\ai-companion" `
   -runTests -testPlatform EditMode `
   -testResults "$env:TEMP\editmode.xml" `
@@ -40,7 +40,7 @@ EditMode:
 PlayMode:
 
 ```powershell
-& "E:\Unity Editor\6000.6.6f1\Editor\Unity.exe" -batchmode -nographics `
+& "E:\Unity Editor\6000.7.0f1\Editor\Unity.exe" -batchmode -nographics `
   -projectPath "C:\path\to\ai-companion" `
   -runTests -testPlatform PlayMode `
   -testResults "$env:TEMP\playmode.xml" `
