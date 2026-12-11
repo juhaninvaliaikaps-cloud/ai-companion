@@ -1,3 +1,4 @@
+using AICompanion.Audio;
 using AICompanion.Core;
 using AICompanion.Settings;
 using UnityEngine;
@@ -31,6 +32,7 @@ namespace AICompanion.NewUI
             _source = host.AddComponent<AudioSource>();
             _source.playOnAwake = false;
             _source.spatialBlend = 0f;
+            AudioRouting.Route(_source, AudioBus.UI);
 
             _navigation = MakeNavigationClick();
             _activation = MakeClip("Ribbon Activate", 0.064f, 0.22f, 770f, 970f);

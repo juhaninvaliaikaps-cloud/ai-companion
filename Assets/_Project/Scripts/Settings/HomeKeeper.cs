@@ -311,6 +311,7 @@ namespace AICompanion.Settings
                 HomePrompt.Block(pack, _state.framing, shared, nowLight),
                 HomePrompt.Block(pack, _state.framing, reading, nowLight),
                 pack.Id, _state.framing);
+            HomeNow.SetActiveEvent(_world != null ? _world.activeEvent : string.Empty);
         }
 
         /// <summary>

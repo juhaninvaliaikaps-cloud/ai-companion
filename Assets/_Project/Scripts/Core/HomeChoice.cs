@@ -274,6 +274,7 @@ namespace AICompanion.Core
         static string _localLightBlock = string.Empty;
         static string _packId = string.Empty;
         static string _framing = string.Empty;
+        static string _activeEvent = string.Empty;
 
         /// <summary>The block for every route: no local-only reading in it.</summary>
         public static string Block => _block;
@@ -301,6 +302,17 @@ namespace AICompanion.Core
         public static string Framing => _framing;
         public static bool LivesAtHome => _block.Length > 0;
 
+        /// <summary>
+        /// JUH-301: the pack event that is already active (snowstorm, thaw, hard-frost, thunderstorm), or empty.
+        /// Ambience listens to this. Setting it does not roll or end events.
+        /// </summary>
+        public static string ActiveEvent => _activeEvent;
+
+        public static void SetActiveEvent(string id)
+        {
+            _activeEvent = string.IsNullOrEmpty(id) ? string.Empty : id;
+        }
+
         public static void Set(string block, string packId, string framing)
         {
             Set(block, block, packId, framing);
@@ -325,6 +337,7 @@ namespace AICompanion.Core
         public static void Reset()
         {
             Set(null, null, null, null, null, null);
+            _activeEvent = string.Empty;
         }
 
         /// <summary>The prompt with the shared home block after it, or unchanged in her own world.</summary>
