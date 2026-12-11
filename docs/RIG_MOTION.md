@@ -154,4 +154,4 @@ python tools/rig-motion-preview/plot_rig_motion.py tools/rig-motion-preview/out/
 python tools/rig-motion-preview/rig_motion_video.py --dll <p2l_runtime.dll> --rig <Happi.p2lrt> --wav <voice.wav> --crop 88,20,240,300 --width 480
 ```
 
-It needs numpy and ffmpeg. `p2l_render` writes straight (not premultiplied) alpha. The output folder is git-ignored. Rigs, voices and renders stay on Jussi's PC.
+Add `--invert ParamAngleX` (repeatable) when a rig axis runs the other way. It needs numpy and ffmpeg. `p2l_render` writes straight (not premultiplied) alpha. The output folder is git-ignored. Rigs, voices and renders stay on Jussi's PC.

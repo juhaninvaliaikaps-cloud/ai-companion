@@ -21,6 +21,7 @@ static class Program
         string wav = null, outDir = "out", rigParams = null;
         var seed = 7;
         var fps = 60;
+        var bindings = new List<RigParameterBinding>();
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -30,8 +31,18 @@ static class Program
                 case "--seed": seed = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--fps": fps = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--rig-params": rigParams = args[++i]; break;
+                case "--invert":
+                    // A standard name whose rig axis runs the other way, e.g. ParamAngleX.
+                    if (!RigParams.TryParse(args[++i], out var inverted))
+                    {
+                        Console.Error.WriteLine("unknown standard parameter " + args[i]);
+                        return 2;
+                    }
+
+                    bindings.Add(new RigParameterBinding(inverted, args[i], invert: true));
+                    break;
                 default:
-                    Console.WriteLine("usage: RigMotionPreview --wav <voice.wav> [--out <dir>] [--seed 7] [--fps 60] [--rig-params <params.json>]");
+                    Console.WriteLine("usage: RigMotionPreview --wav <voice.wav> [--out <dir>] [--seed 7] [--fps 60] [--rig-params <params.json>] [--invert ParamAngleX ...]");
                     return 2;
             }
         }
@@ -59,7 +70,7 @@ static class Program
         if (rigParams != null)
         {
             rigList = RigParamsFile.Read(rigParams);
-            map = RigParameterMap.Build(rigList);
+            map = RigParameterMap.Build(rigList, bindings);
             rigValues = new float[rigList.Count];
             rigCsv = new StringBuilder();
             rigCsv.Append("time");

@@ -9,7 +9,7 @@
 
 usage:
   python rig_motion_video.py --dll p2l_runtime.dll --rig Happi.p2lrt --wav voice.wav
-         [--out out] [--fps 30] [--width 540] [--crop x,y,w,h] [--seed 7]
+         [--out out] [--fps 30] [--width 540] [--crop x,y,w,h] [--seed 7] [--invert ParamAngleX ...]
 
 Needs: dotnet (to run the preview), ffmpeg on PATH, numpy.
 """
@@ -59,6 +59,8 @@ def main():
     ap.add_argument("--width", type=int, default=540)
     ap.add_argument("--crop", help="x,y,w,h in canvas pixels (default: whole canvas)")
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--invert", action="append", default=[],
+                    help="standard parameter whose rig axis runs the other way (repeatable), e.g. ParamAngleX")
     a = ap.parse_args()
 
     out = Path(a.out)
@@ -82,7 +84,7 @@ def main():
     project = HERE / "RigMotionPreview.csproj"
     subprocess.run(["dotnet", "run", "-c", "Release", "--project", str(project), "--",
                     "--wav", a.wav, "--out", str(out), "--seed", str(a.seed), "--fps", "60",
-                    "--rig-params", str(params_path)], check=True)
+                    "--rig-params", str(params_path)] + [x for p in a.invert for x in ("--invert", p)], check=True)
 
     with open(out / "rig-values.csv", newline="", encoding="utf-8") as f:
         rows = list(csv.reader(f))
