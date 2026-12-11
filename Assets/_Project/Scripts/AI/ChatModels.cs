@@ -120,6 +120,9 @@ namespace AICompanion.AI
         /// <summary>Leave earlier local-only turns out of this request. Cloud chat sets this.</summary>
         public bool OmitLocalOnly;
 
+        /// <summary>JUH-297: resend the last user line already in the transcript; do not add it again.</summary>
+        public bool RetryExistingUser;
+
         /// <summary>JUH-288: trim older history to this many characters; -1 keeps the conversation default.</summary>
         public int MaxHistoryCharacters = -1;
 
