@@ -33,6 +33,19 @@ The test container is occasionally killed by the runner with `exit 137` or an im
 
 The repository's Actions workflow permissions must allow creating checks. In the GitHub repo, open **Settings > Actions > General > Workflow permissions** and choose **Read and write permissions**. The workflow also requests `checks: write` for the token it uses.
 
+## Chat-history read probe
+
+A QA-only probe reads one history file and logs how many entries were read, where it stopped, and why. It never logs line text, and it does not move an unreadable file aside. With the Editor closed:
+
+```powershell
+& 'E:\Unity Editor\6000.7.0f1\Editor\Unity.exe' -batchmode -quit `
+  -projectPath '<repo>' `
+  -executeMethod AICompanion.UI.ChatHistoryQaTool.RunFromCommandLine `
+  '--history-read-check=C:\path\to\chat-history-<id>.json'
+```
+
+The log line is `History read check: file=... entries=N stoppedAt=N outcome=... reason=...`.
+
 ## Windows player
 
 Build `Builds\Windows\Happi.exe`. The standalone log is `%USERPROFILE%\AppData\LocalLow\AI Companion\Happi\Player.log`. The Editor log is still the Unity Editor log. It does not move with `productName`.
