@@ -120,11 +120,11 @@ float3 P2lMix(int mode, float3 s, float3 d)
     return float3(P2lSeparable(mode, s.r, d.r), P2lSeparable(mode, s.g, d.g), P2lSeparable(mode, s.b, d.b));
 }
 
-// Straight texel to the premultiplied source the header describes.
-float4 P2lShade(float4 straight, float3 multiply, float3 screen, float opacity, float coverage, float invert)
+// Page texel (premultiplied at load, P2lPages.Premultiply) to the premultiplied source the header describes.
+float4 P2lShade(float4 premultiplied, float3 multiply, float3 screen, float opacity, float coverage, float invert)
 {
-    float a = straight.a;
-    float3 c = straight.rgb * a * multiply;
+    float a = premultiplied.a;
+    float3 c = premultiplied.rgb * multiply;
     c += screen * a - c * screen;
     float k = opacity * lerp(coverage, 1.0 - coverage, saturate(invert));
     return float4(c * k, a * k);

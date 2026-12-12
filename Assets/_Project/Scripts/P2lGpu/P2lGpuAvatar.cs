@@ -33,6 +33,46 @@ namespace AICompanion.P2lGpu
 
         public float LastSubmitMilliseconds { get; private set; }
 
+        /// <summary>
+        /// JUH-320: rig bytes read from disk by the host. When set before the component is enabled,
+        /// they are used instead of <see cref="rigAsset"/>.
+        /// </summary>
+        [NonSerialized] public byte[] rigBytes;
+
+        /// <summary>
+        /// JUH-320: false switches off the runtime's own blink, breath, look and lip sync, so a host
+        /// that drives those parameters is their only owner.
+        /// </summary>
+        [NonSerialized] public bool runtimeBehaviors = true;
+
+        /// <summary>
+        /// JUH-320: false keeps the world-space quad hidden, for a host that shows <see cref="Output"/>
+        /// somewhere else (a uGUI RawImage). Set before the component is enabled.
+        /// </summary>
+        [NonSerialized] public bool displayQuad = true;
+
+        /// <summary>JUH-320: the offscreen picture (premultiplied alpha). Null until the rig has started.</summary>
+        public Texture Output => _ready ? _color : null;
+
+        public bool IsReady => _ready;
+
+        public float CanvasWidth => _frame != null ? _frame.CanvasWidth : 0f;
+        public float CanvasHeight => _frame != null ? _frame.CanvasHeight : 0f;
+
+        /// <summary>JUH-320: how many parameters the loaded rig declares.</summary>
+        public int ParameterCount => _frame != null && _frame.Handle != IntPtr.Zero ? (int)P2lNative.p2l_parameter_count(_frame.Handle) : 0;
+
+        /// <summary>JUH-320: one parameter's id and its range, as the rig file declares them. Allocates the id string.</summary>
+        public bool TryGetParameter(int index, out string id, out float min, out float max, out float defaultValue)
+        {
+            id = null;
+            min = max = defaultValue = 0f;
+            if (_frame == null || _frame.Handle == IntPtr.Zero || index < 0 || index >= ParameterCount)
+                return false;
+            id = P2l.Utf8(P2lNative.p2l_parameter_id(_frame.Handle, (uint)index));
+            return P2lNative.p2l_parameter_range(_frame.Handle, (uint)index, out min, out max, out defaultValue);
+        }
+
         static readonly ProfilerMarker DrawMarker = new ProfilerMarker("P2lGpu.Draw");
 
         P2lFrame _frame;
@@ -58,6 +98,7 @@ namespace AICompanion.P2lGpu
         int _height;
         float _scale;
         bool _ready;
+        bool _blocksRanOut;
         readonly Stopwatch _clock = new Stopwatch();
 
         [StructLayout(LayoutKind.Sequential)]
@@ -93,7 +134,9 @@ namespace AICompanion.P2lGpu
             _clock.Restart();
             DrawMarker.Begin();
             _displayMaterial.SetFloat("_Flip", flipDisplay ? 1f : 0f);
-            _frame.Update(Time.deltaTime);
+            var steps = P2lUpdateSteps.Plan(Time.deltaTime, out var step);
+            for (var i = 0; i < steps; i++)
+                _frame.Update(step);
             _frame.Pull();
             UploadVertices();
             _schedule.Build(_frame, _ops);
@@ -120,15 +163,21 @@ namespace AICompanion.P2lGpu
 
         void StartRig()
         {
-            var asset = rigAsset != null ? rigAsset : Resources.Load<TextAsset>("P2l/example");
-            if (asset == null)
+            var asset = rigBytes != null || rigAsset != null ? rigAsset : Resources.Load<TextAsset>("P2l/example");
+            if (rigBytes == null && asset == null)
                 throw new InvalidOperationException("No rig assigned and Resources/P2l/example is missing.");
             var shader = Resources.Load<Shader>("P2l/P2lMesh");
             var display = Resources.Load<Shader>("P2l/P2lPremul");
             if (shader == null || display == null || !shader.isSupported)
                 throw new InvalidOperationException("P2l shaders did not load.");
 
-            _frame = P2lFrame.Load(asset.bytes);
+            _frame = P2lFrame.Load(rigBytes ?? asset.bytes);
+            if (!runtimeBehaviors)
+                P2lNative.p2l_behaviors(_frame.Handle, 0u);
+            // Load evaluated the rig once, so the command list shows how deep its groups nest.
+            var depth = P2lGpuSchedule.MaxDepth(_frame.Commands, _frame.CommandCount);
+            if (depth > P2lGpuSchedule.MaxGroupDepth)
+                throw new InvalidOperationException("the rig nests groups " + depth + " deep; the renderer has layers for " + P2lGpuSchedule.MaxGroupDepth + ".");
             _width = Mathf.Max(1, pixelWidth);
             _height = Mathf.Max(1, Mathf.RoundToInt(_width * _frame.CanvasHeight / _frame.CanvasWidth));
             _scale = Mathf.Min(_width / _frame.CanvasWidth, _height / _frame.CanvasHeight);
@@ -142,14 +191,7 @@ namespace AICompanion.P2lGpu
                 var page = _frame.Pages[i];
                 if (page.Png == null)
                     continue;
-                var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false, true)
-                {
-                    wrapMode = TextureWrapMode.Clamp,
-                    filterMode = FilterMode.Bilinear,
-                    name = "P2l page " + i
-                };
-                texture.LoadImage(page.Png);
-                _pages[i] = texture;
+                _pages[i] = LoadPage(page.Png, "P2l page " + i);
             }
 
             var layout = new[]
@@ -180,7 +222,7 @@ namespace AICompanion.P2lGpu
             _color = NewTarget("P2l color");
             _backdrop = NewTarget("P2l backdrop");
             _mask = NewTarget("P2l mask");
-            _layers = new RenderTexture[8];
+            _layers = new RenderTexture[P2lGpuSchedule.MaxGroupDepth + 1];
             for (var i = 0; i < _layers.Length; i++)
                 _layers[i] = NewTarget("P2l layer " + i);
 
@@ -209,6 +251,7 @@ namespace AICompanion.P2lGpu
             renderer.receiveShadows = false;
             renderer.lightProbeUsage = LightProbeUsage.Off;
             renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            renderer.enabled = displayQuad;
             _ready = true;
         }
 
@@ -360,8 +403,46 @@ namespace AICompanion.P2lGpu
         MaterialPropertyBlock NextBlock()
         {
             if (_blockCount >= _blocks.Length)
+            {
+                if (!_blocksRanOut)
+                {
+                    _blocksRanOut = true;
+                    UnityEngine.Debug.LogWarning("P2lGpuAvatar: the rig needs more than " + _blocks.Length + " draws in a frame; the rest are dropped. Logged once.", this);
+                }
+
                 return null;
+            }
+
             return _blocks[_blockCount++];
+        }
+
+        /// <summary>
+        /// Decodes one page, premultiplies it (no dark fringes from filtering) and builds its
+        /// mipmaps (no shimmer when the rig is drawn smaller than the page).
+        /// </summary>
+        static Texture2D LoadPage(byte[] png, string pageName)
+        {
+            var decoded = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            try
+            {
+                if (!decoded.LoadImage(png, false))
+                    throw new InvalidOperationException(pageName + " is not a readable PNG.");
+                var pixels = decoded.GetPixels32();
+                P2lPages.Premultiply(pixels);
+                var texture = new Texture2D(decoded.width, decoded.height, TextureFormat.RGBA32, true, true)
+                {
+                    wrapMode = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Trilinear,
+                    name = pageName
+                };
+                texture.SetPixels32(pixels);
+                texture.Apply(true, true);
+                return texture;
+            }
+            finally
+            {
+                Destroy(decoded);
+            }
         }
 
         static Mesh FullQuad(int width, int height)
