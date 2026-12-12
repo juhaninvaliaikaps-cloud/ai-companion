@@ -48,7 +48,7 @@ map.Apply(motion.Update(input, Time.deltaTime), values); // rename + clamp into 
 | --- | --- | --- |
 | `ParamAngleX` | degrees, + toward screen-right | `GazeHeadMotion` |
 | `ParamAngleY` | degrees, + up | `GazeHeadMotion` |
-| `ParamAngleZ` | degrees, head tilt | `GazeHeadMotion` |
+| `ParamAngleZ` | degrees, + counterclockwise on screen (as the JUH-316 head-turn rig) | `GazeHeadMotion` |
 | `ParamBodyAngleX` | degrees, + toward screen-right | `GazeHeadMotion` |
 | `ParamEyeLOpen`, `ParamEyeROpen` | 0 shut to 1 open | `RigBlinkScheduler` |
 | `ParamEyeBallX`, `ParamEyeBallY` | -1 to 1, + screen-right / up | `GazeHeadMotion` |
