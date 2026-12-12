@@ -155,26 +155,26 @@ namespace AICompanion.Core
                     trace?.Invoke($"{slot} r{span.Alias}: rejected, no shared distinctive detail");
                     continue;
                 }
-                var heard = false;
-                if (userTexts != null)
+                // A detail the user said inside this request does not count as recall.
+                // Only when every shared detail was heard is the citation an echo.
+                var unheard = new List<string>();
+                foreach (var detail in details)
                 {
-                    for (var i = 0; i < userTexts.Count && !heard; i++)
+                    var heard = false;
+                    if (userTexts != null)
                     {
-                        var said = Stems(userTexts[i]);
-                        foreach (var detail in details)
-                        {
-                            if (!said.Contains(detail))
-                                continue;
-                            heard = true;
-                            break;
-                        }
+                        for (var i = 0; i < userTexts.Count && !heard; i++)
+                            heard = Stems(userTexts[i]).Contains(detail);
                     }
+                    if (!heard)
+                        unheard.Add(detail);
                 }
-                if (heard)
+                if (unheard.Count == 0)
                 {
-                    trace?.Invoke($"{slot} r{span.Alias}: rejected, the user already said that in this request");
+                    trace?.Invoke($"{slot} r{span.Alias}: rejected, every shared detail was said in this request");
                     continue;
                 }
+                details = unheard;
                 var score = details.Count;
                 var rival = 0;
                 for (var i = 0; i < _items.Count; i++)

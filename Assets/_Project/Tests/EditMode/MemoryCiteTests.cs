@@ -106,6 +106,21 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void Verify_AcceptsWhenOnlyOneOfSeveralDetailsWasHeard()
+        {
+            var sources = Sources("Mittens the cat hates the vacuum.");
+            var phrase = "Mittens, the cat who hates the vacuum";
+            var spans = new List<MemoryCiteSpan> { new MemoryCiteSpan { Alias = 1, Phrase = phrase } };
+
+            var links = sources.Verify(phrase + ".", spans,
+                new[] { "Mittens was sleeping on the sofa." }, null);
+
+            Assert.AreEqual(1, links.Length);
+            Assert.AreEqual("id1", links[0].id);
+            Assert.AreEqual(phrase, links[0].phrase);
+        }
+
+        [Test]
         public void HistoryCitations_UseThisTurnsAliasAndSkipEntriesNotOffered()
         {
             var sources = new ChatMemorySources("memory.json");
