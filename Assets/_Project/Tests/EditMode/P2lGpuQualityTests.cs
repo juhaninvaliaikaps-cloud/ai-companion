@@ -153,6 +153,40 @@ namespace AICompanion.Tests.EditMode
             Assert.AreEqual(P2lGpuSchedule.MaxGroupDepth - 1, ops[ops.Count - P2lGpuSchedule.MaxGroupDepth].Index, "the first end closes the seventh group");
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Schedule_RestoresMeshMaskOnlyWhenGroupOverwritesIt(bool maskedGroup)
+        {
+            var child = Mesh();
+            child.MaskCount = 1;
+            child.Masks = new[] { 2 };
+            var sibling = Mesh();
+            sibling.MaskCount = 1;
+            sibling.Masks = new[] { 2 };
+            var frame = new P2lFrame
+            {
+                MeshCount = 4,
+                Meshes = new[] { child, sibling, Mesh(), Mesh() },
+                PartCount = 1,
+                Groups = new[] { new P2lGroupView { MaskCount = maskedGroup ? 1 : 0, Masks = new[] { 3 } } },
+                CommandCount = 4,
+                Commands = new[] { -2, 0, -1, 1 }
+            };
+
+            var ops = new List<P2lGpuSchedule.Op>();
+            new P2lGpuSchedule().Build(frame, ops);
+            Assert.AreEqual(maskedGroup ? 6 : 5, ops.Count);
+            Assert.AreEqual(P2lGpuSchedule.EndGroup, ops[3].Kind);
+            if (maskedGroup)
+            {
+                Assert.AreEqual(P2lGpuSchedule.DrawMask, ops[4].Kind);
+                Assert.AreEqual(2, ops[4].Index);
+                Assert.AreEqual(1, ops[4].ClearMask);
+            }
+            Assert.AreEqual(P2lGpuSchedule.Draw, ops[ops.Count - 1].Kind);
+            Assert.AreEqual(1, ops[ops.Count - 1].Index);
+        }
+
         static P2lMeshView Mesh()
         {
             return new P2lMeshView

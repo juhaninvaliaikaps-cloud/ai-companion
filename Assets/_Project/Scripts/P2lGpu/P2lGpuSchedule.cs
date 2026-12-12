@@ -88,7 +88,11 @@ namespace AICompanion.P2lGpu
 
                     if (_depth <= 0)
                         continue;
-                    ops.Add(new Op { Kind = EndGroup, Index = _open[_depth] });
+                    var group = _open[_depth];
+                    ops.Add(new Op { Kind = EndGroup, Index = group });
+                    // Compositing a masked group overwrites the shared mask texture.
+                    if (group >= 0 && group < frame.PartCount && frame.Groups[group].MaskCount > 0)
+                        _lastMaskCount = -1;
                     _depth--;
                     continue;
                 }
