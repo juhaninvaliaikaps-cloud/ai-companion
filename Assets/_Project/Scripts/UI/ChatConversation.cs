@@ -664,7 +664,7 @@ namespace AICompanion.UI
         public int ClashTurn;
         ChatMemorySources _memorySources;
         // JUH-221: what the user said this session; a detail they said is not a recollection.
-        readonly List<string> _sessionUserTexts = new List<string>();
+        readonly List<string> _requestUserTexts = new List<string>();
         MemoryCiteStreamFilter _citeFilter;
 
         CueStreamFilter _filter;
@@ -698,12 +698,16 @@ namespace AICompanion.UI
                 return Task.FromResult(missing);
             }
 
+            _requestUserTexts.Clear();
+            for (var i = 0; i < request.Messages.Count; i++)
+            {
+                if (request.Messages[i].Role == ChatRole.User)
+                    _requestUserTexts.Add(request.Messages[i].Content);
+            }
             AddTurnReminder(request, TurnReminder);
             var generation = _conversation.Generation;
             _generation = generation;
             _memorySources = null;
-            if (!string.IsNullOrWhiteSpace(userText))
-                _sessionUserTexts.Add(userText);
             if (IncludeMemoryLinks && (options == null || !options.Ephemeral && !options.SingleTurn))
                 request.MemorySources = sources =>
                 {
@@ -845,7 +849,7 @@ namespace AICompanion.UI
                         : null;
                     if (spans.Count > 0 && _memorySources == null)
                         trace?.Invoke("inline: span written but no sources were offered");
-                    var links = _memorySources?.Verify(visible, spans, _sessionUserTexts, trace);
+                    var links = _memorySources?.Verify(visible, spans, _requestUserTexts, trace);
                     if (_memorySources != null)
                         UnityEngine.Debug.Log($"Memory links: {_memorySources.Count} offered, {links?.Length ?? 0} verified.");
                     if (clash != null)

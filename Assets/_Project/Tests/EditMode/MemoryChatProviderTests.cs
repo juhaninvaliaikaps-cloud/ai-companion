@@ -103,8 +103,8 @@ namespace AICompanion.Tests.EditMode
             Assert.IsTrue(result.Ok);
             StringAssert.Contains("[r1] Likes coffee with oat milk", inner.LastRequest.SystemPrompt);
             StringAssert.Contains(MemoryChatProvider.InlineCiteInstruction, inner.LastRequest.SystemPrompt);
-            // The one-line turn reminder is for the local route only.
-            StringAssert.DoesNotContain(MemoryChatProvider.InlineCiteReminder, inner.LastRequest.Messages[0].Content);
+            // The cloud route gets the same newest-turn reminder as local.
+            StringAssert.Contains(MemoryChatProvider.InlineCiteReminder, inner.LastRequest.Messages[0].Content);
             Assert.AreEqual("coffee?", conversation.Lines[0].Text);
             StringAssert.DoesNotContain("private almond milk", inner.LastRequest.SystemPrompt);
             Assert.AreEqual("I picked up oat milk. private almond milk?", result.Text);
@@ -176,7 +176,7 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
-        public async Task RibbonRecall_LocalRouteGetsTheReminderAndSkipsWhatTheUserSaidThisSession()
+        public async Task RibbonRecall_LocalRouteGetsTheReminderAndKeepsWhatTheUserSaidThisSession()
         {
             _store.AddFact("Likes coffee with oat milk", privateMode: false);
             var inner = new FakeProvider(ChatDefaults.LocalId)
@@ -193,13 +193,13 @@ namespace AICompanion.Tests.EditMode
             StringAssert.EndsWith(MemoryChatProvider.InlineCiteReminder, outgoing);
             Assert.AreEqual(1, conversation.Lines[1].MemoryLinks.Count);
 
-            // Once the user has said the detail in this session, repeating it is not a recollection.
+            // The user's line in this request says the detail, so echoing it is hearing, not recall.
             await exchange.Run(provider, "I switched to oat milk in my coffee last week.", "Be kind.", .5f, 128, CancellationToken.None);
 
             // The earlier reply keeps its citation in the request, numbered for this turn.
             Assert.AreEqual("Your [[mem:r1]]oat milk[[/mem]] again?", inner.LastRequest.Messages[1].Content);
             Assert.AreEqual("Your oat milk again?", conversation.Lines[3].Text);
-            Assert.IsTrue(conversation.Lines[3].MemoryLinks == null || conversation.Lines[3].MemoryLinks.Count == 0);
+            Assert.IsNull(conversation.Lines[3].MemoryLinks);
         }
 
         [Test]
@@ -524,3 +524,4 @@ namespace AICompanion.Tests.EditMode
         }
     }
 }
+
