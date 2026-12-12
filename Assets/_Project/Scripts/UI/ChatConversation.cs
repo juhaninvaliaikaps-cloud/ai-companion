@@ -136,6 +136,44 @@ namespace AICompanion.UI
         }
 
         public bool IsBusy { get; private set; }
+
+        /// <summary>The last visible user line, or empty when there is none.</summary>
+        public string LastUserText
+        {
+            get
+            {
+                for (var i = _lines.Count - 1; i >= 0; i--)
+                {
+                    if (_lines[i].Kind == ChatLineKind.User)
+                        return _lines[i].Text ?? string.Empty;
+                }
+
+                return string.Empty;
+            }
+        }
+
+        /// <summary>Remove only the failed reply after the last user line, keeping the user's line.</summary>
+        public bool RemoveLastReply()
+        {
+            if (IsBusy || _lines.Count == 0)
+                return false;
+            var i = _lines.Count - 1;
+            var removed = false;
+            while (i >= 0 && _lines[i].Kind != ChatLineKind.User)
+            {
+                if (_lines[i].Kind != ChatLineKind.Assistant && _lines[i].Kind != ChatLineKind.System)
+                    return false;
+                _lines.RemoveAt(i);
+                removed = true;
+                i--;
+            }
+
+            if (i < 0 || !removed)
+                return false;
+            Revision++;
+            return true;
+        }
+
         public int Revision { get; private set; }
 
         /// <summary>
@@ -190,12 +228,22 @@ namespace AICompanion.UI
             if (IsBusy || text.Length == 0)
                 return false;
 
+            var retryExistingUser = options != null && options.RetryExistingUser;
+            if (retryExistingUser &&
+                (_lines.Count == 0 || _lines[_lines.Count - 1].Kind != ChatLineKind.User))
+                return false;
+
             Generation++;
-            var user = new ChatLine(ChatLineKind.User, text, false);
-            var localOnly = (options != null && options.LocalOnly) || MarkLocalNow;
-            if (localOnly)
-                user.LocalOnly = true;
-            _lines.Add(user);
+            ChatLine user = null;
+            if (!retryExistingUser)
+            {
+                user = new ChatLine(ChatLineKind.User, text, false);
+                var localOnly = (options != null && options.LocalOnly) || MarkLocalNow;
+                if (localOnly)
+                    user.LocalOnly = true;
+                _lines.Add(user);
+            }
+
             var includeLocalOnly = options == null || !options.OmitLocalOnly;
             request = options != null && options.SingleTurn
                 ? BuildSingle(systemPrompt, temperature, maxTokens, text)
@@ -210,12 +258,15 @@ namespace AICompanion.UI
             }
 
             var assistant = new ChatLine(ChatLineKind.Assistant, string.Empty, true);
-            if (localOnly)
+            if (user != null && user.LocalOnly)
+                assistant.LocalOnly = true;
+            else if (retryExistingUser && _lines.Count > 0 && _lines[_lines.Count - 1].LocalOnly)
                 assistant.LocalOnly = true;
             _lines.Add(assistant);
             if (options != null && options.Ephemeral)
             {
-                user.KeepInHistory = false;
+                if (user != null)
+                    user.KeepInHistory = false;
                 assistant.KeepInHistory = false;
             }
 
