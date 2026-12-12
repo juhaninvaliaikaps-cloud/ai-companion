@@ -634,7 +634,8 @@ namespace AICompanion.Tests.EditMode
 
 #if UNITY_5_3_OR_NEWER
             // Unity's own recorder, in case the Mono counter above reads zero for everything.
-            Assert.That(() => GcFrames(2000), UnityEngine.TestTools.Constraints.Is.Not.AllocatingGCMemory());
+            // Called as a static method: a using for UnityEngine.TestTools.Constraints would make NUnit's Is ambiguous.
+            Assert.That(() => GcFrames(2000), UnityEngine.TestTools.Constraints.ConstraintExtensions.AllocatingGCMemory(Is.Not));
 #else
             Assert.That(counterWorks, Is.True, "the allocation counter must see a known allocation");
 #endif
