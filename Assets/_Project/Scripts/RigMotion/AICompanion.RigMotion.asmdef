@@ -1,0 +1,16 @@
+{
+    "name": "AICompanion.RigMotion",
+    "rootNamespace": "AICompanion.RigMotion",
+    "references": [
+        "AICompanion.Avatar"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

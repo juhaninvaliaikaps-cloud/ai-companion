@@ -15,6 +15,7 @@
         "AICompanion.ScreenLook",
         "AICompanion.NewUI",
         "AICompanion.GameCompanion",
+        "AICompanion.RigMotion",
         "UnityEngine.UI",
         "Unity.TextMeshPro",
         "UnityEngine.TestRunner",
