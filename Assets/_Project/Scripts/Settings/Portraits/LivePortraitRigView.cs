@@ -49,10 +49,9 @@ namespace AICompanion.Settings
         LivePortraitRigModel _model;
         RawImage _image;
         Material _material;
-        byte[] _bytes;
+        readonly LivePortraitRigFile _source = new LivePortraitRigFile();
         string _folder;
-        string _path;
-        bool _fileFound;
+        bool _readBlocked;
         bool _failed;
         float _checkIn;
         float _hiddenFor;
@@ -139,50 +138,49 @@ namespace AICompanion.Settings
             var settings = _settings != null ? _settings.CurrentSettings : null;
             if (settings == null || !settings.LivePortraitRig || _panel == null || !_panel.RibbonCutouts
                 || _panel.IntimateMode || _panel.PhotoMask == null || ExpressionPortraitPanel.ShownRect.width <= 0f)
-                return false;
-
-            // Look for the file when the portrait folder changes, then every few seconds while it is missing.
-            if (!ReferenceEquals(_folder, _panel.CurrentFolder))
             {
-                _folder = _panel.CurrentFolder;
                 _checkIn = 0f;
+                return false;
             }
 
             _checkIn -= Time.unscaledDeltaTime;
-            if (_checkIn <= 0f)
+            var folderChanged = !ReferenceEquals(_folder, _panel.CurrentFolder);
+            if (folderChanged || _checkIn <= 0f)
             {
                 _checkIn = CheckSeconds;
-                Check();
+                var path = _source.FilePath;
+                if (folderChanged)
+                {
+                    _folder = _panel.CurrentFolder;
+                    path = string.IsNullOrEmpty(_folder) ? null : Path.Combine(_folder, RigFileName);
+                }
+                if (_source.Refresh(path))
+                {
+                    Release();
+                    _failed = false;
+                    _readBlocked = false;
+                }
             }
+            else if (_readBlocked)
+                return false;
 
-            return _fileFound && !_failed;
-        }
-
-        void Check()
-        {
-            var path = string.IsNullOrEmpty(_folder) ? null : Path.Combine(_folder, RigFileName);
-            if (!string.Equals(path, _path, StringComparison.OrdinalIgnoreCase))
-            {
-                Release();
-                _bytes = null;
-                _failed = false;
-                _path = path;
-            }
-
-            _fileFound = path != null && File.Exists(path);
+            return _source.Exists && !_failed;
         }
 
         bool StartRig()
         {
+            byte[] bytes;
             try
             {
-                if (_bytes == null)
-                    _bytes = File.ReadAllBytes(_path);
+                bytes = File.ReadAllBytes(_source.FilePath);
+                _readBlocked = false;
             }
-            catch (Exception error)
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
             {
-                Debug.LogWarning("Live portrait rig: could not read " + _path + ": " + error.Message, this);
-                Fail();
+                // Retry a transient sharing violation at the next poll, not on every frame.
+                if (!_readBlocked)
+                    Debug.LogWarning("Live portrait rig: could not read " + _source.FilePath + ": " + error.Message, this);
+                _readBlocked = true;
                 return false;
             }
 
@@ -192,7 +190,7 @@ namespace AICompanion.Settings
             _rigObject.SetActive(false);
             _rigObject.transform.SetParent(transform, false);
             _avatar = _rigObject.AddComponent<P2lGpuAvatar>();
-            _avatar.rigBytes = _bytes;
+            _avatar.rigBytes = bytes;
             _avatar.runtimeBehaviors = false;
             _avatar.displayQuad = false;
             _avatar.pixelWidth = PixelWidth;
@@ -224,7 +222,7 @@ namespace AICompanion.Settings
             }
 
             var model = new LivePortraitRigModel(_seed++, parameters);
-            Debug.Log("Live portrait rig: " + Path.GetFileName(_path) + " drives " + model.BoundCount + " of " + count + " parameters.", this);
+            Debug.Log("Live portrait rig: " + RigFileName + " drives " + model.BoundCount + " of " + count + " parameters.", this);
             return model;
         }
 
@@ -258,7 +256,9 @@ namespace AICompanion.Settings
         void Drive()
         {
             var frame = new LivePortraitFrame();
-            Pointer(out frame.HasPointer, out frame.PointerX, out frame.PointerY);
+            frame.HasPointer = _settings.CurrentSettings.CursorLookAt;
+            if (frame.HasPointer || _model.Turning)
+                Pointer(out frame.PointerX, out frame.PointerY);
             frame.LeftHeld = LeftHeld();
             var face = LivePortraitRigModel.FacePoint(ExpressionPortraitPanel.ShownRect, Screen.height);
             frame.FaceX = face.x;
@@ -299,18 +299,14 @@ namespace AICompanion.Settings
             _panel.LiveRigShowing = true;
         }
 
-        void Pointer(out bool has, out float x, out float y)
+        void Pointer(out float x, out float y)
         {
             if (_cursorObject != null && _cursor.TryGetUnityScreenCursor(out x, out y))
-            {
-                has = true;
                 return;
-            }
 
             var mouse = Input.mousePosition;
             x = mouse.x;
             y = mouse.y;
-            has = true;
         }
 
         bool LeftHeld()

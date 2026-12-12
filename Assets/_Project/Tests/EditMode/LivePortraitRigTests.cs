@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using AICompanion.Avatar;
 using AICompanion.Core;
 using AICompanion.RigMotion;
@@ -153,6 +154,66 @@ namespace AICompanion.Tests.EditMode
             for (var i = 0; i < 120; i++)
                 model.Tick(frame, Dt);
             Assert.Less(Math.Abs(model.Values[x] - rest), 3f, "after release she eases back to the cursor");
+        }
+
+        [Test]
+        public void RigFile_DetectsReplacementRemovalAndReturnAtTheSamePath()
+        {
+            var file = new LivePortraitRigFile();
+            var path = Path.GetTempFileName();
+            try
+            {
+                var time = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+                File.WriteAllBytes(path, new byte[] { 1 });
+                File.SetLastWriteTimeUtc(path, time);
+                Assert.IsTrue(file.Refresh(path));
+                Assert.IsTrue(file.Exists);
+                Assert.IsFalse(file.Refresh(path));
+
+                File.WriteAllBytes(path, new byte[] { 2 });
+                File.SetLastWriteTimeUtc(path, time.AddMinutes(1));
+                Assert.IsTrue(file.Refresh(path), "new export with the same length");
+                Assert.IsFalse(file.Refresh(path));
+                File.WriteAllBytes(path, new byte[] { 3, 4 });
+                File.SetLastWriteTimeUtc(path, time.AddMinutes(1));
+                Assert.IsTrue(file.Refresh(path), "length changed with the same timestamp");
+
+                File.Delete(path);
+                Assert.IsTrue(file.Refresh(path));
+                Assert.IsFalse(file.Exists);
+                Assert.IsFalse(file.Refresh(path));
+                File.WriteAllBytes(path, new byte[] { 5, 6 });
+                File.SetLastWriteTimeUtc(path, time.AddMinutes(1));
+                Assert.IsTrue(file.Refresh(path));
+                Assert.IsTrue(file.Exists);
+                Assert.IsTrue(file.Refresh(null));
+                Assert.IsFalse(file.Exists);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [Test]
+        public void CursorLookOff_IgnoresPassiveGazeButAllowsCtrlDrag()
+        {
+            var model = new LivePortraitRigModel(7, HeadTurnRig());
+            var frame = Still(240f, 0f);
+            frame.HasPointer = false;
+            model.Tick(frame, Dt);
+            Assert.AreEqual(0f, model.Motion.HeadTarget.Yaw);
+
+            model.BeginTurn(500f, 400f);
+            frame.LeftHeld = true;
+            model.Tick(frame, Dt);
+            Assert.Less(model.Motion.HeadTarget.Yaw, -5f);
+            frame.LeftHeld = false;
+            model.Tick(frame, Dt);
+            Assert.AreEqual(0f, model.Motion.HeadTarget.Yaw);
+            frame.HasPointer = true;
+            model.Tick(frame, Dt);
+            Assert.Less(model.Motion.HeadTarget.Yaw, -5f);
         }
 
         [Test]

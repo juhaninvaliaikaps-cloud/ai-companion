@@ -14,12 +14,11 @@ With Ribbon chat open, the expression portrait automatically sits beside the cha
 
 **Settings → Appearance → 3D model → Live 2D rig in the ribbon portrait** (`livePortraitRig` in `settings.json`, default off). It needs **Show expression portrait** as well. With Ribbon chat on, the portrait draws Happi's live 2D rig instead of the photos. Issue: [JUH-320](https://linear.app/juhani-mustola/issue/JUH-320).
 
-- **The rig file:** `live-rig.p2lrt` in the portrait folder in use: the persona folder, or `%APPDATA%\ProjectLeia\portraits`. The folder is checked every 2 seconds. Without the file, the photos show as before. A file that fails to load is logged once and ignored until the folder changes.
+- **The rig file** is `live-rig.p2lrt` in the active portrait folder. Keep a neutral photo there for sizing and fallback. The portrait checks for removal, creation, timestamp and size changes every two seconds. A new export replaces the loaded rig. A missing or malformed rig falls back to photos until the file changes. Temporary read failures retry on the next check.
 - **Motion:** the shared rig motion system, [docs/RIG_MOTION.md](RIG_MOTION.md):
-  - blinks;
-  - eyes, head and body following the cursor;
-  - the mouth following her real voice through the lip-sync weights;
-  - breathing that quickens with her mood.
+  - She blinks and moves her mouth with her voice.
+  - Her head and body follow the cursor when **Look at cursor** is on. Ctrl+drag also works with it off.
+  - Independent eye movement and breathing require corresponding parameters in the rig.
 - **Framing:** head and shoulders. The picture shows the top 80% of the canvas width, centred, at the frame's shape.
 - **Ctrl+drag on the portrait** turns her head. Releasing eases her back to the cursor. A plain drag still moves and docks the portrait, as above. A plain drag on her body still moves the overlay window.
 - **When the photos come back:**
