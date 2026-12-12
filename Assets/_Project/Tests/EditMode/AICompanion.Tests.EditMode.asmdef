@@ -16,6 +16,8 @@
         "AICompanion.NewUI",
         "AICompanion.GameCompanion",
         "AICompanion.RigMotion",
+        "AICompanion.P2lRuntime",
+        "AICompanion.P2lGpu",
         "UnityEngine.UI",
         "Unity.TextMeshPro",
         "UnityEngine.TestRunner",
