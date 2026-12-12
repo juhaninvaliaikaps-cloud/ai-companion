@@ -263,6 +263,19 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void Head_TiltsToTheSideItTurns()
+        {
+            var system = new RigMotionSystem(4, Still);
+            Run(system, Cursor(250f, 0f), 1f);
+            Assert.That(system.Pose.AngleX, Is.GreaterThan(5f), "turned toward screen-right");
+            Assert.That(system.Pose.AngleZ, Is.LessThan(-0.5f), "tilts clockwise on screen, toward the turn");
+
+            Run(system, Cursor(-250f, 0f), 1f);
+            Assert.That(system.Pose.AngleX, Is.LessThan(-5f));
+            Assert.That(system.Pose.AngleZ, Is.GreaterThan(0.5f), "counterclockwise when she turns to screen-left");
+        }
+
+        [Test]
         public void StillCursor_EasesBackToNeutral()
         {
             var system = new RigMotionSystem(4, Still);

@@ -63,6 +63,7 @@ namespace AICompanion.RigMotion
         /// <summary>Head yaw in CursorLookMath degrees (positive toward screen-left).</summary>
         public float HeadYaw { get; private set; }
         public float HeadPitch { get; private set; }
+        /// <summary>Head roll in degrees, positive counterclockwise on screen.</summary>
         public float HeadRoll { get; private set; }
         public float BodyYaw { get; private set; }
 
@@ -102,7 +103,9 @@ namespace AICompanion.RigMotion
             var t = time * IdleHz;
             var yaw = headTarget.Yaw + IdleYawDegrees * idleScale * _yawNoise.Fractal(t);
             var pitch = headTarget.Pitch + IdlePitchDegrees * idleScale * _pitchNoise.Fractal(t + 101.3);
-            var roll = -RollPerYaw * headTarget.Yaw + IdleRollDegrees * idleScale * _rollNoise.Fractal(t + 211.7);
+            // The neck tilts to the side it turns to (cervical coupling): a turn toward screen-left
+            // (her right) tips her right ear down, a counterclockwise roll on screen (positive).
+            var roll = RollPerYaw * headTarget.Yaw + IdleRollDegrees * idleScale * _rollNoise.Fractal(t + 211.7);
             _headYaw.Step(MotionMath.Clamp(yaw, -CursorLookMath.MaxHeadYaw, CursorLookMath.MaxHeadYaw), HeadSmoothSeconds, deltaTime);
             _headPitch.Step(MotionMath.Clamp(pitch, -CursorLookMath.MaxHeadPitch, CursorLookMath.MaxHeadPitch), HeadSmoothSeconds, deltaTime);
             _headRoll.Step(MotionMath.Clamp(roll, -MaxHeadRoll, MaxHeadRoll), HeadSmoothSeconds, deltaTime);

@@ -83,7 +83,7 @@ Each parameter has exactly one owner. Nothing else may write it.
 
 - **Springs:** critically damped and solved exactly, so they're stable at any frame rate. From rest they reach the target without overshooting it. Eyes take 0.05 s, the head 0.16 s and the body 0.32 s.
 - **Order:** the eyes aim 1.4× further than the head (`CursorLookMath.Eyes`) and get there first. The head follows, and the body follows 30% of the head. Eyeballs are relative to the face, so they swing ahead on a fast move, then settle slightly ahead of the head.
-- **Head tilt:** the head tilts a little into a turn (0.12° of tilt per degree of yaw).
+- **Head tilt:** the head tilts a little to the side it turns to (0.12° of tilt per degree of yaw), as the neck does: a turn toward screen-right rolls it clockwise on screen (negative `ParamAngleZ`), a turn toward screen-left counterclockwise. Checked against the JUH-316 head-turn rig, whose +Z is counterclockwise, so its map needs no sign flip.
 - **Idle motion:** smooth value noise at about 0.2 Hz, with no sine waves, adds ±1.6° yaw, ±0.9° pitch, ±1.1° tilt and ±0.6° body. Because the eyes don't share the head's drift, they hold the target while the head moves.
 - **Saccades:** tiny eye hops (±1.3° / ±0.8°) every 0.45–2.2 s, in about 12 ms, and sometimes back to centre.
 - **Clamps:** every output is clamped to the CursorLookMath limits (roll ±8°, body ±10°), noise included.
