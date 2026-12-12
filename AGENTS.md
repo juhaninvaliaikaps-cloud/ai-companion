@@ -42,6 +42,7 @@ Do not mark an issue **Done** until its pull request is merged. Jussi decides wh
 - Never push to `main` directly.
 - **Overlapping work.** When two pull requests do the same job, keep the one that was tested (by default Claude Code's, which runs on the Windows PC) and close the other. When a pull request conflicts with a different feature already on `main`, combine the two. Never drop a merged feature to make a merge clean.
 - **The 3D Happi experiment** (JUH-269 to JUH-272) is Jussi's private experiment. Do not merge, integrate or depend on it until Jussi decides. Its model and art files stay on his PC: they never go to a cloud service or into this repository.
+- **Files go on E:, never C:** (JUH-319, Jussi, 2026-12-11). Everything you make on the PC goes on the E: drive, never on C:. That covers scratch files, exports, renders, recordings, listings, notes, helper scripts, downloaded tools and PR-body drafts. Use `E:/worktrees/juh-118-scratch/` for scratch and `E:/qa/...` for QA output. Tools keep their own install and config folders where they need them (Claude's settings and memory under `C:\Users\Jussi\.claude`, for example), and removing files from C: is still fine.
 
 ## 3. Code rules
 
