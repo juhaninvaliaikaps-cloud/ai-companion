@@ -35,6 +35,23 @@ namespace AICompanion.Overlay
         public const float SurfaceHeightFraction = 0.32f;
         public const float SurfaceNearMargin = 0.25f;
 
+        public static float PortraitZoomSize(float current, float home, float wheel)
+        {
+            return Mathf.Clamp(current * Mathf.Pow(1.16f, -wheel), home * .40f, home * 3.5f);
+        }
+
+        public static float PortraitZoomPixels(float current, float home, float pixels)
+        {
+            return Mathf.Clamp(current * Mathf.Pow(1.003f, -pixels), home * .40f, home * 3.5f);
+        }
+
+        public static Vector3 PortraitZoomCenter(Vector3 current, Vector3 pointer, float sizeRatio)
+        {
+            var shift = (pointer - current) * (1f - sizeRatio);
+            shift.z = 0f;
+            return current + shift;
+        }
+
         /// <summary>
         /// Place the camera so every point sits inside a padded frustum.
         /// <paramref name="bottomPadding"/> is a fraction of the point height and is

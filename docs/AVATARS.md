@@ -15,6 +15,18 @@ Press **F7** to cycle the local prefab, the VRM sample, and the FBX sample. **F8
 
 The console logs one line when a model is ready, for example `Avatar ready: CompanionSample humanoid=True shapes=20 aa=Aa,jawOpen ...`. That line is the blendshape list and the expression map. Code can read the same data from `IAvatarDescriptorService` (`TryGetBlendShapeNames`, `TryGetExpression`).
 
+## Desktop 2.5D preview (JUH-270)
+
+Launch the Windows player with `-happi-portrait-preview` to see the in-repo CC0 avatar in an orthographic head-and-shoulders view. The idle and facial drivers still animate the model. The same transparent framebuffer and silhouette test handle pointer input. Left-drag a visible part of the portrait to move the window. Empty pixels pass clicks through to the desktop.
+
+- Hold the right mouse button on the avatar and drag horizontally to turn her. A right click without a drag opens the avatar menu.
+- Hold the middle mouse button on the avatar and drag vertically to zoom around the point under the pointer. A middle click without a drag steps in. The wheel still zooms.
+- **H** switches hair. **J** switches clothes. Each sample has two deliberately simple options.
+- **K** opens and closes the jaw for two seconds without playing audio. Live TTS still uses the normal lip-sync path.
+- Every ten seconds the player log reports frame rate, longest frame, frame-rate cap and window resolution. When comparing with local inference, keep the same pointer position, window size and Ollama context, and compare warm runs of the same prompt.
+
+To try an approved model locally, assign it to **Local Prefab** on the avatar selection asset, build locally, and add `-happi-portrait-local-prefab` alongside the preview flag. Leave the private prefab and the local selection reference out of Git. Attach `AvatarWardrobe` to the prefab root and fill its Hair and Clothes lists with the fitted alternative objects in display order. Hair can be parented to the head bone. Deforming fabric needs to be bound to the avatar's skeleton in the prefab. `SetHair(index)` and `SetClothes(index)` select the respective object at runtime. Each list uses zero-based indices and should start with the default part.
+
 ## Expression names
 
 `ExpressionPresetMap` maps blendshape names onto `Aa`, `Ih`, `Ou`, `Ee`, `Oh`, `Blink`, `Joy`, `Angry`, `Sorrow`, `Fun`, `Surprised`, and the finer face channels in [EXPRESSIONS.md](EXPRESSIONS.md). Daz-style names such as `eCTRLMouthSmile` and `eCTRLBlush` use the same table.
