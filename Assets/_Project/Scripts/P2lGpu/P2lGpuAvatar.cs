@@ -98,6 +98,7 @@ namespace AICompanion.P2lGpu
         int _height;
         float _scale;
         bool _ready;
+        bool _blocksRanOut;
         readonly Stopwatch _clock = new Stopwatch();
 
         [StructLayout(LayoutKind.Sequential)]
@@ -133,7 +134,9 @@ namespace AICompanion.P2lGpu
             _clock.Restart();
             DrawMarker.Begin();
             _displayMaterial.SetFloat("_Flip", flipDisplay ? 1f : 0f);
-            _frame.Update(Time.deltaTime);
+            var steps = P2lUpdateSteps.Plan(Time.deltaTime, out var step);
+            for (var i = 0; i < steps; i++)
+                _frame.Update(step);
             _frame.Pull();
             UploadVertices();
             _schedule.Build(_frame, _ops);
@@ -171,6 +174,10 @@ namespace AICompanion.P2lGpu
             _frame = P2lFrame.Load(rigBytes ?? asset.bytes);
             if (!runtimeBehaviors)
                 P2lNative.p2l_behaviors(_frame.Handle, 0u);
+            // Load evaluated the rig once, so the command list shows how deep its groups nest.
+            var depth = P2lGpuSchedule.MaxDepth(_frame.Commands, _frame.CommandCount);
+            if (depth > P2lGpuSchedule.MaxGroupDepth)
+                throw new InvalidOperationException("the rig nests groups " + depth + " deep; the renderer has layers for " + P2lGpuSchedule.MaxGroupDepth + ".");
             _width = Mathf.Max(1, pixelWidth);
             _height = Mathf.Max(1, Mathf.RoundToInt(_width * _frame.CanvasHeight / _frame.CanvasWidth));
             _scale = Mathf.Min(_width / _frame.CanvasWidth, _height / _frame.CanvasHeight);
@@ -184,14 +191,7 @@ namespace AICompanion.P2lGpu
                 var page = _frame.Pages[i];
                 if (page.Png == null)
                     continue;
-                var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false, true)
-                {
-                    wrapMode = TextureWrapMode.Clamp,
-                    filterMode = FilterMode.Bilinear,
-                    name = "P2l page " + i
-                };
-                texture.LoadImage(page.Png);
-                _pages[i] = texture;
+                _pages[i] = LoadPage(page.Png, "P2l page " + i);
             }
 
             var layout = new[]
@@ -222,7 +222,7 @@ namespace AICompanion.P2lGpu
             _color = NewTarget("P2l color");
             _backdrop = NewTarget("P2l backdrop");
             _mask = NewTarget("P2l mask");
-            _layers = new RenderTexture[8];
+            _layers = new RenderTexture[P2lGpuSchedule.MaxGroupDepth + 1];
             for (var i = 0; i < _layers.Length; i++)
                 _layers[i] = NewTarget("P2l layer " + i);
 
@@ -403,8 +403,46 @@ namespace AICompanion.P2lGpu
         MaterialPropertyBlock NextBlock()
         {
             if (_blockCount >= _blocks.Length)
+            {
+                if (!_blocksRanOut)
+                {
+                    _blocksRanOut = true;
+                    UnityEngine.Debug.LogWarning("P2lGpuAvatar: the rig needs more than " + _blocks.Length + " draws in a frame; the rest are dropped. Logged once.", this);
+                }
+
                 return null;
+            }
+
             return _blocks[_blockCount++];
+        }
+
+        /// <summary>
+        /// Decodes one page, premultiplies it (no dark fringes from filtering) and builds its
+        /// mipmaps (no shimmer when the rig is drawn smaller than the page).
+        /// </summary>
+        static Texture2D LoadPage(byte[] png, string pageName)
+        {
+            var decoded = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            try
+            {
+                if (!decoded.LoadImage(png, false))
+                    throw new InvalidOperationException(pageName + " is not a readable PNG.");
+                var pixels = decoded.GetPixels32();
+                P2lPages.Premultiply(pixels);
+                var texture = new Texture2D(decoded.width, decoded.height, TextureFormat.RGBA32, true, true)
+                {
+                    wrapMode = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Trilinear,
+                    name = pageName
+                };
+                texture.SetPixels32(pixels);
+                texture.Apply(true, true);
+                return texture;
+            }
+            finally
+            {
+                Destroy(decoded);
+            }
         }
 
         static Mesh FullQuad(int width, int height)

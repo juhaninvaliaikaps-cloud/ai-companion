@@ -22,6 +22,12 @@ namespace AICompanion.P2lGpu
         public const int PassErase = 3;
         public const int PassShader = 4;
 
+        /// <summary>
+        /// How deep isolated groups may nest: one offscreen layer per level. P2lGpuAvatar refuses
+        /// a rig that nests deeper at load (<see cref="MaxDepth"/>).
+        /// </summary>
+        public const int MaxGroupDepth = 7;
+
         public struct Op
         {
             public int Kind;
@@ -30,9 +36,10 @@ namespace AICompanion.P2lGpu
             public int ClearMask;
         }
 
-        readonly int[] _open = new int[8];
+        readonly int[] _open = new int[MaxGroupDepth + 1];
         readonly int[] _lastMasks = new int[32];
         int _depth;
+        int _skipped;
         int _lastMaskCount = -1;
 
         public static int ChoosePass(int colorBlend, int alphaBlend)
@@ -52,6 +59,7 @@ namespace AICompanion.P2lGpu
         {
             ops.Clear();
             _depth = 0;
+            _skipped = 0;
             _lastMaskCount = -1;
             for (var i = 0; i < frame.CommandCount; i++)
             {
@@ -59,7 +67,12 @@ namespace AICompanion.P2lGpu
                 if (command <= -2)
                 {
                     if (_depth + 1 >= _open.Length)
+                    {
+                        // Too deep: draw its contents into the current layer, and let its End
+                        // close nothing (it used to close the parent group early).
+                        _skipped++;
                         continue;
+                    }
                     _depth++;
                     _open[_depth] = -2 - command;
                     ops.Add(new Op { Kind = BeginGroup, Index = _open[_depth] });
@@ -67,6 +80,12 @@ namespace AICompanion.P2lGpu
                 }
                 if (command == -1)
                 {
+                    if (_skipped > 0)
+                    {
+                        _skipped--;
+                        continue;
+                    }
+
                     if (_depth <= 0)
                         continue;
                     ops.Add(new Op { Kind = EndGroup, Index = _open[_depth] });
@@ -100,6 +119,33 @@ namespace AICompanion.P2lGpu
                     ops.Add(new Op { Kind = CopyBackdrop, Index = command });
                 ops.Add(new Op { Kind = Draw, Index = command, Pass = pass });
             }
+        }
+
+        /// <summary>The deepest group nesting in a command list (begin = -2 - part, end = -1).</summary>
+        public static int MaxDepth(int[] commands, int count)
+        {
+            if (commands == null)
+                return 0;
+            if (count > commands.Length)
+                count = commands.Length;
+            var depth = 0;
+            var max = 0;
+            for (var i = 0; i < count; i++)
+            {
+                var command = commands[i];
+                if (command <= -2)
+                {
+                    depth++;
+                    if (depth > max)
+                        max = depth;
+                }
+                else if (command == -1 && depth > 0)
+                {
+                    depth--;
+                }
+            }
+
+            return max;
         }
 
         bool SameMasks(P2lMeshView mesh)

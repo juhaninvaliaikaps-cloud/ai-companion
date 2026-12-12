@@ -25,6 +25,27 @@ Add `P2lGpuAvatar` to an object in front of the overlay camera and press Play. W
 
 If the picture is upside down in the Windows player, turn on **Flip Vertically** on the component.
 
+## Load and step rules
+
+- **Pages are premultiplied at load** (`P2lPages.Premultiply`), and each gets a full mip chain with trilinear filtering. Filtering premultiplied texels keeps a transparent neighbour's colour out of soft edges, so hair has no dark fringe, and a page drawn smaller than its size doesn't shimmer. The shader's `P2lShade` takes the premultiplied texel. The CPU `P2lRaster` still reads the straight page bytes.
+- **Group nesting has a limit.** Isolated groups nest at most `P2lGpuSchedule.MaxGroupDepth` (7) deep, one offscreen layer each. A rig that nests deeper is refused at load with an error naming its depth. If an evaluation ever goes deeper anyway, the extra group draws into its parent, and its end no longer closes the parent early.
+- **Draw budget:** when a frame needs more material blocks than the rig was sized for, the extra draws are dropped and a warning is logged once.
+- **Physics steps:** `_frame.Update` runs in steps of at most 1/30 s (`P2lUpdateSteps`). At the overlay's 15 fps that's two steps a frame. A frame longer than 4 steps (133 ms) is clamped, so a hitch doesn't throw hair and cloth.
+
+## Host accessors (JUH-320)
+
+A host that shows the picture somewhere else (the ribbon chat portrait) sets these **before** enabling the component:
+
+- `rigBytes`: rig bytes read from disk, used instead of `rigAsset`.
+- `runtimeBehaviors = false`: switches off the runtime's own blink, breath, look and lip sync (`p2l_behaviors(rig, 0)`), so the host owns those parameters.
+- `displayQuad = false`: keeps the world quad hidden.
+
+Once the rig has started, it reads:
+
+- `Output`: the premultiplied RenderTexture.
+- `IsReady`, `CanvasWidth` and `CanvasHeight`.
+- `ParameterCount` and `TryGetParameter(index, out id, out min, out max, out default)`: the rig's own ranges.
+
 ## Pixel check
 
 `tools/p2l-pixelcheck` loads the example rig, draws the same poses with `p2l_render` and with `P2lRaster` (the same blend, mask, and group rules as the shader), and compares bytes. On this build VM the maximum channel difference was 0 at 64, 160, and 256 pixels for parameter values -30, 0, 15, and 30.
