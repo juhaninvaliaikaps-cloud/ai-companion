@@ -27,6 +27,15 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 VOICE_STARTS = (1.0, 10.5)  # Scenario.VoiceStart1 / VoiceStart2 in Program.cs
 BACKGROUND = (242, 239, 233)
+SIMULATION_FPS = 60
+
+
+def video_frames(rows, fps):
+    """Sample each output frame at its end time. The first simulation row is at 1/60 s."""
+    count = len(rows) * fps // SIMULATION_FPS
+    for frame in range(1, count + 1):
+        tick = (frame * SIMULATION_FPS + fps // 2) // fps
+        yield rows[max(1, tick) - 1]
 
 
 def load_dll(path):
@@ -62,6 +71,8 @@ def main():
     ap.add_argument("--invert", action="append", default=[],
                     help="standard parameter whose rig axis runs the other way (repeatable), e.g. ParamAngleX")
     a = ap.parse_args()
+    if a.fps <= 0:
+        ap.error("--fps must be positive")
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -80,10 +91,10 @@ def main():
     params_path = out / "rig-params.json"
     params_path.write_text(json.dumps(params, indent=1), encoding="utf-8")
 
-    # The preview runs at 60 fps; the video takes every (60 / fps)-th row.
+    # Keep the simulation rate independent of the requested video frame rate.
     project = HERE / "RigMotionPreview.csproj"
     subprocess.run(["dotnet", "run", "-c", "Release", "--project", str(project), "--",
-                    "--wav", a.wav, "--out", str(out), "--seed", str(a.seed), "--fps", "60",
+                    "--wav", a.wav, "--out", str(out), "--seed", str(a.seed), "--fps", str(SIMULATION_FPS),
                     "--rig-params", str(params_path)] + [x for p in a.invert for x in ("--invert", p)], check=True)
 
     with open(out / "rig-values.csv", newline="", encoding="utf-8") as f:
@@ -91,8 +102,7 @@ def main():
     header, rows = rows[0], rows[1:]
     ids = header[1:]
     index = {p["id"]: i for i, p in enumerate(params)}
-    step = max(1, round(60 / a.fps))
-    rows = rows[step - 1::step]
+    rows = list(video_frames(rows, a.fps))
 
     cw, ch = C.c_float(), C.c_float()
     dll.p2l_canvas(rig, C.byref(cw), C.byref(ch))
@@ -109,7 +119,7 @@ def main():
         "ffmpeg", "-y", "-loglevel", "error",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}", "-r", str(a.fps), "-i", "-",
         "-i", a.wav,
-        "-filter_complex", f"[1:a]asplit[a1][a2];[a1]adelay={d1}:all=1[b1];[a2]adelay={d2}:all=1[b2];[b1][b2]amix=inputs=2:normalize=0[aout]",
+        "-filter_complex", f"[1:a]asplit[a1][a2];[a1]adelay={d1}:all=1[b1];[a2]adelay={d2}:all=1[b2];[b1][b2]amix=inputs=2:normalize=0,apad[aout]",
         "-map", "0:v", "-map", "[aout]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18",
         "-c:a", "aac", "-shortest", str(video)], stdin=subprocess.PIPE)
 
