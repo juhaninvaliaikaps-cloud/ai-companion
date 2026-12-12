@@ -155,3 +155,7 @@ secrets.json
 .env
 .env.*
 !.env.example
+
+# Python bytecode (tools/)
+__pycache__/
+*.pyc
