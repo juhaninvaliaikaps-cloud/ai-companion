@@ -27,6 +27,8 @@ If the picture is upside down in the Windows player, turn on **Flip Vertically**
 
 ## Load and step rules
 
+Meshes can reuse the previous mask until a masked group finishes. Compositing that group replaces the shared mask texture, so the next masked mesh redraws its mask.
+
 - **Pages are premultiplied at load** (`P2lPages.Premultiply`), and each gets a full mip chain with trilinear filtering. Filtering premultiplied texels keeps a transparent neighbour's colour out of soft edges, so hair has no dark fringe, and a page drawn smaller than its size doesn't shimmer. The shader's `P2lShade` takes the premultiplied texel. The CPU `P2lRaster` still reads the straight page bytes.
 - **Group nesting has a limit.** Isolated groups nest at most `P2lGpuSchedule.MaxGroupDepth` (7) deep, one offscreen layer each. A rig that nests deeper is refused at load with an error naming its depth. If an evaluation ever goes deeper anyway, the extra group draws into its parent, and its end no longer closes the parent early.
 - **Draw budget:** when a frame needs more material blocks than the rig was sized for, the extra draws are dropped and a warning is logged once.
