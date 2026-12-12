@@ -449,6 +449,8 @@ namespace AICompanion.Tests.EditMode
             Assert.IsTrue(LocalDataInventory.IsEncryptedFile("memory-lola.json"));
             Assert.IsTrue(LocalDataInventory.IsEncryptedFile("chat-history.json"));
             Assert.IsTrue(LocalDataInventory.IsEncryptedFile("chat-history-friend.json"));
+            Assert.IsTrue(LocalDataInventory.IsEncryptedFile("chat-history.json.20261205T120000000.bak"));
+            Assert.IsTrue(LocalDataInventory.IsEncryptedFile("chat-history-friend.json.20261205T120000000-2.bak"));
             Assert.IsTrue(LocalDataInventory.IsEncryptedFile("personas/friend.json"));
             Assert.IsTrue(LocalDataInventory.IsSecretFile("secrets.json"));
             Assert.IsFalse(LocalDataInventory.IsEncryptedFile("secrets.json"));
@@ -548,6 +550,7 @@ namespace AICompanion.Tests.EditMode
             { "RelationshipTimeline.cs", new[] { "timeline.json", "timeline-friend.json" } },
             { "SessionHandoff.cs", new[] { "pending-session.json", "pending-session-friend.json" } },
             { "CompanionSettings.cs", new[] { "settings.json", "chat-history.json", "chat-history-friend.json" } },
+            { "ChatHistoryStore.cs", new[] { "chat-history.json.20261205T120000000.bak" } },
             { "DesktopToolPermissions.cs", new[] { "desktop-tool-actions.json" } },
             { "LorebookFiles.cs", new[] { "personas/friend.lorebook" } },
             { "PersonaCatalog.cs", new[] { "personas/friend.json" } },

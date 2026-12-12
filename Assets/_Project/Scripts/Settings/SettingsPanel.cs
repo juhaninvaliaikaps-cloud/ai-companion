@@ -24,6 +24,7 @@ namespace AICompanion.Settings
         AvatarMount _mount;
         string _statusMessage = string.Empty;
         int _historyRevision = -1;
+        ChatHistoryStore _historyStore;
         int _probeSerial;
         bool _started;
         bool _applying;
@@ -57,6 +58,7 @@ namespace AICompanion.Settings
                 return;
 
             _started = true;
+            ChatHistoryQaTool.TryRun(Environment.GetCommandLineArgs());
             AdultClipWindow.InstallRouter();
             try
             {
@@ -383,6 +385,13 @@ namespace AICompanion.Settings
             }
         }
 
+        ChatHistoryStore HistoryStore(string path)
+        {
+            if (_historyStore == null || _historyStore.Path != path)
+                _historyStore = new ChatHistoryStore(path);
+            return _historyStore;
+        }
+
         void LoadHistory()
         {
             var path = SettingsLocations.HistoryFile(Folder(), _settings != null ? _settings.PersonaId : string.Empty);
@@ -393,21 +402,32 @@ namespace AICompanion.Settings
             if (chat == null)
                 return;
 
+            var store = HistoryStore(path);
             var read = ProtectedLocalFile.Read(path);
             if (read.Status == LocalReadStatus.Missing)
                 return;
             if (read.Status != LocalReadStatus.Ready)
             {
+                store.MarkUnreadable();
                 SetStatus("Saved chat history could not be read.");
                 return;
             }
 
             try
             {
-                chat.LoadTranscript(read.Text);
+                var result = chat.LoadTranscript(read.Text);
+                store.Observe(result);
+                if (result.Outcome == ChatHistoryReadOutcome.Partial)
+                {
+                    SetStatus("Chat history could not be read fully (" + result.EntriesRead +
+                        " entries). Saving is disabled for this session.");
+                    Debug.LogWarning("Chat history partially read: " + result.EntriesRead +
+                        " entries, stopped at " + result.StoppedAtIndex + " (" + result.Reason + ")");
+                }
             }
             catch (Exception)
             {
+                store.MarkUnreadable();
                 SetStatus("Saved chat history could not be read.");
             }
         }
@@ -427,9 +447,12 @@ namespace AICompanion.Settings
 
             try
             {
-                if (!ProtectedLocalFile.Write(path, chat.ExportTranscript()))
+                var store = HistoryStore(path);
+                if (!store.SaveTranscript(chat.ExportTranscript()))
                 {
-                    SetStatus("Could not save chat history.");
+                    SetStatus(store.Protected
+                        ? "Chat history was only partly read. Saving is disabled until you clear the chat."
+                        : "Could not save chat history.");
                     return;
                 }
 
@@ -515,6 +538,7 @@ namespace AICompanion.Settings
             var chat = GetComponent<ChatPanel>();
             if (chat != null)
                 chat.ClearTranscript();
+            _historyStore = null;
             GreetIfEmpty();
             _historyRevision = chat != null ? chat.TranscriptRevision : 0;
             SetStatus("Chat history cleared. The API key was kept.");

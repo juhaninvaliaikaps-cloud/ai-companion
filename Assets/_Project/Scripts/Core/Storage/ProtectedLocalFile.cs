@@ -65,6 +65,34 @@ namespace AICompanion.Core
             return Read(path, true);
         }
 
+        /// <summary>Read for a QA probe: never moves an unreadable file aside.</summary>
+        public static LocalRead ReadForDiagnostics(string path)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                return LocalRead.Missing;
+            try
+            {
+                var bytes = File.ReadAllBytes(path);
+                byte[] plain = bytes;
+                if (LocalAesGcm.IsMagic(bytes))
+                {
+                    var key = InstallKeyFile.ForPath(path);
+                    if (key == null)
+                        return LocalRead.Unreadable;
+                    plain = Open(key, AssociatedData(path), bytes);
+                    if (plain == null)
+                        return LocalRead.Unreadable;
+                }
+
+                string text;
+                return TryDecode(plain, out text) ? LocalRead.Ready(text) : LocalRead.Unreadable;
+            }
+            catch (Exception)
+            {
+                return LocalRead.Unreadable;
+            }
+        }
+
         static LocalRead Read(string path, bool allowRestore)
         {
             if (string.IsNullOrEmpty(path))

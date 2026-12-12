@@ -257,7 +257,13 @@ namespace AICompanion.Settings
         {
             _settings.ChatHistory = on;
             if (on)
-                SaveHistory();
+            {
+                var path = SettingsLocations.HistoryFile(Folder(), _settings.PersonaId);
+                if (!string.IsNullOrEmpty(path) && System.IO.File.Exists(path))
+                    LoadHistory();
+                else
+                    SaveHistory();
+            }
             ApplyLive();
         }
 
