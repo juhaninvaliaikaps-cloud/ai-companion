@@ -42,6 +42,17 @@ namespace AICompanion.RigMotion
             MaxJawOpen = tuning.Sanitized().MaxJawOpen;
         }
 
+        /// <summary>
+        /// For hosts that only see the mouth weights (<see cref="IMouthDriver.Weights"/>), not the
+        /// lip-sync frame: the viseme is read back from the weights (<see cref="MouthMotion.VisemeFrom"/>).
+        /// </summary>
+        public void SetMouth(MouthWeights weights, float maxJawOpen)
+        {
+            Mouth = weights;
+            Viseme = MouthMotion.VisemeFrom(weights);
+            MaxJawOpen = maxJawOpen;
+        }
+
         public void SetDrag(in DragTurnGesture gesture)
         {
             TurnDragActive = gesture.IsTurning;

@@ -33,6 +33,46 @@ namespace AICompanion.P2lGpu
 
         public float LastSubmitMilliseconds { get; private set; }
 
+        /// <summary>
+        /// JUH-320: rig bytes read from disk by the host. When set before the component is enabled,
+        /// they are used instead of <see cref="rigAsset"/>.
+        /// </summary>
+        [NonSerialized] public byte[] rigBytes;
+
+        /// <summary>
+        /// JUH-320: false switches off the runtime's own blink, breath, look and lip sync, so a host
+        /// that drives those parameters is their only owner.
+        /// </summary>
+        [NonSerialized] public bool runtimeBehaviors = true;
+
+        /// <summary>
+        /// JUH-320: false keeps the world-space quad hidden, for a host that shows <see cref="Output"/>
+        /// somewhere else (a uGUI RawImage). Set before the component is enabled.
+        /// </summary>
+        [NonSerialized] public bool displayQuad = true;
+
+        /// <summary>JUH-320: the offscreen picture (premultiplied alpha). Null until the rig has started.</summary>
+        public Texture Output => _ready ? _color : null;
+
+        public bool IsReady => _ready;
+
+        public float CanvasWidth => _frame != null ? _frame.CanvasWidth : 0f;
+        public float CanvasHeight => _frame != null ? _frame.CanvasHeight : 0f;
+
+        /// <summary>JUH-320: how many parameters the loaded rig declares.</summary>
+        public int ParameterCount => _frame != null && _frame.Handle != IntPtr.Zero ? (int)P2lNative.p2l_parameter_count(_frame.Handle) : 0;
+
+        /// <summary>JUH-320: one parameter's id and its range, as the rig file declares them. Allocates the id string.</summary>
+        public bool TryGetParameter(int index, out string id, out float min, out float max, out float defaultValue)
+        {
+            id = null;
+            min = max = defaultValue = 0f;
+            if (_frame == null || _frame.Handle == IntPtr.Zero || index < 0 || index >= ParameterCount)
+                return false;
+            id = P2l.Utf8(P2lNative.p2l_parameter_id(_frame.Handle, (uint)index));
+            return P2lNative.p2l_parameter_range(_frame.Handle, (uint)index, out min, out max, out defaultValue);
+        }
+
         static readonly ProfilerMarker DrawMarker = new ProfilerMarker("P2lGpu.Draw");
 
         P2lFrame _frame;
@@ -120,15 +160,17 @@ namespace AICompanion.P2lGpu
 
         void StartRig()
         {
-            var asset = rigAsset != null ? rigAsset : Resources.Load<TextAsset>("P2l/example");
-            if (asset == null)
+            var asset = rigBytes != null || rigAsset != null ? rigAsset : Resources.Load<TextAsset>("P2l/example");
+            if (rigBytes == null && asset == null)
                 throw new InvalidOperationException("No rig assigned and Resources/P2l/example is missing.");
             var shader = Resources.Load<Shader>("P2l/P2lMesh");
             var display = Resources.Load<Shader>("P2l/P2lPremul");
             if (shader == null || display == null || !shader.isSupported)
                 throw new InvalidOperationException("P2l shaders did not load.");
 
-            _frame = P2lFrame.Load(asset.bytes);
+            _frame = P2lFrame.Load(rigBytes ?? asset.bytes);
+            if (!runtimeBehaviors)
+                P2lNative.p2l_behaviors(_frame.Handle, 0u);
             _width = Mathf.Max(1, pixelWidth);
             _height = Mathf.Max(1, Mathf.RoundToInt(_width * _frame.CanvasHeight / _frame.CanvasWidth));
             _scale = Mathf.Min(_width / _frame.CanvasWidth, _height / _frame.CanvasHeight);
@@ -209,6 +251,7 @@ namespace AICompanion.P2lGpu
             renderer.receiveShadows = false;
             renderer.lightProbeUsage = LightProbeUsage.Off;
             renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            renderer.enabled = displayQuad;
             _ready = true;
         }
 

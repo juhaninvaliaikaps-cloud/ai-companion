@@ -172,6 +172,12 @@ namespace AICompanion.Settings
         public string PortraitFolder = string.Empty;
         public bool ShowExpressionPortrait;
 
+        /// <summary>
+        /// JUH-320: in ribbon chat, draw the live 2D rig (live-rig.p2lrt in the portrait folder)
+        /// in the expression portrait instead of the photos. Off by default.
+        /// </summary>
+        public bool LivePortraitRig;
+
         /// <summary>"3d" for the humanoid model, "video" for the looping 2D clip.</summary>
         public string AvatarMode = AvatarModeNames.ThreeD;
 
@@ -904,6 +910,8 @@ namespace AICompanion.Settings
                 settings.PortraitFolder = text;
             if (TryBool(json, "showExpressionPortrait", out flag))
                 settings.ShowExpressionPortrait = flag;
+            if (TryBool(json, "livePortraitRig", out flag))
+                settings.LivePortraitRig = flag;
             if (TryString(json, "avatarMode", out text))
                 settings.AvatarMode = text;
             if (TryString(json, "videoAvatarFolder", out text))
@@ -1114,6 +1122,7 @@ namespace AICompanion.Settings
             String(sb, "personaId", source.PersonaId);
             String(sb, "portraitFolder", source.PortraitFolder);
             Bool(sb, "showExpressionPortrait", source.ShowExpressionPortrait);
+            Bool(sb, "livePortraitRig", source.LivePortraitRig);
             String(sb, "avatarMode", source.AvatarMode);
             String(sb, "videoAvatarFolder", source.VideoAvatarFolder);
             Number(sb, "videoAvatarSize", source.VideoAvatarSize, false);

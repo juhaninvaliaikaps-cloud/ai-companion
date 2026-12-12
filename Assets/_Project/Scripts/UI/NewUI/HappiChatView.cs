@@ -1177,6 +1177,15 @@ namespace AICompanion.NewUI
             _portraitHandle.Pressed = () =>
             {
                 var pointer = Pointer();
+                // JUH-320: Ctrl on the live rig turns her head; a plain drag still moves and docks the portrait.
+                var control = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+                var rig = GetComponent<LivePortraitRigView>();
+                if (LivePortraitRigModel.DecidePress(control, rig != null && rig.Showing) == PortraitPress.TurnHead)
+                {
+                    rig.BeginTurn(pointer);
+                    return;
+                }
+
                 _portraitDragOffset = ExpressionPortraitPanel.ShownRect.position - new Vector2(pointer.x, Screen.height - pointer.y);
                 _portraitDragPending = true;
             };

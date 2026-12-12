@@ -1683,6 +1683,8 @@ namespace AICompanion.NewUI
             Section("Expression portrait");
             Toggle("Show expression portrait", S.ShowExpressionPortrait, v => Change(s => s.ShowExpressionPortrait = v));
             Note("Images load from the persona folder, or %APPDATA%\\ProjectLeia\\portraits.");
+            Toggle("Live 2D rig in the ribbon portrait", S.LivePortraitRig, v => Change(s => s.LivePortraitRig = v));
+            Note("Ribbon chat only. Draws live-rig.p2lrt from the portrait folder instead of the photos. Ctrl+drag the portrait to turn her head.");
             Section("Movement");
             Button("Reset rotation", () => { _settings.ResetAvatarRotation(); _rebuild = true; });
             Toggle("Look at cursor", S.CursorLookAt, v => Change(s => s.CursorLookAt = v));

@@ -48,6 +48,7 @@ namespace AICompanion.Settings
         Canvas _canvas;
         GameObject _canvasObject;
         RectTransform _frame;
+        RectTransform _photoMask;
         Image _plate;
         RibbonPortraitBase _ribbonBase;
         RibbonPortraitBlend _blend;
@@ -108,6 +109,21 @@ namespace AICompanion.Settings
         string _dialogueExpression;
 
         public bool RibbonCutouts { get; set; }
+
+        /// <summary>
+        /// JUH-320: the live 2D rig is drawn in this frame instead of the photos. The photo layers
+        /// keep their timing but are not drawn.
+        /// </summary>
+        public bool LiveRigShowing { get; set; }
+
+        /// <summary>JUH-320: the rounded, masked area the photos fill. Null until the frame is built.</summary>
+        public RectTransform PhotoMask => _photoMask;
+
+        /// <summary>JUH-320: the portrait folder in use (persona or standard). Null until one is found.</summary>
+        public string CurrentFolder => _folder;
+
+        /// <summary>JUH-320: the 18+ portrait set is showing. The live rig has no intimate states, so it steps aside.</summary>
+        public bool IntimateMode => _intimateMode;
 
         /// <summary>A temporary face override for a spoken clause. Body animation and mood keep their own cues.</summary>
         public void SetDialogueExpression(string expression) => _dialogueExpression = expression;
@@ -532,7 +548,7 @@ namespace AICompanion.Settings
                 _blend = RibbonPortraitBlend.Create(_frame, _ribbonBase.transform.GetSiblingIndex());
             }
 
-            useBlend &= _blend != null;
+            useBlend &= _blend != null && !LiveRigShowing;
             if (_blend != null)
             {
                 _blend.enabled = useBlend;
@@ -540,7 +556,7 @@ namespace AICompanion.Settings
                     _blend.SetFrames(first, second);
             }
 
-            var alpha = useBlend ? 0f : 1f;
+            var alpha = useBlend || LiveRigShowing ? 0f : 1f;
             SetLayerAlpha(_back, alpha);
             SetLayerAlpha(_mid, alpha);
             SetLayerAlpha(_front, alpha);
@@ -866,6 +882,7 @@ namespace AICompanion.Settings
             var maskObject = new GameObject("Mask");
             maskObject.transform.SetParent(plate.transform, false);
             var maskRect = maskObject.AddComponent<RectTransform>();
+            _photoMask = maskRect;
             maskRect.anchorMin = Vector2.zero;
             maskRect.anchorMax = Vector2.one;
             maskRect.offsetMin = new Vector2(PortraitPlacement.Border, PortraitPlacement.Border);
@@ -986,6 +1003,8 @@ namespace AICompanion.Settings
                 var host = hosts[i].gameObject;
                 if (host.GetComponent<ExpressionPortraitPanel>() == null)
                     host.AddComponent<ExpressionPortraitPanel>();
+                if (host.GetComponent<LivePortraitRigView>() == null)
+                    host.AddComponent<LivePortraitRigView>();
             }
         }
     }

@@ -2,7 +2,7 @@
 
 `AICompanion.RigMotion` (`Assets/_Project/Scripts/RigMotion`) turns Happi's state into live 2D rig parameters, once per frame. It's plain C#, with no MonoBehaviour and no scene objects, so any rig in any host (the chat portrait, the desktop overlay, Her Room) can use the same motion. Issue: [JUH-318](https://linear.app/juhani-mustola/issue/JUH-318), part of JUH-304.
 
-**Not connected yet.** No rig, renderer or host calls it in this version. Expression presets come in a second PR, after Jussi has seen the motion live.
+**First host:** the ribbon chat portrait ([JUH-320](https://linear.app/juhani-mustola/issue/JUH-320), see "Host: the ribbon chat portrait" below). Expression presets come in a second PR, after Jussi has seen the motion live.
 
 ## How a host uses it
 
@@ -22,6 +22,7 @@ var input = new RigMotionInput
     Excitement = excitement01,
 };
 input.SetLipSync(lipSyncFrame, lipSyncTuning);           // LipSyncMath.Advance output
+// or, with only IMouthDriver.Weights: input.SetMouth(weights, maxJawOpen) (viseme read back by MouthMotion.VisemeFrom)
 input.SetDrag(dragGesture);                              // see "Drag to turn" below
 map.Apply(motion.Update(input, Time.deltaTime), values); // rename + clamp into the rig's ranges
 // then write values[i] to the rig and evaluate it.
@@ -111,7 +112,24 @@ The current lip-sync estimator picks U for most of Jussi's recorded voice, becau
 - **No modifier:** `MoveWindow`. The host moves the overlay window exactly as before. Pressing the modifier mid-drag changes nothing.
 - **Release:** `None`. The cursor takes over again, and the head springs back to it without bouncing.
 
-The host chooses the key. Ctrl is the suggestion, to be confirmed with Jussi. The overlay's drag code must skip its window move while `Mode == TurnHead`.
+The host chooses the key. The ribbon portrait uses Ctrl. The host's own drag code must skip its move while `Mode == TurnHead`.
+
+## Host: the ribbon chat portrait
+
+JUH-320 shows the rig in the ribbon chat's expression portrait, in place of the photos. See `docs/PORTRAITS.md` → "Live 2D rig" for how to turn it on.
+
+- **`LivePortraitRigModel`** (`Scripts/Settings/Portraits`, plain C#) owns the `RigMotionSystem`, the map built from the loaded rig's own ranges (`p2l_parameter_range`), and the Ctrl+drag `DragTurnGesture`. Its tests are in `LivePortraitRigTests`.
+- **`LivePortraitRigView`** (MonoBehaviour, execution order 12100, after `LipSyncDriver`) does three things each frame:
+  - It reads the desktop cursor, `IMouthDriver.Weights`, the speech state and `IAvatarAnimator.Emotion`/`EmotionIntensity`.
+  - It ticks the model.
+  - It copies the driven values into #301's `P2lGpuAvatar`, which draws offscreen. A `RawImage` inside the portrait's rounded mask shows the picture with a premultiplied UI shader (`Resources/LivePortraitPremultiplied.shader`).
+- **One owner per parameter.** The runtime's own blink, breath, look and lip sync are switched off (`p2l_behaviors(rig, 0)`). Physics and anything the motion system doesn't drive, such as hair swing, stay with the rig.
+- **Inputs:**
+  - **Cursor:** measured from her face. It's 30% down the portrait, centred.
+  - **Talking:** the lip-sync playback level (`MouthOverride > 0.01`).
+  - **Mouth:** `SetMouth(weights, LipSyncTuning.DefaultMaxJawOpen)`.
+  - **Excitement:** from her emotion and its intensity, plus 0.15 while talking (`LivePortraitRigModel.Excitement`).
+- **Lag:** the renderer draws in its own `LateUpdate`, so the picture is one frame behind the values.
 
 ## Tests
 
