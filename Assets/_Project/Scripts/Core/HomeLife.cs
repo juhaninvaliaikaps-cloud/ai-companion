@@ -241,6 +241,7 @@ namespace AICompanion.Core
         public string activeUntilUtc = string.Empty;
         public List<HomeEventMark> events = new List<HomeEventMark>();
         public List<HomeNeedState> needs = new List<HomeNeedState>();
+        public bool needsPaused;
         public string lastAway = string.Empty;
 
         public string ToJson()
@@ -487,23 +488,24 @@ namespace AICompanion.Core
                 }
             }
 
-            if (m.needs == null)
+            // Persist each transition. A saved pause survives any number of ticks and restarts.
+            var paused = !needsOn;
+            var resuming = world.needsPaused && needsOn;
+            if (world.needsPaused != paused)
+            {
+                world.needsPaused = paused;
+                change.Changed = true;
+            }
+
+            if (!needsOn || m.needs == null)
                 return change;
             foreach (var need in m.needs)
             {
                 if (need == null || string.IsNullOrEmpty(need.id))
                     continue;
                 var state = world.Need(need.id);
-                var last = Parse(state.updatedUtc);
+                var last = resuming ? null : Parse(state.updatedUtc);
                 state.updatedUtc = Stamp(nowUtc);
-                if (!needsOn)
-                {
-                    // Frozen: the clock moves on with no drain, so turning Home needs back on doesn't count the pause.
-                    // Saved at most once an hour.
-                    if (last == null || (nowUtc - last.Value).TotalHours >= 1d)
-                        change.Changed = true;
-                    continue;
-                }
 
                 if (last != null && nowUtc > last.Value)
                 {

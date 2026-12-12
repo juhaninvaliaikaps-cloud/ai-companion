@@ -342,7 +342,7 @@ namespace AICompanion.Tests.EditMode
             world.Need("lamp-oil").updatedUtc = Stamp(T0);
             var later = T0.AddDays(2);
             var change = HomeLife.Advance(world, pack, Facts(later), later, false);
-            Assert.IsTrue(change.Changed, "the frozen clock is saved, at most once an hour");
+            Assert.IsTrue(change.Changed, "entering a pause is saved immediately");
             Assert.IsFalse(HomeLife.Advance(world, pack, Facts(later.AddMinutes(1)), later.AddMinutes(1), false).Changed);
             Assert.AreEqual(0.2f, world.Need("lamp-oil").level, 1e-4);
             Assert.AreEqual(string.Empty, world.Need("lamp-oil").shownDay);
@@ -363,6 +363,37 @@ namespace AICompanion.Tests.EditMode
             HomeLife.Advance(world, pack, Facts(on), on, true);
             Assert.AreEqual(0.9f, world.Need("lamp-oil").level, 1e-3, "five days off never drain");
             Assert.AreEqual(string.Empty, world.Need("lamp-oil").shownDay);
+        }
+
+        [Test]
+        public void Need_PauseAndResumeSurviveMinuteTicksAndRestarts()
+        {
+            var pack = Only();
+            var world = World();
+            HomeLife.Advance(world, pack, Facts(T0), T0, true);
+            world.Need("lamp-oil").level = 0.8f;
+            Assert.IsTrue(HomeLife.Advance(world, pack, Facts(T0), T0, false).Changed);
+            var path = HomeWorldStore.FileFor(_dir, world.packId);
+            Assert.IsTrue(HomeWorldStore.Save(path, world));
+            for (var minute = 1; minute <= 240; minute++)
+            {
+                var now = T0.AddMinutes(minute);
+                Assert.IsFalse(HomeLife.Advance(world, pack, Facts(now), now, false).Changed);
+            }
+
+            world = HomeWorldStore.Load(path, pack.Id);
+            Assert.IsTrue(world.needsPaused);
+            var resume = T0.AddDays(5);
+            Assert.IsTrue(HomeLife.Advance(world, pack, Facts(resume), resume, true).Changed);
+            Assert.AreEqual(0.8f, world.Need("lamp-oil").level, 1e-5);
+            Assert.AreEqual(resume, Utc(world.Need("lamp-oil").updatedUtc));
+            Assert.IsTrue(HomeWorldStore.Save(path, world));
+
+            world = HomeWorldStore.Load(path, pack.Id);
+            Assert.IsFalse(world.needsPaused);
+            var later = resume.AddDays(1);
+            HomeLife.Advance(world, pack, Facts(later), later, true);
+            Assert.AreEqual(0.65f, world.Need("lamp-oil").level, 1e-5, "only the active day drains");
         }
 
         [Test]

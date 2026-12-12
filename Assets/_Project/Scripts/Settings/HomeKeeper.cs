@@ -34,6 +34,7 @@ namespace AICompanion.Settings
         HomeWorld _world;
         string _worldPath;
         int _lastMinute = -1;
+        bool _lastNeedsOn;
 
         /// <summary>
         /// QA only (<c>-home-check</c>'s <c>clock</c> step, behind <see cref="QaGuard"/>): the local time life in the home
@@ -125,11 +126,12 @@ namespace AICompanion.Settings
             if (!_loaded || !string.Equals(persona, _personaId, StringComparison.Ordinal))
                 Load(persona);
 
-            // JUH-279 phase 3: life in the home moves on once a minute (no work, and no allocation, in between).
+            // Save a needs toggle promptly, even if the next minute tick is still far away.
             var minute = (int)(Time.unscaledTime / 60f);
-            if (minute != _lastMinute)
+            if (minute != _lastMinute || settings.HomeNeeds != _lastNeedsOn)
             {
                 _lastMinute = minute;
+                _lastNeedsOn = settings.HomeNeeds;
                 Tick();
             }
         }
