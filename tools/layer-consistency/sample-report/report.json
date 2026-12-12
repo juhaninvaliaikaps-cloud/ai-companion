@@ -1,0 +1,591 @@
+{
+  "tool": "layer-consistency",
+  "issue": "JUH-310",
+  "thresholds_status": "provisional",
+  "thresholds": {
+    "_comment": "PROVISIONAL. These are not the real Happi thresholds. Jussi sets them after the first run on real layer sets.",
+    "status": "provisional",
+    "colour": {
+      "part_delta_e_max": 8.0,
+      "palette_delta_e_max": 10.0
+    },
+    "proportions": {
+      "relative_delta_max": 0.1
+    },
+    "identity": {
+      "cosine_min": 0.94
+    },
+    "structure": {
+      "min_opaque_pixels": 16,
+      "halo_boundary_fraction_max": 0.2,
+      "min_halo_pixels": 12,
+      "min_hole_pixels": 24,
+      "hole_area_fraction_max": 0.01,
+      "required_any_of": [
+        [
+          "face"
+        ],
+        [
+          "front hair",
+          "back hair",
+          "side hair",
+          "hair",
+          "ahoge"
+        ],
+        [
+          "irides",
+          "eyes",
+          "eyewhite",
+          "eyelash"
+        ],
+        [
+          "mouth",
+          "mouth_open",
+          "mouth_close"
+        ]
+      ]
+    },
+    "seams": {
+      "boundary_delta_e_max": 12.0,
+      "smear_gradient_ratio_max": 2.5,
+      "min_overlap_pixels": 20
+    }
+  },
+  "passed": false,
+  "sets": [
+    {
+      "name": "good",
+      "source": "/tmp/tmpegfcwp7h/good.psd",
+      "kind": "psd",
+      "passed": true,
+      "warnings": [],
+      "notes": [],
+      "checks": {
+        "colours": {
+          "status": "pass",
+          "rows": [
+            {
+              "label": "hair vs reference",
+              "status": "pass",
+              "detail": "CIE76 0.0 (provisional limit 8.0)",
+              "delta": 0.0,
+              "limit": 8.0,
+              "counts": true
+            },
+            {
+              "label": "eyes vs reference",
+              "status": "pass",
+              "detail": "CIE76 0.0 (provisional limit 8.0)",
+              "delta": 0.0,
+              "limit": 8.0,
+              "counts": true
+            },
+            {
+              "label": "skin vs reference",
+              "status": "pass",
+              "detail": "CIE76 0.0 (provisional limit 8.0)",
+              "delta": 0.0,
+              "limit": 8.0,
+              "counts": true
+            },
+            {
+              "label": "outfit vs reference",
+              "status": "pass",
+              "detail": "CIE76 0.0 (provisional limit 8.0)",
+              "delta": 0.0,
+              "limit": 8.0,
+              "counts": true
+            },
+            {
+              "label": "palette vs reference",
+              "status": "pass",
+              "detail": "mean matched CIE76 0.0 (provisional limit 10.0)",
+              "delta": 0.0,
+              "limit": 10.0,
+              "counts": true
+            },
+            {
+              "label": "hair layers vs drifted",
+              "status": "info",
+              "detail": "CIE76 62.9 between the named layers (provisional limit 8.0)",
+              "delta": 62.872751464321674,
+              "limit": 8.0,
+              "counts": false
+            },
+            {
+              "label": "eyes layers vs drifted",
+              "status": "pass",
+              "detail": "CIE76 0.0 between the named layers (provisional limit 8.0)",
+              "delta": 0.0,
+              "limit": 8.0,
+              "counts": true
+            },
+            {
+              "label": "skin layers vs drifted",
+              "status": "pass",
+              "detail": "CIE76 3.1 between the named layers (provisional limit 8.0)",
+              "delta": 3.1217458662239936,
+              "limit": 8.0,
+              "counts": true
+            },
+            {
+              "label": "outfit layers vs drifted",
+              "status": "info",
+              "detail": "CIE76 105.3 between the named layers (provisional limit 8.0)",
+              "delta": 105.32757092029229,
+              "limit": 8.0,
+              "counts": false
+            }
+          ]
+        },
+        "proportions": {
+          "status": "pass",
+          "rows": [
+            {
+              "label": "head_to_body vs reference",
+              "status": "pass",
+              "detail": "this 0.567, reference 0.567, relative 0.000 (provisional limit 0.10)",
+              "delta": 0.0,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "eye_spacing vs reference",
+              "status": "pass",
+              "detail": "this 0.364, reference 0.364, relative 0.000 (provisional limit 0.10)",
+              "delta": 0.0,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "eye_size vs reference",
+              "status": "pass",
+              "detail": "this 0.159, reference 0.159, relative 0.000 (provisional limit 0.10)",
+              "delta": 0.0,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "shoulder_width vs reference",
+              "status": "pass",
+              "detail": "this 0.421, reference 0.421, relative 0.000 (provisional limit 0.10)",
+              "delta": 0.0,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "hip_width vs reference",
+              "status": "pass",
+              "detail": "this 0.289, reference 0.289, relative 0.000 (provisional limit 0.10)",
+              "delta": 0.0,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "head_to_body vs drifted",
+              "status": "info",
+              "detail": "this 0.567, other 0.745, relative 0.313 (provisional limit 0.10)",
+              "delta": 0.31334622823984526,
+              "limit": 0.1,
+              "counts": false
+            },
+            {
+              "label": "eye_spacing vs drifted",
+              "status": "pass",
+              "detail": "this 0.364, other 0.364, relative 0.000 (provisional limit 0.10)",
+              "delta": 0.0,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "eye_size vs drifted",
+              "status": "pass",
+              "detail": "this 0.159, other 0.159, relative 0.000 (provisional limit 0.10)",
+              "delta": 0.0,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "shoulder_width vs drifted",
+              "status": "pass",
+              "detail": "this 0.421, other 0.390, relative 0.073 (provisional limit 0.10)",
+              "delta": 0.07317073170731699,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "hip_width vs drifted",
+              "status": "pass",
+              "detail": "this 0.289, other 0.268, relative 0.073 (provisional limit 0.10)",
+              "delta": 0.07317073170731705,
+              "limit": 0.1,
+              "counts": true
+            }
+          ]
+        },
+        "identity": {
+          "status": "pass",
+          "rows": [
+            {
+              "label": "embedding vs reference",
+              "status": "pass",
+              "detail": "cosine 1.0000 (provisional minimum 0.94)",
+              "delta": 0.9999999999999991,
+              "limit": 0.94,
+              "counts": true
+            },
+            {
+              "label": "embedding vs drifted",
+              "status": "info",
+              "detail": "cosine 0.5015 (provisional minimum 0.94)",
+              "delta": 0.5015257717850634,
+              "limit": 0.94,
+              "counts": false
+            }
+          ]
+        },
+        "structure": {
+          "status": "pass",
+          "rows": [
+            {
+              "label": "required: face",
+              "status": "pass",
+              "detail": "found face",
+              "delta": null,
+              "limit": null,
+              "counts": true
+            },
+            {
+              "label": "required: front hair / back hair / side hair / hair / ahoge",
+              "status": "pass",
+              "detail": "found back hair, front hair",
+              "delta": null,
+              "limit": null,
+              "counts": true
+            },
+            {
+              "label": "required: irides / eyes / eyewhite / eyelash",
+              "status": "pass",
+              "detail": "found eyewhite, irides",
+              "delta": null,
+              "limit": null,
+              "counts": true
+            },
+            {
+              "label": "required: mouth / mouth_open / mouth_close",
+              "status": "pass",
+              "detail": "found mouth",
+              "delta": null,
+              "limit": null,
+              "counts": true
+            },
+            {
+              "label": "painted layers",
+              "status": "pass",
+              "detail": "9 layers have paint",
+              "delta": null,
+              "limit": null,
+              "counts": true
+            },
+            {
+              "label": "halos",
+              "status": "pass",
+              "detail": "no pale fringe on a coloured edge",
+              "delta": null,
+              "limit": null,
+              "counts": true
+            },
+            {
+              "label": "holes",
+              "status": "pass",
+              "detail": "no interior hole above the provisional size",
+              "delta": null,
+              "limit": null,
+              "counts": true
+            }
+          ]
+        },
+        "seams": {
+          "status": "pass",
+          "rows": [
+            {
+              "label": "hidden edges",
+              "status": "pass",
+              "detail": "5 overlapping layers stay continuous at the edge",
+              "delta": null,
+              "limit": null,
+              "counts": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "drifted",
+      "source": "/tmp/tmpegfcwp7h/drifted",
+      "kind": "png-folder",
+      "passed": false,
+      "warnings": [],
+      "notes": [],
+      "checks": {
+        "colours": {
+          "status": "fail",
+          "rows": [
+            {
+              "label": "hair vs reference",
+              "status": "fail",
+              "detail": "CIE76 62.9 (provisional limit 8.0)",
+              "delta": 62.872751464320224,
+              "limit": 8.0,
+              "counts": true
+            },
+            {
+              "label": "eyes vs reference",
+              "status": "pass",
+              "detail": "CIE76 0.0 (provisional limit 8.0)",
+              "delta": 0.0,
+              "limit": 8.0,
+              "counts": true
+            },
+            {
+              "label": "skin vs reference",
+              "status": "pass",
+              "detail": "CIE76 1.8 (provisional limit 8.0)",
+              "delta": 1.7512445245653432,
+              "limit": 8.0,
+              "counts": true
+            },
+            {
+              "label": "outfit vs reference",
+              "status": "fail",
+              "detail": "CIE76 99.4 (provisional limit 8.0)",
+              "delta": 99.42531143231744,
+              "limit": 8.0,
+              "counts": true
+            },
+            {
+              "label": "palette vs reference",
+              "status": "fail",
+              "detail": "mean matched CIE76 49.0 (provisional limit 10.0)",
+              "delta": 49.03025559300557,
+              "limit": 10.0,
+              "counts": true
+            },
+            {
+              "label": "hair layers vs good",
+              "status": "fail",
+              "detail": "CIE76 62.9 between the named layers (provisional limit 8.0)",
+              "delta": 62.872751464321674,
+              "limit": 8.0,
+              "counts": true
+            },
+            {
+              "label": "eyes layers vs good",
+              "status": "pass",
+              "detail": "CIE76 0.0 between the named layers (provisional limit 8.0)",
+              "delta": 0.0,
+              "limit": 8.0,
+              "counts": true
+            },
+            {
+              "label": "skin layers vs good",
+              "status": "pass",
+              "detail": "CIE76 3.1 between the named layers (provisional limit 8.0)",
+              "delta": 3.1217458662239936,
+              "limit": 8.0,
+              "counts": true
+            },
+            {
+              "label": "outfit layers vs good",
+              "status": "fail",
+              "detail": "CIE76 105.3 between the named layers (provisional limit 8.0)",
+              "delta": 105.32757092029229,
+              "limit": 8.0,
+              "counts": true
+            }
+          ]
+        },
+        "proportions": {
+          "status": "fail",
+          "rows": [
+            {
+              "label": "head_to_body vs reference",
+              "status": "fail",
+              "detail": "this 0.745, reference 0.567, relative 0.313 (provisional limit 0.10)",
+              "delta": 0.31334622823984526,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "eye_spacing vs reference",
+              "status": "pass",
+              "detail": "this 0.364, reference 0.364, relative 0.000 (provisional limit 0.10)",
+              "delta": 0.0,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "eye_size vs reference",
+              "status": "pass",
+              "detail": "this 0.159, reference 0.159, relative 0.000 (provisional limit 0.10)",
+              "delta": 0.0,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "shoulder_width vs reference",
+              "status": "pass",
+              "detail": "this 0.390, reference 0.421, relative 0.073 (provisional limit 0.10)",
+              "delta": 0.07317073170731699,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "hip_width vs reference",
+              "status": "pass",
+              "detail": "this 0.268, reference 0.289, relative 0.073 (provisional limit 0.10)",
+              "delta": 0.07317073170731705,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "head_to_body vs good",
+              "status": "fail",
+              "detail": "this 0.745, other 0.567, relative 0.313 (provisional limit 0.10)",
+              "delta": 0.31334622823984526,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "eye_spacing vs good",
+              "status": "pass",
+              "detail": "this 0.364, other 0.364, relative 0.000 (provisional limit 0.10)",
+              "delta": 0.0,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "eye_size vs good",
+              "status": "pass",
+              "detail": "this 0.159, other 0.159, relative 0.000 (provisional limit 0.10)",
+              "delta": 0.0,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "shoulder_width vs good",
+              "status": "pass",
+              "detail": "this 0.390, other 0.421, relative 0.073 (provisional limit 0.10)",
+              "delta": 0.07317073170731699,
+              "limit": 0.1,
+              "counts": true
+            },
+            {
+              "label": "hip_width vs good",
+              "status": "pass",
+              "detail": "this 0.268, other 0.289, relative 0.073 (provisional limit 0.10)",
+              "delta": 0.07317073170731705,
+              "limit": 0.1,
+              "counts": true
+            }
+          ]
+        },
+        "identity": {
+          "status": "fail",
+          "rows": [
+            {
+              "label": "embedding vs reference",
+              "status": "fail",
+              "detail": "cosine 0.5015 (provisional minimum 0.94)",
+              "delta": 0.5015257717850634,
+              "limit": 0.94,
+              "counts": true
+            },
+            {
+              "label": "embedding vs good",
+              "status": "fail",
+              "detail": "cosine 0.5015 (provisional minimum 0.94)",
+              "delta": 0.5015257717850634,
+              "limit": 0.94,
+              "counts": true
+            }
+          ]
+        },
+        "structure": {
+          "status": "fail",
+          "rows": [
+            {
+              "label": "required: face",
+              "status": "pass",
+              "detail": "found face",
+              "delta": null,
+              "limit": null,
+              "counts": true
+            },
+            {
+              "label": "required: front hair / back hair / side hair / hair / ahoge",
+              "status": "pass",
+              "detail": "found back hair, front hair",
+              "delta": null,
+              "limit": null,
+              "counts": true
+            },
+            {
+              "label": "required: irides / eyes / eyewhite / eyelash",
+              "status": "pass",
+              "detail": "found eyewhite, irides",
+              "delta": null,
+              "limit": null,
+              "counts": true
+            },
+            {
+              "label": "required: mouth / mouth_open / mouth_close",
+              "status": "fail",
+              "detail": "none of these layers are in the set",
+              "delta": null,
+              "limit": null,
+              "counts": true
+            },
+            {
+              "label": "painted layers",
+              "status": "pass",
+              "detail": "8 layers have paint",
+              "delta": null,
+              "limit": null,
+              "counts": true
+            },
+            {
+              "label": "hole: topwear",
+              "status": "fail",
+              "detail": "largest interior hole is 144 pixels, 0.071 of the layer",
+              "delta": 0.07086614173228346,
+              "limit": 0.01,
+              "counts": true
+            },
+            {
+              "label": "halo: face",
+              "status": "fail",
+              "detail": "128 pale fringe pixels, 1.03 of the 124-pixel edge",
+              "delta": 1.032258064516129,
+              "limit": 0.2,
+              "counts": true
+            }
+          ]
+        },
+        "seams": {
+          "status": "fail",
+          "rows": [
+            {
+              "label": "seam: bottomwear",
+              "status": "fail",
+              "detail": "hidden edge differs from the visible edge by CIE76 68.9",
+              "delta": 68.87468559782013,
+              "limit": 12.0,
+              "counts": true
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "_comment": "PROVISIONAL. These are not the real Happi thresholds. Jussi sets them after the first run on real layer sets. Change status to \"tuned\" once the numbers are yours.",
+  "status": "provisional",
+  "colour": {
+    "part_delta_e_max": 8.0,
+    "palette_delta_e_max": 10.0
+  },
+  "proportions": {
+    "relative_delta_max": 0.10
+  },
+  "identity": {
+    "cosine_min": 0.94
+  },
+  "structure": {
+    "min_opaque_pixels": 16,
+    "halo_boundary_fraction_max": 0.20,
+    "min_halo_pixels": 12,
+    "min_hole_pixels": 24,
+    "hole_area_fraction_max": 0.01,
+    "required_any_of": [
+      ["face"],
+      ["front hair", "back hair", "side hair", "hair", "ahoge"],
+      ["irides", "eyes", "eyewhite", "eyelash"],
+      ["mouth", "mouth_open", "mouth_close"]
+    ]
+  },
+  "seams": {
+    "boundary_delta_e_max": 12.0,
+    "smear_gradient_ratio_max": 2.5,
+    "min_overlap_pixels": 20
+  }
+}
