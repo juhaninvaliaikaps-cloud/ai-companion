@@ -172,4 +172,6 @@ python tools/rig-motion-preview/plot_rig_motion.py tools/rig-motion-preview/out/
 python tools/rig-motion-preview/rig_motion_video.py --dll <p2l_runtime.dll> --rig <Happi.p2lrt> --wav <voice.wav> --crop 88,20,240,300 --width 480
 ```
 
+Use `--fps 24` for a 24 fps video. The simulation always runs at 60 Hz. Each output frame takes the nearest sample, and short voice clips are padded with silence so the full 20 seconds of motion play.
+
 Add `--invert ParamAngleX` (repeatable) when a rig axis runs the other way. It needs numpy and ffmpeg. `p2l_render` writes straight (not premultiplied) alpha. The output folder is git-ignored. Rigs, voices and renders stay on Jussi's PC.
