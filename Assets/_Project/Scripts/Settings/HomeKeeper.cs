@@ -34,6 +34,7 @@ namespace AICompanion.Settings
         HomeWorld _world;
         string _worldPath;
         int _lastMinute = -1;
+        bool _lastNeedsOn;
 
         /// <summary>
         /// QA only (<c>-home-check</c>'s <c>clock</c> step, behind <see cref="QaGuard"/>): the local time life in the home
@@ -125,11 +126,12 @@ namespace AICompanion.Settings
             if (!_loaded || !string.Equals(persona, _personaId, StringComparison.Ordinal))
                 Load(persona);
 
-            // JUH-279 phase 3: life in the home moves on once a minute (no work, and no allocation, in between).
+            // Save a needs toggle promptly, even if the next minute tick is still far away.
             var minute = (int)(Time.unscaledTime / 60f);
-            if (minute != _lastMinute)
+            if (minute != _lastMinute || settings.HomeNeeds != _lastNeedsOn)
             {
                 _lastMinute = minute;
+                _lastNeedsOn = settings.HomeNeeds;
                 Tick();
             }
         }
@@ -228,6 +230,27 @@ namespace AICompanion.Settings
             Publish();
             Debug.Log("Home: need " + needId + " refilled (pack " + pack.Id + ").");
             return need.action.line.Trim();
+        }
+
+        /// <summary>
+        /// JUH-279 phase 3: one of her home threads (the reading's "Going on here") turned out while the user was away
+        /// (<see cref="AwayEvent.ThreadId"/>). It leaves the home block and won't be seeded again. Other ids do nothing.
+        /// </summary>
+        public bool ThreadResolved(string personaId, string threadId)
+        {
+            var persona = personaId ?? string.Empty;
+            if (!_loaded || !string.Equals(persona, _personaId, StringComparison.Ordinal))
+                Load(persona);
+            if (!_state.LivesAtHome)
+                return false;
+            var number = RoomMemories.HomeThreadNumber(threadId, _state.packId);
+            var chapter = number > 0 ? _state.Chapter(_state.packId) : null;
+            if (chapter == null || chapter.reading == null || !chapter.reading.ResolveThread(number))
+                return false;
+            Save();
+            Publish();
+            Debug.Log("Home: thread " + number + " turned out (pack " + _state.packId + ").");
+            return true;
         }
 
         /// <summary>
@@ -452,7 +475,8 @@ namespace AICompanion.Settings
             chapter.reading = kept;
             var story = RoomMemories.RecordHomeStory(MemoryRuntime.Store, pack.Id, kept.story, kept.keepsLocal, DateTime.Now);
             // JUH-279 phase 3: "Going on here" becomes her open threads, which turn out while the user is away.
-            var threads = RoomMemories.RecordHomeThreads(MemoryRuntime.Store, pack.Id, kept.threads, kept.keepsLocal, DateTime.Now);
+            // Threads that already turned out (a reading kept from before) aren't seeded again.
+            var threads = RoomMemories.RecordHomeThreads(MemoryRuntime.Store, pack.Id, kept.OpenThreads(), kept.keepsLocal, DateTime.Now);
             Debug.Log("Home: move-in reading saved (" + HomeReading.LogLine(kept) + "); story memory " + story.Change
                 + (story.Private ? ", private" : string.Empty) + "; threads " + threads + ".");
         }

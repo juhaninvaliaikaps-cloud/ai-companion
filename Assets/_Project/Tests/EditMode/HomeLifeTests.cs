@@ -196,6 +196,24 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void Event_GapRunsFromItsRealEnd_NotFromWhenTheAppNoticed()
+        {
+            var pack = Only("gale");
+            var world = World();
+            HomeLife.Advance(world, pack, Facts(T0), T0, true);
+            Assert.AreEqual("gale", world.activeEvent);
+
+            // The app was closed when it ended (T0 + 2 h) and noticed it the next afternoon.
+            var noticed = T0.AddHours(30);
+            Assert.AreEqual("gale", HomeLife.Advance(world, pack, Facts(noticed), noticed, true).Ended);
+            Assert.AreEqual(T0.AddHours(2), Utc(world.Mark("gale").endedUtc));
+
+            // Two gap days from the real end: free again on the 23rd at 12:00 UTC.
+            var afterGap = T0.AddDays(2).AddHours(3);
+            Assert.AreEqual("gale", HomeLife.Advance(world, pack, Facts(afterGap), afterGap, true).Started);
+        }
+
+        [Test]
         public void Event_RollsOnceADay_SoARestartDoesNotRollAgain()
         {
             var pack = Only("fog");
@@ -324,11 +342,58 @@ namespace AICompanion.Tests.EditMode
             world.Need("lamp-oil").updatedUtc = Stamp(T0);
             var later = T0.AddDays(2);
             var change = HomeLife.Advance(world, pack, Facts(later), later, false);
-            Assert.IsFalse(change.Changed);
+            Assert.IsTrue(change.Changed, "entering a pause is saved immediately");
+            Assert.IsFalse(HomeLife.Advance(world, pack, Facts(later.AddMinutes(1)), later.AddMinutes(1), false).Changed);
             Assert.AreEqual(0.2f, world.Need("lamp-oil").level, 1e-4);
             Assert.AreEqual(string.Empty, world.Need("lamp-oil").shownDay);
             foreach (var line in HomeLife.NowLines(pack, world, Facts(later), later, false, false))
                 StringAssert.DoesNotContain("oil drum", line);
+        }
+
+        [Test]
+        public void Need_TurnedBackOn_DoesNotCountTheTimeItWasOff()
+        {
+            var pack = Only();
+            var world = World();
+            world.Need("lamp-oil").level = 0.9f;
+            world.Need("lamp-oil").updatedUtc = Stamp(T0);
+            var off = T0.AddDays(5);
+            HomeLife.Advance(world, pack, Facts(off), off, false);
+            var on = off.AddMinutes(1);
+            HomeLife.Advance(world, pack, Facts(on), on, true);
+            Assert.AreEqual(0.9f, world.Need("lamp-oil").level, 1e-3, "five days off never drain");
+            Assert.AreEqual(string.Empty, world.Need("lamp-oil").shownDay);
+        }
+
+        [Test]
+        public void Need_PauseAndResumeSurviveMinuteTicksAndRestarts()
+        {
+            var pack = Only();
+            var world = World();
+            HomeLife.Advance(world, pack, Facts(T0), T0, true);
+            world.Need("lamp-oil").level = 0.8f;
+            Assert.IsTrue(HomeLife.Advance(world, pack, Facts(T0), T0, false).Changed);
+            var path = HomeWorldStore.FileFor(_dir, world.packId);
+            Assert.IsTrue(HomeWorldStore.Save(path, world));
+            for (var minute = 1; minute <= 240; minute++)
+            {
+                var now = T0.AddMinutes(minute);
+                Assert.IsFalse(HomeLife.Advance(world, pack, Facts(now), now, false).Changed);
+            }
+
+            world = HomeWorldStore.Load(path, pack.Id);
+            Assert.IsTrue(world.needsPaused);
+            var resume = T0.AddDays(5);
+            Assert.IsTrue(HomeLife.Advance(world, pack, Facts(resume), resume, true).Changed);
+            Assert.AreEqual(0.8f, world.Need("lamp-oil").level, 1e-5);
+            Assert.AreEqual(resume, Utc(world.Need("lamp-oil").updatedUtc));
+            Assert.IsTrue(HomeWorldStore.Save(path, world));
+
+            world = HomeWorldStore.Load(path, pack.Id);
+            Assert.IsFalse(world.needsPaused);
+            var later = resume.AddDays(1);
+            HomeLife.Advance(world, pack, Facts(later), later, true);
+            Assert.AreEqual(0.65f, world.Need("lamp-oil").level, 1e-5, "only the active day drains");
         }
 
         [Test]
@@ -678,6 +743,60 @@ namespace AICompanion.Tests.EditMode
             Assert.AreEqual(1, RoomMemories.ClearHomeThreads(store, "test-lighthouse"));
             Assert.IsNull(Find(store, "room-home-test-lighthouse-thread-3"));
             Assert.AreEqual(0, RoomMemories.ClearHomeThreads(store, "test-lighthouse"));
+        }
+
+        [Test]
+        public void ResolvedHomeThread_LeavesTheBlock_AndIsNotSeededAgain()
+        {
+            var store = Store();
+            var reading = new HomeReading { framing = HomeFramings.MovedIn };
+            reading.present.Add("You climb the stairs each dawn.");
+            reading.threads.Add(new SheetThread { text = "You are waiting for a new lens.", goodOutcome = "It arrived safely." });
+            reading.threads.Add(new SheetThread { text = "You asked the harbour for a boat.", goodOutcome = "They lent you one." });
+            RoomMemories.RecordHomeThreads(store, "test-lighthouse", reading.OpenThreads(), false, T0);
+
+            var away = WorldMemory.ResolveThread(store, WorldMemory.MinAwaySeconds + 60, 0.01, T0, false);
+            Assert.AreEqual("room-home-test-lighthouse-thread-1", away.ThreadId);
+            var number = RoomMemories.HomeThreadNumber(away.ThreadId, "test-lighthouse");
+            Assert.AreEqual(1, number);
+            Assert.IsTrue(reading.ResolveThread(number));
+            Assert.IsFalse(reading.ResolveThread(number), "once");
+
+            var block = HomePrompt.Block(Lighthouse(), HomeFramings.MovedIn, reading);
+            StringAssert.DoesNotContain("new lens", block, "it turned out: no longer going on");
+            StringAssert.Contains("harbour for a boat", block);
+
+            // Moving in again with the kept reading seeds only the open one, under its own number.
+            var kept = reading.Copy();
+            CollectionAssert.AreEqual(new[] { 1 }, kept.resolvedThreads);
+            Assert.AreEqual(1, RoomMemories.RecordHomeThreads(store, "test-lighthouse", kept.OpenThreads(), false, T0));
+            Assert.IsNull(Find(store, "room-home-test-lighthouse-thread-1"));
+            Assert.IsNotNull(Find(store, "room-home-test-lighthouse-thread-2"));
+        }
+
+        [Test]
+        public void HomeThreadNumber_ReadsOnlyThisHomesThreads()
+        {
+            Assert.AreEqual(2, RoomMemories.HomeThreadNumber("room-home-test-lighthouse-thread-2", "test-lighthouse"));
+            Assert.AreEqual(1, RoomMemories.HomeThreadNumber("room-home-test-lighthouse-thread-1-private", "test-lighthouse"));
+            Assert.AreEqual(0, RoomMemories.HomeThreadNumber("room-home-test-mill-thread-1", "test-lighthouse"));
+            Assert.AreEqual(0, RoomMemories.HomeThreadNumber("room-home-test-lighthouse-story", "test-lighthouse"));
+            Assert.AreEqual(0, RoomMemories.HomeThreadNumber("some-other-thread", "test-lighthouse"));
+            Assert.AreEqual(0, RoomMemories.HomeThreadNumber(null, "test-lighthouse"));
+        }
+
+        [Test]
+        public void ResolvedThreads_AreCodeOnly_AndKeptInRange()
+        {
+            var parsed = HomeReading.Parse("{\"present\": [\"You live here.\"], \"threads\": [{\"text\": \"A thing.\", \"goodOutcome\": \"Fine.\"}], \"resolvedThreads\": [1]}");
+            Assert.IsNotNull(parsed);
+            Assert.IsEmpty(parsed.resolvedThreads, "the model can't mark a thread as turned out");
+            Assert.IsTrue(parsed.ThreadOpen(1));
+
+            parsed.resolvedThreads = new List<int> { 1, 1, 5, 0 };
+            parsed.Normalize();
+            CollectionAssert.AreEqual(new[] { 1 }, parsed.resolvedThreads);
+            Assert.IsFalse(parsed.ResolveThread(2), "no second thread");
         }
 
         [Test]

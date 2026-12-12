@@ -241,6 +241,7 @@ namespace AICompanion.Core
         public string activeUntilUtc = string.Empty;
         public List<HomeEventMark> events = new List<HomeEventMark>();
         public List<HomeNeedState> needs = new List<HomeNeedState>();
+        public bool needsPaused;
         public string lastAway = string.Empty;
 
         public string ToJson()
@@ -433,7 +434,8 @@ namespace AICompanion.Core
 
         /// <summary>
         /// Moves the house's life up to now: ends a finished event, rolls today's events, drains the needs and notes
-        /// a need line shown today. With <paramref name="needsOn"/> false (the "Home needs" setting) the needs stand still.
+        /// a need line shown today. With <paramref name="needsOn"/> false (the "Home needs" setting) the needs stand still,
+        /// and the time they stood still never counts later.
         /// </summary>
         public static HomeLifeChange Advance(HomeWorld world, HomePack pack, HomeFacts facts, DateTime nowUtc, bool needsOn)
         {
@@ -448,7 +450,9 @@ namespace AICompanion.Core
                 var until = Parse(world.activeUntilUtc);
                 if (until == null || nowUtc >= until.Value || Find(m.events, world.activeEvent) == null)
                 {
-                    world.Mark(world.activeEvent).endedUtc = Stamp(nowUtc);
+                    // The gap runs from when it really ended, not from when the app noticed (it may have been closed).
+                    var endedAt = until != null && until.Value < nowUtc ? until.Value : nowUtc;
+                    world.Mark(world.activeEvent).endedUtc = Stamp(endedAt);
                     change.Ended = world.activeEvent;
                     world.activeEvent = string.Empty;
                     world.activeSinceUtc = string.Empty;
@@ -484,6 +488,15 @@ namespace AICompanion.Core
                 }
             }
 
+            // Persist each transition. A saved pause survives any number of ticks and restarts.
+            var paused = !needsOn;
+            var resuming = world.needsPaused && needsOn;
+            if (world.needsPaused != paused)
+            {
+                world.needsPaused = paused;
+                change.Changed = true;
+            }
+
             if (!needsOn || m.needs == null)
                 return change;
             foreach (var need in m.needs)
@@ -491,8 +504,9 @@ namespace AICompanion.Core
                 if (need == null || string.IsNullOrEmpty(need.id))
                     continue;
                 var state = world.Need(need.id);
-                var last = Parse(state.updatedUtc);
+                var last = resuming ? null : Parse(state.updatedUtc);
                 state.updatedUtc = Stamp(nowUtc);
+
                 if (last != null && nowUtc > last.Value)
                 {
                     // Time away counts for at most three days: coming back after a week is no crisis.

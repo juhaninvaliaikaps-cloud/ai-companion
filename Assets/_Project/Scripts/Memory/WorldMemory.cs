@@ -19,6 +19,9 @@ namespace AICompanion.Memory
 
         /// <summary>Mood nudges for the mood state. Never null when <see cref="Happened"/>.</summary>
         public CompanionMoodPush[] MoodPushes;
+
+        /// <summary>JUH-279 phase 3: the memory id of the thread that turned out, or empty.</summary>
+        public string ThreadId;
     }
 
     /// <summary>
@@ -326,6 +329,7 @@ namespace AICompanion.Memory
                 Happened = true,
                 WentWell = wentWell,
                 Text = text,
+                ThreadId = threadId,
                 PromptLine = "While the user was away, this happened to you: " + text
                     + " Bring it up in your own words if it fits; do not recite it.",
                 MoodPushes = wentWell
