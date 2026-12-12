@@ -10,6 +10,23 @@ Press **F9** to cycle the portrait expressions without a model reply and without
 
 With Ribbon chat open, the expression portrait automatically sits beside the chatbox. Drag the portrait to a highlighted side to save that dock, or drop it in a clear area for free placement. A side dock scales down when space is tight and can use the opposite side or a clear spot above or below chat. The preferred side returns when it fits. If the whole work area is needed for chat, the portrait returns when chat closes or space becomes available. Manual portrait sizes and positions are kept in Settings.
 
+## Live 2D rig (ribbon chat)
+
+**Settings → Appearance → 3D model → Live 2D rig in the ribbon portrait** (`livePortraitRig` in `settings.json`, default off). It needs **Show expression portrait** as well. With Ribbon chat on, the portrait draws Happi's live 2D rig instead of the photos. Issue: [JUH-320](https://linear.app/juhani-mustola/issue/JUH-320).
+
+- **The rig file** is `live-rig.p2lrt` in the active portrait folder. Keep a neutral photo there for sizing and fallback. The portrait checks for removal, creation, timestamp and size changes every two seconds. A new export replaces the loaded rig. A missing or malformed rig falls back to photos until the file changes. Temporary read failures retry on the next check.
+- **Motion:** the shared rig motion system, [docs/RIG_MOTION.md](RIG_MOTION.md):
+  - She blinks and moves her mouth with her voice.
+  - Her head and body follow the cursor when **Look at cursor** is on. Ctrl+drag also works with it off.
+  - Independent eye movement and breathing require corresponding parameters in the rig.
+- **Framing:** head and shoulders. The picture shows the top 80% of the canvas width, centred, at the frame's shape.
+- **Ctrl+drag on the portrait** turns her head. Releasing eases her back to the cursor. A plain drag still moves and docks the portrait, as above. A plain drag on her body still moves the overlay window.
+- **When the photos come back:**
+  - The 18+ portrait set is showing, because the rig has no intimate states.
+  - Ribbon chat is off.
+  - The portrait is hidden. After 3 seconds hidden, the rig is unloaded to free the GPU.
+- **Renderer:** #301's `P2lGpuAvatar` (`docs/P2LRT.md`). It draws offscreen at 768 pixels wide.
+
 ## Where the images go
 
 Do not put the pictures in the git repository. This repo is public. The player reads them from the same per-user folder as settings:

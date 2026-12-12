@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <RootNamespace>P2lPixelCheck</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Assets\_Project\Scripts\P2lRuntime\P2lNative.cs" />
+    <Compile Include="..\..\Assets\_Project\Scripts\P2lRuntime\P2l.cs" />
+    <Compile Include="..\..\Assets\_Project\Scripts\P2lRuntime\P2lFrame.cs" />
+    <Compile Include="..\..\Assets\_Project\Scripts\P2lGpu\P2lBlend.cs" />
+    <Compile Include="..\..\Assets\_Project\Scripts\P2lGpu\P2lRaster.cs" />
+    <Compile Include="..\..\Assets\_Project\Scripts\P2lGpu\P2lGpuSchedule.cs" />
+  </ItemGroup>
+</Project>

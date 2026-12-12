@@ -41,6 +41,7 @@
 ExportedObj/
 .consulo/
 *.csproj
+!tools/p2l-pixelcheck/P2lPixelCheck.csproj
 *.unityproj
 *.sln
 *.slnx
@@ -155,3 +156,7 @@ secrets.json
 .env
 .env.*
 !.env.example
+
+# Python bytecode (tools/)
+__pycache__/
+*.pyc

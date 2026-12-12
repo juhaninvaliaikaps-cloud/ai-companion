@@ -12,6 +12,8 @@
         "AICompanion.Avatar",
         "AICompanion.Memory",
         "AICompanion.ScreenLook",
+        "AICompanion.RigMotion",
+        "AICompanion.P2lGpu",
         "UnityEngine.UI",
         "UnityEngine.ImageConversionModule",
         "UnityEngine.UnityWebRequestModule"

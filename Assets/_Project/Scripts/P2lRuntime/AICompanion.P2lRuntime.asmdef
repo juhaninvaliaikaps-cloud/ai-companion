@@ -1,0 +1,14 @@
+{
+    "name": "AICompanion.P2lRuntime",
+    "rootNamespace": "AICompanion.P2lRuntime",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
