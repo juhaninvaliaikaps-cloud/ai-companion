@@ -281,6 +281,9 @@ namespace AICompanion.Settings
         {
             if (_canvas == null)
                 return;
+            if (_canvas.renderMode == RenderMode.ScreenSpaceCamera && _canvas.worldCamera != null)
+                return;
+
             var camera = Camera.main;
             if (camera == null)
             {
@@ -348,6 +351,7 @@ namespace AICompanion.Settings
 
             if (!_image.enabled)
                 _image.enabled = true;
+            EnsureCamera();
             Showing = true;
             KeepModelHidden();
             var head = PortraitAnchor.VideoHead(_placed, Screen.height, PortraitAnchor.DefaultHeadX, PortraitAnchor.DefaultHeadY);

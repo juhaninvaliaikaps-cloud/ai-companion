@@ -214,8 +214,13 @@ namespace AICompanion.Settings
         /// </summary>
         public bool TryPlayInteraction(string interactionId)
         {
-            if (_state != VideoAvatarState.Playing)
+            if (_state != VideoAvatarState.Playing && !_liveBody)
                 return false;
+            if (_liveBody && _state != VideoAvatarState.Playing)
+            {
+                var known = interactionId == null ? string.Empty : interactionId.Trim();
+                return AvatarInteractionCatalog.Find(known) != null;
+            }
 
             var id = interactionId == null ? string.Empty : interactionId.Trim().ToLowerInvariant();
             if (TryReaction(id))
@@ -1104,7 +1109,7 @@ namespace AICompanion.Settings
         {
             part = BodyPart.None;
             anchor = unityScreen;
-            if (_state != VideoAvatarState.Playing || _bodyRect.width <= 0f || _bodyRect.height <= 0f)
+            if ((!_liveBody && _state != VideoAvatarState.Playing) || _bodyRect.width <= 0f || _bodyRect.height <= 0f)
                 return false;
 
             var x = (unityScreen.x - _bodyRect.x) / _bodyRect.width;
