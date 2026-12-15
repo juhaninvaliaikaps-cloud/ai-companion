@@ -56,10 +56,12 @@ Shader "Happi/P2lPremul"
             ENDHLSL
         }
 
-        // Same conversion into Output, for a host that samples the texture with a default shader.
+        // Same conversion into Output. LightMode is not one URP draws, so the world quad
+        // does not run this pass; P2lGpuAvatar draws it by pass index. _Flip matches the quad.
         Pass
         {
             Name "ToLinear"
+            Tags { "LightMode" = "P2lToLinear" }
             Blend One Zero
             ZWrite Off
             ZTest Always
@@ -71,6 +73,7 @@ Shader "Happi/P2lPremul"
 
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
+            float _Flip;
 
             struct Attributes
             {
@@ -88,7 +91,7 @@ Shader "Happi/P2lPremul"
             {
                 Varyings output;
                 output.positionCS = TransformObjectToHClip(input.positionOS);
-                output.uv = input.uv;
+                output.uv = float2(input.uv.x, lerp(input.uv.y, 1.0 - input.uv.y, _Flip));
                 return output;
             }
 

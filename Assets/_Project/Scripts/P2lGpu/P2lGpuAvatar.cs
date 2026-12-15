@@ -394,13 +394,14 @@ namespace AICompanion.P2lGpu
                 }
             }
             // _color stays gamma-premultiplied for the blend math. Unbind it first: D3D11 will not
-            // sample a target that is still bound. Pass 1 writes the linear premultiplied copy
-            // hosts sample as Output, with no vertical flip.
+            // sample a target that is still bound. The store pass writes the linear copy hosts
+            // sample as Output. Its LightMode is not one the camera draws, and _Flip is already
+            // set from flipDisplay.
             commands.SetRenderTarget(_unbind);
             commands.SetRenderTarget(_output);
             commands.SetViewProjectionMatrices(Matrix4x4.identity, _projection);
             commands.ClearRenderTarget(false, true, Color.clear);
-            commands.DrawMesh(_quad, Matrix4x4.identity, _displayMaterial, 0, 1);
+            commands.DrawMesh(_quad, Matrix4x4.identity, _displayMaterial, 0, P2lDisplayPass.Store);
             Graphics.ExecuteCommandBuffer(commands);
         }
 

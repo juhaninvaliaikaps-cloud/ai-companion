@@ -23,14 +23,14 @@ Add `P2lGpuAvatar` to an object in front of the overlay camera and press Play. W
 
 `LastSubmitMilliseconds` on `P2lGpuAvatar` is the CPU time to step the rig, copy the meshes, and record the draw commands. It is not the GPU time. The Unity Profiler marker is `P2lGpu.Draw`.
 
-If the picture is upside down in the Windows player, turn on **Flip Vertically** on the component.
+If the picture is upside down in the Windows player, turn on **Flip Vertically** on the component. That flips the world quad and `Output` together.
 
 ## Load and step rules
 
 Meshes can reuse the previous mask until a masked group finishes. Compositing that group replaces the shared mask texture, so the next masked mesh redraws its mask.
 
 - **Pages are premultiplied at load** (`P2lPages.Premultiply`), and each gets a full mip chain with trilinear filtering. Filtering premultiplied texels keeps a transparent neighbour's colour out of soft edges, so hair has no dark fringe, and a page drawn smaller than its size doesn't shimmer. The shader's `P2lShade` takes the premultiplied texel. The CPU `P2lRaster` still reads the straight page bytes. Pages and the offscreen targets stay linear textures, so Unity does not decode those gamma bytes while the blends run.
-- **The screen is linear.** `P2lPremul` (`P2lDisplay`) un-premultiplies, decodes sRGB, and premultiplies again before the overlay camera encodes sRGB. That is what makes the quad match `p2l_render`. Decoding the premultiplied channel directly would darken soft edges.
+- **The screen is linear.** `P2lPremul` (`P2lDisplay`) un-premultiplies, decodes sRGB, and premultiplies again before the overlay camera encodes sRGB. That is what makes the quad match `p2l_render`. Decoding the premultiplied channel directly would darken soft edges. The same conversion is a second pass (`P2lToLinear`) used only when `P2lGpuAvatar` draws it into `Output`. The camera does not draw that pass.
 - **Group nesting has a limit.** Isolated groups nest at most `P2lGpuSchedule.MaxGroupDepth` (7) deep, one offscreen layer each. A rig that nests deeper is refused at load with an error naming its depth. If an evaluation ever goes deeper anyway, the extra group draws into its parent, and its end no longer closes the parent early. `P2lRaster` follows the same rule.
 - **Each avatar carries its own render size** on the draw (`_P2lTargetSize`). Mask, backdrop and layer UVs use that, so a second avatar with a different `pixelWidth` does not move the first one's samples.
 - **Draw budget:** when a frame needs more material blocks than the rig was sized for, the extra draws are dropped and a warning is logged once.

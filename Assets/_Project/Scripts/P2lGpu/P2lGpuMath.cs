@@ -36,6 +36,16 @@ namespace AICompanion.P2lGpu
     }
 
     /// <summary>
+    /// Happi/P2lPremul's store pass. URP draws UniversalForward and SRPDefaultUnlit on the
+    /// world quad by itself; this LightMode is neither, so only an explicit pass index runs it.
+    /// </summary>
+    public static class P2lDisplayPass
+    {
+        public const int Store = 1;
+        public const string StoreLightMode = "P2lToLinear";
+    }
+
+    /// <summary>
     /// The picture stored in the linear render targets is still the runtime's gamma, premultiplied.
     /// Happi's camera is linear and encodes sRGB as it writes the screen, so the quad has to decode
     /// first or the colours wash out. Alpha is coverage, not a gamma channel. Decoding the

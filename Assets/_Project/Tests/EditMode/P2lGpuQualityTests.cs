@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using AICompanion.P2lGpu;
 using AICompanion.P2lRuntime;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace AICompanion.Tests.EditMode
 {
@@ -99,6 +101,31 @@ namespace AICompanion.Tests.EditMode
             var clear = P2lDisplay.ToLinearPremultiplied(0.2f, 0.2f, 0.2f, 0f);
             Assert.AreEqual(0f, clear.x);
             Assert.AreEqual(0f, clear.w);
+        }
+
+        [Test]
+        public void PremulStorePass_IsNotACameraPass_AndFlipsWithTheQuad()
+        {
+            var shader = Shader.Find("Happi/P2lPremul");
+            Assert.IsNotNull(shader, "Happi/P2lPremul did not import");
+            Assert.Greater(shader.passCount, P2lDisplayPass.Store);
+            var forward = shader.FindPassTagValue(0, new ShaderTagId("LightMode"));
+            Assert.AreEqual("UniversalForward", forward.name);
+            var store = shader.FindPassTagValue(P2lDisplayPass.Store, new ShaderTagId("LightMode"));
+            Assert.AreEqual(P2lDisplayPass.StoreLightMode, store.name);
+            Assert.AreNotEqual("SRPDefaultUnlit", store.name);
+            Assert.AreNotEqual("UniversalForward", store.name);
+            Assert.AreNotEqual("UniversalForwardOnly", store.name);
+
+            var source = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Resources/P2l/P2lPremul.shader"));
+            var at = source.IndexOf("Name \"ToLinear\"", StringComparison.Ordinal);
+            Assert.Greater(at, 0);
+            var pass = source.Substring(at);
+            var end = pass.IndexOf("ENDHLSL", StringComparison.Ordinal);
+            Assert.Greater(end, 0);
+            pass = pass.Substring(0, end);
+            StringAssert.Contains("_Flip", pass);
+            StringAssert.Contains("lerp(input.uv.y, 1.0 - input.uv.y, _Flip)", pass);
         }
 
         [Test]
