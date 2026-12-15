@@ -82,10 +82,12 @@ namespace AICompanion.P2lGpu
         int _blockCount;
         Mesh[] _meshes;
         P2lGpuVertex[][] _vertices;
+        int[][] _culledIndices;
         Texture2D[] _pages;
         RenderTexture _color;
         RenderTexture _backdrop;
         RenderTexture _mask;
+        RenderTexture _unbind;
         RenderTexture[] _layers;
         int _depth;
         Mesh _quad;
@@ -201,6 +203,7 @@ namespace AICompanion.P2lGpu
             };
             _meshes = new Mesh[_frame.MeshCount];
             _vertices = new P2lGpuVertex[_frame.MeshCount][];
+            _culledIndices = new int[_frame.MeshCount][];
             for (var i = 0; i < _frame.MeshCount; i++)
             {
                 var source = _frame.Meshes[i];
@@ -217,11 +220,15 @@ namespace AICompanion.P2lGpu
                 mesh.bounds = new Bounds(new Vector3(_width * 0.5f, _height * 0.5f, 0f), new Vector3(_width, _height, 1f));
                 _meshes[i] = mesh;
                 _vertices[i] = new P2lGpuVertex[Mathf.Max(1, source.VertexCount)];
+                if (source.Culling && source.IndexCount > 0)
+                    _culledIndices[i] = new int[source.IndexCount];
             }
 
             _color = NewTarget("P2l color");
             _backdrop = NewTarget("P2l backdrop");
             _mask = NewTarget("P2l mask");
+            _unbind = new RenderTexture(1, 1, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear) { name = "P2l unbind" };
+            _unbind.Create();
             _layers = new RenderTexture[P2lGpuSchedule.MaxGroupDepth + 1];
             for (var i = 0; i < _layers.Length; i++)
                 _layers[i] = NewTarget("P2l layer " + i);
@@ -286,7 +293,37 @@ namespace AICompanion.P2lGpu
                 }
                 _meshes[i].SetVertexBufferData(buffer, 0, 0, Mathf.Max(1, count), 0,
                     MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
+                if (source.Culling)
+                    UploadCulledIndices(i, source);
             }
+        }
+
+        void UploadCulledIndices(int meshIndex, P2lMeshView source)
+        {
+            var dst = _culledIndices[meshIndex];
+            if (dst == null || source.IndexCount <= 0)
+                return;
+            var src = source.Indices;
+            var verts = source.Vertices;
+            var written = 0;
+            for (var t = 0; t + 2 < source.IndexCount; t += 3)
+            {
+                var ia = src[t];
+                var ib = src[t + 1];
+                var ic = src[t + 2];
+                if (ia < 0 || ib < 0 || ic < 0 || ia * 2 + 1 >= verts.Length || ib * 2 + 1 >= verts.Length || ic * 2 + 1 >= verts.Length)
+                    continue;
+                if (!P2lWinding.Draw(verts[ia * 2], verts[ia * 2 + 1], verts[ib * 2], verts[ib * 2 + 1], verts[ic * 2], verts[ic * 2 + 1], true))
+                    continue;
+                dst[written++] = ia;
+                dst[written++] = ib;
+                dst[written++] = ic;
+            }
+
+            var pad = written > 0 ? dst[0] : 0;
+            for (var i = written; i < source.IndexCount; i++)
+                dst[i] = pad;
+            _meshes[meshIndex].SetIndexBufferData(dst, 0, 0, source.IndexCount, MeshUpdateFlags.DontRecalculateBounds);
         }
 
         void Execute()
@@ -316,9 +353,8 @@ namespace AICompanion.P2lGpu
                     var group = _frame.Groups[op.Index];
                     if (group.MaskCount > 0)
                         DrawMasks(commands, group.Masks, group.MaskCount);
-                    var parent = Current();
-                    commands.CopyTexture(parent, _backdrop);
-                    Target(commands, parent, false);
+                    CopyBackdropFrom(commands, Current());
+                    Target(commands, Current(), false);
                     var block = NextBlock();
                     if (block == null)
                         continue;
@@ -342,7 +378,7 @@ namespace AICompanion.P2lGpu
                 }
                 else if (op.Kind == P2lGpuSchedule.CopyBackdrop)
                 {
-                    commands.CopyTexture(Current(), _backdrop);
+                    CopyBackdropFrom(commands, Current());
                 }
                 else if (op.Kind == P2lGpuSchedule.Draw)
                 {
@@ -351,6 +387,14 @@ namespace AICompanion.P2lGpu
                 }
             }
             Graphics.ExecuteCommandBuffer(commands);
+        }
+
+        void CopyBackdropFrom(CommandBuffer commands, RenderTexture source)
+        {
+            // Name the picture being composited onto. D3D11 will not copy a render target that
+            // is still bound, and it must not be the mask target left bound by the previous draw.
+            commands.SetRenderTarget(_unbind);
+            commands.CopyTexture(source, _backdrop);
         }
 
         void Target(CommandBuffer commands, RenderTexture texture, bool clear)
@@ -513,9 +557,11 @@ namespace AICompanion.P2lGpu
             ReleaseTarget(_color);
             ReleaseTarget(_backdrop);
             ReleaseTarget(_mask);
+            ReleaseTarget(_unbind);
             _color = null;
             _backdrop = null;
             _mask = null;
+            _unbind = null;
             if (_layers != null)
             {
                 for (var i = 0; i < _layers.Length; i++)

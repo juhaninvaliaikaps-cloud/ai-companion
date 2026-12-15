@@ -84,6 +84,16 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void Winding_DropsBackFacesOnlyWhenCullingIsOn()
+        {
+            Assert.IsTrue(P2lWinding.Draw(0f, 0f, 0f, 1f, 1f, 0f, true), "front face, negative area");
+            Assert.IsFalse(P2lWinding.Draw(0f, 0f, 1f, 0f, 0f, 1f, true), "back face");
+            Assert.IsTrue(P2lWinding.Draw(0f, 0f, 1f, 0f, 0f, 1f, false), "culling off keeps the back face");
+            Assert.IsFalse(P2lWinding.Draw(0f, 0f, 1f, 0f, 2f, 0f, true), "a flat triangle is dropped");
+            Assert.IsFalse(P2lWinding.Draw(float.NaN, 0f, 1f, 0f, 0f, 1f, false));
+        }
+
+        [Test]
         public void MaxDepth_CountsNestedGroups()
         {
             Assert.AreEqual(0, P2lGpuSchedule.MaxDepth(null, 0));

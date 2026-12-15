@@ -33,6 +33,8 @@ Meshes can reuse the previous mask until a masked group finishes. Compositing th
 - **Group nesting has a limit.** Isolated groups nest at most `P2lGpuSchedule.MaxGroupDepth` (7) deep, one offscreen layer each. A rig that nests deeper is refused at load with an error naming its depth. If an evaluation ever goes deeper anyway, the extra group draws into its parent, and its end no longer closes the parent early.
 - **Draw budget:** when a frame needs more material blocks than the rig was sized for, the extra draws are dropped and a warning is logged once.
 - **Physics steps:** `_frame.Update` runs in steps of at most 1/30 s (`P2lUpdateSteps`). At the overlay's 15 fps that's two steps a frame. A frame longer than 4 steps (133 ms) is clamped, so a hitch doesn't throw hair and cloth.
+- **Culling** is applied when the index buffer is filled (`P2lWinding`), with the same front-face test as `p2l_render`. The mesh shader stays `Cull Off`: a GPU backface cull flips again under Direct3D's render-texture projection.
+- **Shader blends** copy the current layer into the backdrop only after that layer is unbound, then sample the copy. On D3D11 a copy of a texture that is still bound comes back empty.
 
 ## Host accessors (JUH-320)
 

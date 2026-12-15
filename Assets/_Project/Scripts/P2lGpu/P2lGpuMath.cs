@@ -36,6 +36,23 @@ namespace AICompanion.P2lGpu
     }
 
     /// <summary>
+    /// Which triangles to draw. Same rule as p2l_render: in canvas pixels (y down) a front face
+    /// has negative area, and culling keeps only those. The GPU upload flips Y, and the
+    /// Direct3D render-target projection flips winding again, so the mesh shader stays
+    /// Cull Off and the drop is done here.
+    /// </summary>
+    public static class P2lWinding
+    {
+        public static bool Draw(float ax, float ay, float bx, float by, float cx, float cy, bool culling)
+        {
+            var area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+            if (System.Math.Abs(area) < 1e-12f || float.IsNaN(area) || float.IsInfinity(area))
+                return false;
+            return !culling || area <= 0f;
+        }
+    }
+
+    /// <summary>
     /// Splits one frame's time into physics steps. The overlay can run at 15 fps; one 67 ms
     /// step makes hair and cloth springs overshoot, and a long hitch would throw them.
     /// </summary>
