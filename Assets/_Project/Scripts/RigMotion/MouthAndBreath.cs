@@ -51,6 +51,37 @@ namespace AICompanion.RigMotion
             }
         }
 
+        public const float VowelEpsilon = 0.02f;
+
+        /// <summary>
+        /// Reads the viseme back from <see cref="LipSyncMath.Shape"/> weights: the jaw (A) is open on
+        /// every vowel, and U, O or E adds its own channel. No vowel channel means A. I has no channel
+        /// of its own in speech, so it reads as A. A shut jaw is Rest.
+        /// </summary>
+        public static MouthViseme VisemeFrom(MouthWeights weights)
+        {
+            if (!(weights.A > 0.0001f))
+                return MouthViseme.Rest;
+
+            var viseme = MouthViseme.A;
+            var best = VowelEpsilon;
+            if (weights.U > best)
+            {
+                best = weights.U;
+                viseme = MouthViseme.U;
+            }
+
+            if (weights.O > best)
+            {
+                best = weights.O;
+                viseme = MouthViseme.O;
+            }
+
+            if (weights.E > best)
+                viseme = MouthViseme.E;
+            return viseme;
+        }
+
         public void Advance(bool talking, MouthWeights weights, MouthViseme viseme, float maxJawOpen, float deltaTime)
         {
             if (!(maxJawOpen > 0.0001f))

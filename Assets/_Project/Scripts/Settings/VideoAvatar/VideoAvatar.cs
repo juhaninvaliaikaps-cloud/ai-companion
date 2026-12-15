@@ -90,6 +90,8 @@ namespace AICompanion.Settings
         float _syncReportIn = SyncReportSeconds;
         bool _paths;
         bool _reload;
+        bool _liveBody;
+        LiveBodyRigView _liveView;
         bool _gaitSet;
         bool _shaderWarned;
         bool _adultGateWasActive;
@@ -212,8 +214,13 @@ namespace AICompanion.Settings
         /// </summary>
         public bool TryPlayInteraction(string interactionId)
         {
-            if (_state != VideoAvatarState.Playing)
+            if (_state != VideoAvatarState.Playing && !_liveBody)
                 return false;
+            if (_liveBody && _state != VideoAvatarState.Playing)
+            {
+                var known = interactionId == null ? string.Empty : interactionId.Trim();
+                return AvatarInteractionCatalog.Find(known) != null;
+            }
 
             var id = interactionId == null ? string.Empty : interactionId.Trim().ToLowerInvariant();
             if (TryReaction(id))
@@ -486,6 +493,22 @@ namespace AICompanion.Settings
             Bind();
             var settings = _settings != null ? _settings.CurrentSettings : null;
             if (settings == null || !AvatarModeNames.IsVideo(settings.AvatarMode))
+            {
+                if (_liveBody)
+                {
+                    ClearLiveBody();
+                    SetState(VideoAvatarState.Off);
+                }
+                else if (_state != VideoAvatarState.Off)
+                    SwitchOff();
+                return;
+            }
+
+            // JUH-320: this screen draws the live rig. The clip player stays in the project
+            // for its tests, and does not run while the rig view is on this object.
+            if (_liveView == null)
+                _liveView = GetComponent<LiveBodyRigView>();
+            if (_liveView != null)
             {
                 if (_state != VideoAvatarState.Off)
                     SwitchOff();
@@ -1040,13 +1063,40 @@ namespace AICompanion.Settings
         public bool TryGetBodyRect(out Rect body)
         {
             body = _bodyRect;
-            return _portraitHeadKnown && _state == VideoAvatarState.Playing && _bodyRect.height > 0f;
+            return _portraitHeadKnown && (_liveBody || _state == VideoAvatarState.Playing) && _bodyRect.height > 0f;
         }
 
         public bool TryGetPortraitHead(out Vector2 head)
         {
             head = _portraitHead;
-            return _portraitHeadKnown && _state == VideoAvatarState.Playing;
+            return _portraitHeadKnown && (_liveBody || _state == VideoAvatarState.Playing);
+        }
+
+        /// <summary>The live rig is showing in this screen. The portrait anchor and the chat box read the same rect as a clip.</summary>
+        public void NoteLiveBody(Rect body, Vector2 head, string status)
+        {
+            _bodyRect = body;
+            _portraitHead = head;
+            _portraitHeadKnown = body.height > 0f;
+            _liveBody = true;
+            if (!string.IsNullOrEmpty(status))
+                _status = status;
+        }
+
+        /// <summary>One line for the settings panel while the rig is the full-body screen.</summary>
+        public void NoteLiveStatus(string status)
+        {
+            _status = status ?? string.Empty;
+        }
+
+        /// <summary>The live rig stopped. Clip playback is not resumed.</summary>
+        public void ClearLiveBody()
+        {
+            if (!_liveBody)
+                return;
+            _liveBody = false;
+            _portraitHeadKnown = false;
+            _bodyRect = new Rect(0f, 0f, 0f, 0f);
         }
 
         /// <summary>
@@ -1059,7 +1109,7 @@ namespace AICompanion.Settings
         {
             part = BodyPart.None;
             anchor = unityScreen;
-            if (_state != VideoAvatarState.Playing || _bodyRect.width <= 0f || _bodyRect.height <= 0f)
+            if ((!_liveBody && _state != VideoAvatarState.Playing) || _bodyRect.width <= 0f || _bodyRect.height <= 0f)
                 return false;
 
             var x = (unityScreen.x - _bodyRect.x) / _bodyRect.width;

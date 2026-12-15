@@ -2,7 +2,7 @@
 
 `AICompanion.RigMotion` (`Assets/_Project/Scripts/RigMotion`) turns Happi's state into live 2D rig parameters, once per frame. It's plain C#, with no MonoBehaviour and no scene objects, so any rig in any host (the chat portrait, the desktop overlay, Her Room) can use the same motion. Issue: [JUH-318](https://linear.app/juhani-mustola/issue/JUH-318), part of JUH-304.
 
-**Not connected yet.** No rig, renderer or host calls it in this version. Expression presets come in a second PR, after Jussi has seen the motion live.
+**First host:** the ribbon chat portrait ([JUH-320](https://linear.app/juhani-mustola/issue/JUH-320), see "Host: the ribbon chat portrait" below). Expression presets come in a second PR, after Jussi has seen the motion live.
 
 ## How a host uses it
 
@@ -22,6 +22,7 @@ var input = new RigMotionInput
     Excitement = excitement01,
 };
 input.SetLipSync(lipSyncFrame, lipSyncTuning);           // LipSyncMath.Advance output
+// or, with only IMouthDriver.Weights: input.SetMouth(weights, maxJawOpen) (viseme read back by MouthMotion.VisemeFrom)
 input.SetDrag(dragGesture);                              // see "Drag to turn" below
 map.Apply(motion.Update(input, Time.deltaTime), values); // rename + clamp into the rig's ranges
 // then write values[i] to the rig and evaluate it.
@@ -111,7 +112,28 @@ The current lip-sync estimator picks U for most of Jussi's recorded voice, becau
 - **No modifier:** `MoveWindow`. The host moves the overlay window exactly as before. Pressing the modifier mid-drag changes nothing.
 - **Release:** `None`. The cursor takes over again, and the head springs back to it without bouncing.
 
-The host chooses the key. Ctrl is the suggestion, to be confirmed with Jussi. The overlay's drag code must skip its window move while `Mode == TurnHead`.
+The host chooses the key. `LiveBodyRigModel.BeginTurn` is the hook. The full-body screen does not start that drag itself: a plain drag still moves the overlay window. The host's own drag code must skip its move while `Mode == TurnHead`.
+
+## Host: the full-body screen
+
+JUH-320 shows the rig on the 2D full-body screen (Settings → Avatar → **Avatar: 2D video**), in place of the pre-rendered clips. The expression portrait is unchanged. See `docs/VIDEO_AVATAR.md`.
+
+- **`LiveBodyRigModel`** (`Scripts/Settings/VideoAvatar`, plain C#) owns the `RigMotionSystem` and the map built from the loaded rig's own ranges (`p2l_parameter_range`). Its tests are in `LiveBodyRigTests`.
+- **`LiveBodyRigView`** (MonoBehaviour, execution order 12100, after `LipSyncDriver`) is added next to `VideoAvatar`. Each frame it:
+  - reads the desktop cursor, `IMouthDriver.Weights`, the speech state and `IAvatarAnimator.Emotion`/`EmotionIntensity`;
+  - ticks the model;
+  - copies the driven values into `P2lGpuAvatar`, which draws offscreen. A `RawImage` in the video screen's layout shows the picture with `Resources/LivePortraitPremultiplied.shader`.
+- **`LiveBodyRigFile`** notices when `live-rig.p2lrt` in the video folder is replaced, removed or put back.
+- **One owner per parameter.** The runtime's own blink, breath, look and lip sync are switched off. Physics and anything the motion system doesn't drive, such as hair swing, stay with the rig.
+- **Voice:** the mouth follows Kokoro, the app's local TTS, through the same lip-sync weights as the 3D face. This screen does not call Piper.
+- **Inputs:**
+  - **Cursor:** measured from her face, 15% down the full-body picture.
+  - **Talking:** the lip-sync playback level (`MouthOverride > 0.01`).
+  - **Mouth:** `SetMouth(weights, LipSyncTuning.DefaultMaxJawOpen)`.
+  - **Excitement:** from her emotion and its intensity, plus 0.15 while talking (`LiveBodyRigModel.Excitement`).
+- **Layout:** `VideoAvatarLayout` and the existing size and offset settings. The whole rig canvas is shown.
+- **Hooks for a later touch host:** `LiveBodyRigView.BodyRect`, `LiveBodyRigView.Model` and `LiveBodyRigView.Renderer`. Touch is not handled in this screen.
+- **Lag:** the renderer draws in its own `LateUpdate`, so the picture is one frame behind the values.
 
 ## Tests
 
