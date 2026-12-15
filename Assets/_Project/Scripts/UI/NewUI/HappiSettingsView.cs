@@ -1697,23 +1697,14 @@ namespace AICompanion.NewUI
         void BuildLook()
         {
             Section("Avatar");
-            var video = AvatarModeNames.IsVideo(S.AvatarMode);
-            Choice("3D model", !video, () => { P.SetAvatarMode(AvatarModeNames.ThreeD); _rebuild = true; });
-            Choice("2D video", video, () => { P.SetAvatarMode(AvatarModeNames.Video); _rebuild = true; });
-            Button(video ? "Configure 2D video" : "Configure 3D model", () => TryOpenPage(video ? SettingsPage.LookVideo : SettingsPage.Look3d));
-            Button(video ? "Preview 3D settings" : "Preview 2D settings", () => TryOpenPage(video ? SettingsPage.Look3d : SettingsPage.LookVideo));
+            Note("The body is the live rig. A saved mode (" + S.AvatarMode + ") and model source (" + S.AvatarSource + ") are not used.");
+            Button("Size and position", () => TryOpenPage(SettingsPage.LookVideo));
+            Button("Portrait and gaze", () => TryOpenPage(SettingsPage.Look3d));
         }
 
         /// <summary>JUH-182: Look → 2D video.</summary>
         void BuildVideoPage()
         {
-            if (!AvatarModeNames.IsVideo(S.AvatarMode))
-            {
-                Section("2D video is off");
-                Note("Changes are saved for when you switch to the 2D avatar.");
-                Button("Use 2D avatar", () => { P.SetAvatarMode(AvatarModeNames.Video); _rebuild = true; });
-            }
-
             BuildVideo();
         }
 
@@ -1727,27 +1718,6 @@ namespace AICompanion.NewUI
             Button("Reset rotation", () => { _settings.ResetAvatarRotation(); _rebuild = true; });
             Toggle("Look at cursor", S.CursorLookAt, v => Change(s => s.CursorLookAt = v));
             Note("Eyes and head follow the desktop cursor, and ease back when it is still or far away.");
-
-            Section("Model source");
-            Label("Active source: " + ActiveSettings.AvatarSource);
-            if (!Disclosure("3D model setup"))
-                return;
-            Source("Auto", AvatarSourceNames.Auto);
-            Source("Local prefab", AvatarSourceNames.Local);
-            Source("VRM sample", AvatarSourceNames.Vrm);
-            Source("FBX sample", AvatarSourceNames.Fbx);
-            // Moved here from the persona editor (JUH-121).
-            PersonaEntry current;
-            if (!ActivePersona(_settings.PersonaCatalogNow(), out current))
-                return;
-            var persona = current.Persona;
-            var id = persona.Id;
-            Section("3D avatar for this persona");
-            Choice("Use global source", string.IsNullOrEmpty(persona.AvatarSource), () => Save(id, p => p.AvatarSource = string.Empty));
-            Choice("Auto", Same(persona.AvatarSource, AvatarSourceNames.Auto), () => Save(id, p => p.AvatarSource = AvatarSourceNames.Auto));
-            Choice("Local prefab", Same(persona.AvatarSource, AvatarSourceNames.Local), () => Save(id, p => p.AvatarSource = AvatarSourceNames.Local));
-            Choice("VRM sample", Same(persona.AvatarSource, AvatarSourceNames.Vrm), () => Save(id, p => p.AvatarSource = AvatarSourceNames.Vrm));
-            Choice("FBX sample", Same(persona.AvatarSource, AvatarSourceNames.Fbx), () => Save(id, p => p.AvatarSource = AvatarSourceNames.Fbx));
         }
 
         void BuildVideo()
@@ -1845,11 +1815,6 @@ namespace AICompanion.NewUI
                     _settings.SetStatusMessage(status);
                 _rebuild = true;
             });
-        }
-
-        void Source(string label, string source)
-        {
-            Choice(label, S.AvatarSource == source, () => Change(s => s.AvatarSource = source));
         }
 
         // ---- Chat: the chat box and its history ----------------------------------------------

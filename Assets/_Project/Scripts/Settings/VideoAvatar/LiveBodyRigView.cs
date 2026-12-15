@@ -49,6 +49,7 @@ namespace AICompanion.Settings
         IScreenCursor _cursor;
         Component _cursorObject;
         OverlayWindow _window;
+        DesktopPresence _presence;
 
         GameObject _canvasObject;
         Canvas _canvas;
@@ -72,6 +73,15 @@ namespace AICompanion.Settings
 
         /// <summary>The live rig is on screen this frame.</summary>
         public bool Showing { get; private set; }
+
+        /// <summary>Try the rig file again. The settings reload button calls this.</summary>
+        public void Reload()
+        {
+            _failed = false;
+            _readBlocked = false;
+            _checkIn = 0f;
+            ReleaseRig();
+        }
 
         /// <summary>The picture rectangle in window pixels from the bottom-left. Empty until she is showing.</summary>
         public Rect BodyRect => _placed;
@@ -123,6 +133,8 @@ namespace AICompanion.Settings
                 _mount = GetComponent<AvatarMount>();
             if (_window == null)
                 _window = GetComponent<OverlayWindow>();
+            if (_presence == null)
+                _presence = GetComponent<DesktopPresence>();
             if (_mouthObject == null)
             {
                 _mouth = GetComponent<IMouthDriver>();
@@ -354,6 +366,8 @@ namespace AICompanion.Settings
             EnsureCamera();
             Showing = true;
             KeepModelHidden();
+            if (_presence != null)
+                _presence.SetFootOffset(0f);
             var head = PortraitAnchor.VideoHead(_placed, Screen.height, PortraitAnchor.DefaultHeadX, PortraitAnchor.DefaultHeadY);
             if (_video != null)
                 _video.NoteLiveBody(_placed, head, ShowingStatus);

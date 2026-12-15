@@ -21,24 +21,24 @@ namespace AICompanion.Tests.EditMode
             return Path.Combine(Folder, fileName);
         }
 
-        [TestCase(null, "3d")]
-        [TestCase("", "3d")]
-        [TestCase("3d", "3d")]
-        [TestCase("something", "3d")]
+        [TestCase(null, "video")]
+        [TestCase("", "video")]
+        [TestCase("3d", "video")]
+        [TestCase("something", "video")]
         [TestCase("video", "video")]
         [TestCase(" Video ", "video")]
-        public void Mode_NormalizesToThreeDUnlessVideo(string input, string expected)
+        public void Mode_IsTheLiveRig(string input, string expected)
         {
             Assert.AreEqual(expected, AvatarModeNames.Normalize(input));
         }
 
         [Test]
-        public void Settings_DefaultIsThe3DAvatar()
+        public void Settings_DefaultIsTheLiveRig()
         {
             var settings = CompanionSettings.CreateDefault();
 
-            Assert.AreEqual(AvatarModeNames.ThreeD, settings.AvatarMode);
-            Assert.IsFalse(AvatarModeNames.IsVideo(settings.AvatarMode));
+            Assert.AreEqual(AvatarModeNames.Video, settings.AvatarMode);
+            Assert.IsTrue(AvatarModeNames.IsVideo(settings.AvatarMode));
             Assert.AreEqual(string.Empty, settings.VideoAvatarFolder);
             Assert.AreEqual(1f, settings.VideoAvatarSize, 0.0001f);
             Assert.AreEqual(0f, settings.VideoAvatarOffsetX, 0.0001f);
@@ -50,7 +50,7 @@ namespace AICompanion.Tests.EditMode
         {
             var settings = CompanionSettingsJson.Parse("{ \"providerId\": \"grok\", \"scale\": 1.2 }", SettingsLegacyPrefs.None);
 
-            Assert.AreEqual(AvatarModeNames.ThreeD, settings.AvatarMode);
+            Assert.AreEqual(AvatarModeNames.Video, settings.AvatarMode);
             Assert.AreEqual(1f, settings.VideoAvatarSize, 0.0001f);
         }
 
@@ -85,7 +85,7 @@ namespace AICompanion.Tests.EditMode
 
             settings.Normalize();
 
-            Assert.AreEqual(AvatarModeNames.ThreeD, settings.AvatarMode);
+            Assert.AreEqual(AvatarModeNames.Video, settings.AvatarMode);
             Assert.AreEqual(string.Empty, settings.VideoAvatarFolder);
             Assert.AreEqual(VideoAvatarLayout.MaxSize, settings.VideoAvatarSize, 0.0001f);
             Assert.AreEqual(-VideoAvatarLayout.MaxOffsetX, settings.VideoAvatarOffsetX, 0.0001f);
