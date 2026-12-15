@@ -27,6 +27,8 @@ One job runs PlayMode and EditMode (`testMode: all`). That is one activation, th
 
 A second job, **Windows player script compile**, starts after that test job finishes so it can take the same seat. It uses [GameCI `unity-builder` v6.0.0](https://game.ci/docs/github/builder) with CLI `v0.1.72`, `targetPlatform: StandaloneWindows64`, and `unityci/editor:ubuntu-6000.7.0f1-windows-mono-4.0.0`. The build method `AICompanion.Editor.WindowsPlayerScriptCheck.VerifyStandaloneWindows64` only checks that player scripts compile for that target. It does not write a player. Linux EditMode defines `UNITY_EDITOR`, so `UNITY_STANDALONE_WIN && !UNITY_EDITOR` code is invisible to the test job. The same missing-secret skip applies. This job does not restore `Library`. Restoring the Windows editor cache killed the process with exit code 137 during the first domain reload. A cold `Library` is what completed the job.
 
+`.github/workflows/windows-player.yml` builds a real StandaloneWindows64 player on a push to `main` and from **Run workflow**. It uses the same image, CLI, and `unity-personal-license` queue, and it does not restore `Library`. The artifact is `Happi-Windows-x64` (the `build` folder, including the `.exe` and its `_Data` folder).
+
 If `UNITY_EMAIL` or `UNITY_PASSWORD` is missing, the job prints a notice and succeeds without running Unity. That keeps the check from failing before the secrets exist. After the secrets are set, the next run executes the tests.
 
 The test container is occasionally killed by the runner with `exit 137` or an image-pull failure before Unity produces results. The workflow runs the test action once more automatically in that case. If both attempts fail, the job is red; a real test failure is not hidden.

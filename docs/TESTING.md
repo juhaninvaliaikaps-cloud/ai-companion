@@ -4,6 +4,7 @@
 
 - **EditMode tests** on every push to `main` and every pull request (`EditMode and PlayMode tests` check).
 - The job authenticates Unity Personal and returns the seat when it ends. It is serialized through the `unity-personal-license` concurrency group because Personal has one seat.
+- **Windows x64 player** (`.github/workflows/windows-player.yml`) runs on a push to `main` and from Actions → **Windows player** → **Run workflow**. It shares that licence queue, writes a StandaloneWindows64 player, and uploads the artifact `Happi-Windows-x64`. The script-compile job in `tests.yml` still does not write a player.
 - The Unity editor image is pinned: `unityci/editor:ubuntu-6000.7.0f1-base-4.0.0`.
 
 ### Why EditMode only
