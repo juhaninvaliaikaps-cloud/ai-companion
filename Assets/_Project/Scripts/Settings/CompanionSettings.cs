@@ -172,8 +172,8 @@ namespace AICompanion.Settings
         public string PortraitFolder = string.Empty;
         public bool ShowExpressionPortrait;
 
-        /// <summary>"3d" for the humanoid model, "video" for the looping 2D clip.</summary>
-        public string AvatarMode = AvatarModeNames.ThreeD;
+        /// <summary>The body is the live rig. Stored as "video". Older files may still say "3d"; that value is not used.</summary>
+        public string AvatarMode = AvatarModeNames.Video;
 
         /// <summary>Optional clip folder. Empty uses %APPDATA%\ProjectLeia\video-avatar.</summary>
         public string VideoAvatarFolder = string.Empty;

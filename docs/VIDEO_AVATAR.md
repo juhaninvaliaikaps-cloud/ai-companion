@@ -33,8 +33,8 @@ The sections below describe the previous clip folder. They are not what the scre
 
 Settings (**F12**) → **Avatar**:
 
-- **Avatar: 2D video** shows `live-rig.p2lrt` from the video folder.
-- **Avatar: 3D model** shows the 3D avatar again at once. Nothing reloads.
+- The body is the live rig. There is no 3D model mode. The sample humanoid is on the tag `archive-3d-avatar`.
+- **Avatar: 2D video** in older settings is the same screen. A saved `"avatarMode": "3d"` is ignored.
 
 The choice is `"avatarMode": "video"` or `"3d"` in `%APPDATA%\ProjectLeia\settings.json`. Deleting that line returns to 3D.
 

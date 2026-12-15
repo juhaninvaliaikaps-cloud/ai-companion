@@ -180,6 +180,9 @@ namespace AICompanion.Settings
         public void Reload()
         {
             _reload = true;
+            var live = GetComponent<LiveBodyRigView>();
+            if (live != null)
+                live.Reload();
         }
 
         /// <summary>Test control: walk left (-1) or right (+1) until stopped, through the desktop presence.</summary>
@@ -495,12 +498,8 @@ namespace AICompanion.Settings
             if (settings == null || !AvatarModeNames.IsVideo(settings.AvatarMode))
             {
                 if (_liveBody)
-                {
                     ClearLiveBody();
-                    SetState(VideoAvatarState.Off);
-                }
-                else if (_state != VideoAvatarState.Off)
-                    SwitchOff();
+                SetState(VideoAvatarState.Off);
                 return;
             }
 

@@ -110,7 +110,12 @@ namespace AICompanion.Avatar
             }
 
             var preference = selection != null ? selection.preference : AvatarPreference.Auto;
-            Show(preference);
+            // The 3D humanoid is archived (tag archive-3d-avatar). The body is the live rig.
+            _shownRequest = preference;
+            _loaded = preference == AvatarPreference.Auto ? AvatarPreference.Auto : preference;
+            if (placeholder != null)
+                placeholder.SetActive(false);
+            SetModelHidden(true);
         }
 
         void Start()
@@ -123,7 +128,7 @@ namespace AICompanion.Avatar
             if (!_started || DebugInputGuard.IsBlocked(cycleKey) || !Input.GetKeyDown(cycleKey))
                 return;
 
-            Cycle();
+            // F7 used to cycle the 3D source. The humanoid is archived.
         }
 
         void OnDestroy()
@@ -196,22 +201,11 @@ namespace AICompanion.Avatar
             _shownRequest = preference;
             if (preference == AvatarPreference.Auto)
                 preference = ResolveAuto();
-
-            switch (preference)
-            {
-                case AvatarPreference.LocalPrefab:
-                    ShowLocalPrefab();
-                    break;
-                case AvatarPreference.VrmSample:
-                    ShowVrm();
-                    break;
-                case AvatarPreference.FbxSample:
-                    ShowFbx();
-                    break;
-                default:
-                    ShowCapsule();
-                    break;
-            }
+            _loaded = preference;
+            // The sample humanoid stays on the archive tag. Nothing is spawned.
+            if (placeholder != null)
+                placeholder.SetActive(false);
+            SetModelHidden(true);
         }
 
         AvatarPreference ResolveAuto()

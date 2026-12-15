@@ -4,7 +4,7 @@ using System.IO;
 
 namespace AICompanion.Settings
 {
-    /// <summary>Which avatar is on screen. The 3D humanoid is the default.</summary>
+    /// <summary>The body is the live rig. The stored "3d" value is kept so old files still parse, and it is not used.</summary>
     public static class AvatarModeNames
     {
         public const string ThreeD = "3d";
@@ -12,7 +12,7 @@ namespace AICompanion.Settings
 
         public static string Normalize(string name)
         {
-            return IsVideo(name) ? Video : ThreeD;
+            return Video;
         }
 
         public static bool IsVideo(string name)

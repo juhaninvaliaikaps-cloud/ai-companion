@@ -1139,23 +1139,10 @@ namespace AICompanion.NewUI
 
         void BuildLook()
         {
-            _form.Section("Her 3D avatar");
-            var source = _draft.AvatarSource ?? string.Empty;
-            _form.Choice("Same as the Look tab", source.Length == 0, () => Edit(p => p.AvatarSource = string.Empty));
-            _form.Choice("Auto", SameText(source, AvatarSourceNames.Auto), () => Edit(p => p.AvatarSource = AvatarSourceNames.Auto));
-            _form.Choice("Local prefab", SameText(source, AvatarSourceNames.Local), () => Edit(p => p.AvatarSource = AvatarSourceNames.Local));
-            _form.Choice("VRM sample", SameText(source, AvatarSourceNames.Vrm), () => Edit(p => p.AvatarSource = AvatarSourceNames.Vrm));
-            _form.Choice("FBX sample", SameText(source, AvatarSourceNames.Fbx), () => Edit(p => p.AvatarSource = AvatarSourceNames.Fbx));
-
             _form.Section("Expression portraits");
             _form.Field("Portrait folder (empty uses %APPDATA%\\ProjectLeia\\portraits)", _draft.PortraitFolder, PersonaDefinition.MaxPathLength,
                 v => Edit(p => p.PortraitFolder = v, false));
             _form.Note("The 2D video avatar and its folder are set for all personas on the Look tab.");
-        }
-
-        static bool SameText(string a, string b)
-        {
-            return string.Equals(a ?? string.Empty, b ?? string.Empty, StringComparison.OrdinalIgnoreCase);
         }
 
         void BuildReview()
