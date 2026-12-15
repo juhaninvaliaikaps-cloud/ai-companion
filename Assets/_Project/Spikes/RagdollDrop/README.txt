@@ -14,4 +14,7 @@ How to try (Unity 6000.6.6f1)
 
 The pieces overlap a few pixels under each joint. A small bend hides the seam. A large bend shows the gap.
 
+Physics
+ProjectSettings keeps Physics 2D in Script mode, so Play does not step it. RagdollDropStage calls Physics2D.Simulate once per FixedUpdate while this scene is playing. Leave that project setting as it is. If the mode is already FixedUpdate or Update, the stage does not call Simulate, so she is not stepped twice.
+
 This scene was not played in the editor that prepared it. Please judge the paper-doll look by eye.

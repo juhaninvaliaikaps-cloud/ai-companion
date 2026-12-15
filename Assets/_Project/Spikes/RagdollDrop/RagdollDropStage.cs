@@ -61,6 +61,15 @@ namespace AICompanion.RagdollDrop
                 _drag.enabled = false;
         }
 
+        void FixedUpdate()
+        {
+            RagdollPhysicsStep step = RagdollPhysicsStepper.Plan(Physics2D.simulationMode, Time.fixedDeltaTime);
+            if (!step.Run)
+                return;
+
+            Physics2D.Simulate(step.Seconds);
+        }
+
         void OnDestroy()
         {
             for (int i = 0; i < _owned.Count; i++)

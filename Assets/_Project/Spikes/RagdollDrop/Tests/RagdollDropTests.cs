@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace AICompanion.RagdollDrop.Tests
 {
@@ -144,6 +145,33 @@ namespace AICompanion.RagdollDrop.Tests
             Assert.IsFalse(grab.Holding);
             Assert.IsFalse(grab.End(true));
             Assert.IsTrue(grab.TryBegin(true, 0f, 0f, 0f, 0f, 0.42f));
+        }
+
+        [Test]
+        public void PhysicsStep_InScriptMode_UsesOneFixedTimestep()
+        {
+            RagdollPhysicsStep step = RagdollPhysicsStepper.Plan(SimulationMode2D.Script, 0.02f);
+            Assert.IsTrue(step.Run);
+            Assert.AreEqual(0.02f, step.Seconds);
+
+            RagdollPhysicsStep other = RagdollPhysicsStepper.Plan(SimulationMode2D.Script, 0.01f);
+            Assert.IsTrue(other.Run);
+            Assert.AreEqual(0.01f, other.Seconds);
+        }
+
+        [Test]
+        public void PhysicsStep_WhenUnityAlreadySteps_DoesNotStepAgain()
+        {
+            AssertNoStep(RagdollPhysicsStepper.Plan(SimulationMode2D.FixedUpdate, 0.02f));
+            AssertNoStep(RagdollPhysicsStepper.Plan(SimulationMode2D.Update, 0.02f));
+            AssertNoStep(RagdollPhysicsStepper.Plan(SimulationMode2D.Script, 0f));
+            AssertNoStep(RagdollPhysicsStepper.Plan(SimulationMode2D.Script, -0.02f));
+        }
+
+        static void AssertNoStep(RagdollPhysicsStep step)
+        {
+            Assert.IsFalse(step.Run);
+            Assert.AreEqual(0f, step.Seconds);
         }
     }
 }
