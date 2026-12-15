@@ -83,13 +83,41 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
-        public void Verify_RejectsWhatTheUserSaidThisSession()
+        public void Verify_RejectsWhatTheUserSaidInTheRequestWindow()
         {
             var sources = Sources("The neighbour restores a teal Vespa.");
             var spans = new List<MemoryCiteSpan> { new MemoryCiteSpan { Alias = 1, Phrase = "your teal Vespa" } };
 
-            Assert.IsNull(sources.Verify("How is your teal Vespa?", spans,
-                new[] { "I bought a teal Vespa today.", "Guess what I rode?" }, null));
+            var links = sources.Verify("How is your teal Vespa?", spans,
+                new[] { "I bought a teal Vespa today.", "Guess what I rode?" }, null);
+            Assert.IsNull(links);
+        }
+
+        [Test]
+        public void Verify_AcceptsADetailFromOutsideTheRequestWindow()
+        {
+            var sources = Sources("The neighbour restores a teal Vespa.");
+            var spans = new List<MemoryCiteSpan> { new MemoryCiteSpan { Alias = 1, Phrase = "your teal Vespa" } };
+
+            // The session said it earlier, but this request's user lines do not.
+            var links = sources.Verify("How is your teal Vespa?", spans,
+                new[] { "What did you do today?" }, null);
+            Assert.AreEqual(1, links.Length);
+        }
+
+        [Test]
+        public void Verify_AcceptsWhenOnlyOneOfSeveralDetailsWasHeard()
+        {
+            var sources = Sources("Mittens the cat hates the vacuum.");
+            var phrase = "Mittens, the cat who hates the vacuum";
+            var spans = new List<MemoryCiteSpan> { new MemoryCiteSpan { Alias = 1, Phrase = phrase } };
+
+            var links = sources.Verify(phrase + ".", spans,
+                new[] { "Mittens was sleeping on the sofa." }, null);
+
+            Assert.AreEqual(1, links.Length);
+            Assert.AreEqual("id1", links[0].id);
+            Assert.AreEqual(phrase, links[0].phrase);
         }
 
         [Test]

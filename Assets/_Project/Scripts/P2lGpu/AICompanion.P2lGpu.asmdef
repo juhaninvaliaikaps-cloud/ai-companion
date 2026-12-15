@@ -1,0 +1,16 @@
+{
+    "name": "AICompanion.P2lGpu",
+    "rootNamespace": "AICompanion.P2lGpu",
+    "references": [
+        "AICompanion.P2lRuntime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

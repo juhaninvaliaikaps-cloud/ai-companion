@@ -14,6 +14,23 @@ namespace AICompanion.Settings
         }
 
         /// <summary>A copy of a persona with her picture, under a new id and "… copy" name. Doesn't switch to her.</summary>
+        /// <summary>JUH-296: save the menu-only name into the encrypted persona file.</summary>
+        public bool SetPersonaMenuName(string id, string value)
+        {
+            var catalog = PersonaCatalog.LoadDefault(Folder());
+            var persona = catalog.Find(id);
+            if (persona == null)
+                return false;
+            persona.MenuName = PersonaMenuNames.Clean(value);
+            if (!PersonaStore.Save(PersonasFolderPath, persona))
+            {
+                SetStatus("Couldn't save the menu name on this PC.");
+                return false;
+            }
+
+            return true;
+        }
+
         public bool DuplicatePersona(string id, out string message)
         {
             var copy = StudioLoad(id);
@@ -36,6 +53,7 @@ namespace AICompanion.Settings
             var picture = copy.HasPicture ? StudioPicture(copy.Id) : null;
             var lore = LorebookStore.Load(PersonasFolderPath, copy.Id);
             copy.DisplayName = PersonaGrid.CopyName(copy.DisplayName, names.Contains);
+            copy.MenuName = string.Empty;
             copy.Id = PersonaIds.Unique(copy.DisplayName, catalog.Contains);
             copy.HasPicture = false;
             if (picture != null && PersonaPictureStore.Save(PersonasFolderPath, copy.Id, picture))
