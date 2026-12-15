@@ -1723,8 +1723,6 @@ namespace AICompanion.NewUI
             Section("Expression portrait");
             Toggle("Show expression portrait", S.ShowExpressionPortrait, v => Change(s => s.ShowExpressionPortrait = v));
             Note("Images load from the persona folder, or %APPDATA%\\ProjectLeia\\portraits.");
-            Toggle("Live 2D rig in the ribbon portrait", S.LivePortraitRig, v => Change(s => s.LivePortraitRig = v));
-            Note("Ribbon chat only. Draws live-rig.p2lrt from the portrait folder instead of the photos. Ctrl+drag the portrait to turn her head.");
             Section("Movement");
             Button("Reset rotation", () => { _settings.ResetAvatarRotation(); _rebuild = true; });
             Toggle("Look at cursor", S.CursorLookAt, v => Change(s => s.CursorLookAt = v));
@@ -1776,7 +1774,7 @@ namespace AICompanion.NewUI
             _videoStatus = Note(player != null ? player.StatusText : "The video avatar is not running.");
             Field("Video folder (empty uses the default)", S.VideoAvatarFolder, false, v => Change(s => s.VideoAvatarFolder = v));
             Button("Reload video", () => { var v = GetComponent<VideoAvatar>(); if (v != null) v.Reload(); _settings.SetStatusMessage("Looking for the clip again."); });
-            Note("Choose a folder with an idle clip and its mask. Optional walk clips and video-avatar.json control motion and variations.");
+            Note("The full-body screen draws live-rig.p2lrt from this folder, with the size and position above. Her mouth follows Kokoro. The expression portrait is unchanged.");
             Slider(v => v < 0.02f ? "Walk speed: from the walk clip" : "Walk speed " + v.ToString("0.00", CultureInfo.InvariantCulture) + " clip heights per second",
                 S.VideoAvatarWalkSpeed, 0f, 1f, false, v => P.Change(s => s.VideoAvatarWalkSpeed = v < 0.02f ? 0f : v));
         }

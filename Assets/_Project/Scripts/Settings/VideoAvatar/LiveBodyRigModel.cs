@@ -7,18 +7,8 @@ using UnityEngine;
 
 namespace AICompanion.Settings
 {
-    /// <summary>What a press on the ribbon chat portrait does.</summary>
-    public enum PortraitPress
-    {
-        /// <summary>The existing drag: move and dock the portrait.</summary>
-        MovePortrait = 0,
-
-        /// <summary>JUH-320: Ctrl on the live rig turns her head instead.</summary>
-        TurnHead
-    }
-
-    /// <summary>One frame of what the live portrait reads. Screen pixels with y up.</summary>
-    public struct LivePortraitFrame
+    /// <summary>One frame of what the full-body live rig reads. Screen pixels with y up.</summary>
+    public struct LiveBodyFrame
     {
         public bool HasPointer;
         public float PointerX;
@@ -36,18 +26,15 @@ namespace AICompanion.Settings
     }
 
     /// <summary>
-    /// JUH-320: the live 2D rig in the ribbon chat portrait, without Unity objects. Owns the
-    /// motion system (<see cref="RigMotionSystem"/>), the rig's parameter map and the Ctrl+drag
-    /// head turn. <see cref="LivePortraitRigView"/> feeds it one frame at a time and copies
+    /// JUH-320: the live 2D rig on the full-body screen, without Unity objects. Owns the
+    /// motion system (<see cref="RigMotionSystem"/>), the rig's parameter map and an optional
+    /// Ctrl+drag head turn. <see cref="LiveBodyRigView"/> feeds it one frame at a time and copies
     /// <see cref="Values"/> into the renderer. Nothing here allocates after construction.
     /// </summary>
-    public sealed class LivePortraitRigModel
+    public sealed class LiveBodyRigModel
     {
-        /// <summary>Her face sits this far down the portrait, as a share of its height.</summary>
-        public const float FaceHeightShare = 0.3f;
-
-        /// <summary>The portrait shows this share of the rig canvas width, from the top: head and shoulders.</summary>
-        public const float CropWidthShare = 0.8f;
+        /// <summary>Her face sits this far down the full-body picture, as a share of its height. Matches the video screen's head anchor.</summary>
+        public const float FaceHeightShare = 0.15f;
 
         readonly RigMotionSystem _motion;
         readonly RigParameterMap _map;
@@ -55,7 +42,7 @@ namespace AICompanion.Settings
         readonly int[] _bound;
         DragTurnGesture _turn;
 
-        public LivePortraitRigModel(int seed, IList<RigParameterInfo> rigParameters)
+        public LiveBodyRigModel(int seed, IList<RigParameterInfo> rigParameters)
         {
             if (rigParameters == null)
                 throw new ArgumentNullException(nameof(rigParameters));
@@ -90,25 +77,15 @@ namespace AICompanion.Settings
 
         public bool Turning => _turn.IsTurning;
 
-        /// <summary>
-        /// Ctrl on a showing live rig turns her head. Everything else keeps the drag it has today,
-        /// which moves and docks the portrait. A plain drag on her body still moves the window.
-        /// </summary>
-        public static PortraitPress DecidePress(bool controlHeld, bool liveRigShowing)
-        {
-            return controlHeld && liveRigShowing ? PortraitPress.TurnHead : PortraitPress.MovePortrait;
-        }
-
-        /// <summary>The button went down on the portrait with Ctrl held.</summary>
+        /// <summary>The button went down on her body with Ctrl held. A plain drag still moves the window.</summary>
         public void BeginTurn(float pointerX, float pointerY)
         {
             _turn = default;
             _turn.Update(true, true, pointerX, pointerY);
         }
 
-        public void Tick(in LivePortraitFrame frame, float deltaTime)
+        public void Tick(in LiveBodyFrame frame, float deltaTime)
         {
-            // The turn lasts while the button is held; the modifier only mattered at the press.
             if (_turn.IsTurning)
                 _turn.Update(frame.LeftHeld, true, frame.PointerX, frame.PointerY);
 
@@ -126,8 +103,8 @@ namespace AICompanion.Settings
         }
 
         /// <summary>
-        /// Her face on screen, from the portrait rect (window pixels from the top-left, as
-        /// ExpressionPortraitPanel.ShownRect) to screen pixels with y up.
+        /// Her face on screen, from the body rect (window pixels from the top-left) to screen
+        /// pixels with y up. The head is near the top of the full-body picture.
         /// </summary>
         public static Vector2 FacePoint(Rect shownTopLeft, float screenHeight)
         {
@@ -136,33 +113,10 @@ namespace AICompanion.Settings
                 screenHeight - (shownTopLeft.y + shownTopLeft.height * FaceHeightShare));
         }
 
-        /// <summary>
-        /// The part of the rig picture the portrait shows, as a RawImage uvRect (origin bottom-left,
-        /// v = 1 at the top of the canvas). Head and shoulders: centred, from the top, matching
-        /// the frame's aspect, never past the canvas.
-        /// </summary>
-        public static Rect CropUv(float canvasWidth, float canvasHeight, float frameAspect)
+        /// <summary>The full-body screen shows the whole rig canvas.</summary>
+        public static Rect FullUv()
         {
-            if (!(canvasWidth > 0f) || !(canvasHeight > 0f) || !(frameAspect > 0f))
-                return new Rect(0f, 0f, 1f, 1f);
-
-            var width = canvasWidth * CropWidthShare;
-            var height = width / frameAspect;
-            if (height > canvasHeight)
-            {
-                height = canvasHeight;
-                width = height * frameAspect;
-            }
-
-            if (width > canvasWidth)
-            {
-                width = canvasWidth;
-                height = width / frameAspect;
-            }
-
-            var u = width / canvasWidth;
-            var v = height / canvasHeight;
-            return new Rect((1f - u) * 0.5f, 1f - v, u, v);
+            return new Rect(0f, 0f, 1f, 1f);
         }
 
         /// <summary>

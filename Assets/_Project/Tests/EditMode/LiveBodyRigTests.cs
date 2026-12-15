@@ -10,12 +10,11 @@ using UnityEngine;
 
 namespace AICompanion.Tests.EditMode
 {
-    // JUH-320: the live 2D rig in the ribbon chat portrait (LivePortraitRigModel).
-    public sealed class LivePortraitRigTests
+    /// <summary>JUH-320: the live 2D rig on the full-body screen (LiveBodyRigModel).</summary>
+    public sealed class LiveBodyRigTests
     {
         const float Dt = 1f / 60f;
 
-        // The JUH-316 head-turn rig's parameters, in its own order and ranges.
         static List<RigParameterInfo> HeadTurnRig()
         {
             return new List<RigParameterInfo>
@@ -45,9 +44,9 @@ namespace AICompanion.Tests.EditMode
             return -1;
         }
 
-        static LivePortraitFrame Still(float dx = 0f, float dy = 0f)
+        static LiveBodyFrame Still(float dx = 0f, float dy = 0f)
         {
-            return new LivePortraitFrame
+            return new LiveBodyFrame
             {
                 HasPointer = true,
                 FaceX = 500f,
@@ -56,15 +55,6 @@ namespace AICompanion.Tests.EditMode
                 PointerY = 400f + dy,
                 MaxJawOpen = LipSyncTuning.DefaultMaxJawOpen,
             };
-        }
-
-        [Test]
-        public void Press_CtrlOnTheShowingRigTurnsTheHead_EverythingElseMovesThePortrait()
-        {
-            Assert.AreEqual(PortraitPress.TurnHead, LivePortraitRigModel.DecidePress(true, true));
-            Assert.AreEqual(PortraitPress.MovePortrait, LivePortraitRigModel.DecidePress(false, true));
-            Assert.AreEqual(PortraitPress.MovePortrait, LivePortraitRigModel.DecidePress(true, false));
-            Assert.AreEqual(PortraitPress.MovePortrait, LivePortraitRigModel.DecidePress(false, false));
         }
 
         [Test]
@@ -85,8 +75,7 @@ namespace AICompanion.Tests.EditMode
         [Test]
         public void Model_DrivesOnlyTheParametersTheRigHas()
         {
-            var model = new LivePortraitRigModel(7, HeadTurnRig());
-            // AngleX/Y/Z, BodyAngleX, EyeL/R, MouthOpenY, MouthForm. No EyeBall, no Breath.
+            var model = new LiveBodyRigModel(7, HeadTurnRig());
             Assert.AreEqual(8, model.BoundCount);
             Assert.IsFalse(model.Map.IsBound(RigParam.EyeBallX));
             Assert.IsFalse(model.Map.IsBound(RigParam.Breath));
@@ -100,7 +89,7 @@ namespace AICompanion.Tests.EditMode
         [Test]
         public void Model_TurnsTowardTheCursor_AndStaysInTheRigsRanges()
         {
-            var model = new LivePortraitRigModel(3, HeadTurnRig());
+            var model = new LiveBodyRigModel(3, HeadTurnRig());
             var rig = HeadTurnRig();
             var maxX = 0f;
             for (var i = 0; i < 90; i++)
@@ -113,7 +102,7 @@ namespace AICompanion.Tests.EditMode
 
             Assert.Greater(maxX, 5f, "cursor to screen-right turns her to screen-right (+AngleX)");
 
-            model = new LivePortraitRigModel(3, HeadTurnRig());
+            model = new LiveBodyRigModel(3, HeadTurnRig());
             var minX = 0f;
             for (var i = 0; i < 90; i++)
             {
@@ -127,7 +116,7 @@ namespace AICompanion.Tests.EditMode
         [Test]
         public void CtrlDrag_TurnsTheHead_ReleaseEasesBack()
         {
-            var model = new LivePortraitRigModel(11, HeadTurnRig());
+            var model = new LiveBodyRigModel(11, HeadTurnRig());
             for (var i = 0; i < 60; i++)
                 model.Tick(Still(), Dt);
 
@@ -139,7 +128,6 @@ namespace AICompanion.Tests.EditMode
             frame.LeftHeld = true;
             for (var i = 0; i < 60; i++)
             {
-                // Drag to the right while the cursor-follow target stays still at the face.
                 frame.PointerX = 500f + Math.Min(i, 30) * 8f;
                 frame.FaceX = frame.PointerX;
                 model.Tick(frame, Dt);
@@ -159,7 +147,7 @@ namespace AICompanion.Tests.EditMode
         [Test]
         public void RigFile_DetectsReplacementRemovalAndReturnAtTheSamePath()
         {
-            var file = new LivePortraitRigFile();
+            var file = new LiveBodyRigFile();
             var path = Path.GetTempFileName();
             try
             {
@@ -198,7 +186,7 @@ namespace AICompanion.Tests.EditMode
         [Test]
         public void CursorLookOff_IgnoresPassiveGazeButAllowsCtrlDrag()
         {
-            var model = new LivePortraitRigModel(7, HeadTurnRig());
+            var model = new LiveBodyRigModel(7, HeadTurnRig());
             var frame = Still(240f, 0f);
             frame.HasPointer = false;
             model.Tick(frame, Dt);
@@ -219,7 +207,7 @@ namespace AICompanion.Tests.EditMode
         [Test]
         public void Mouth_OpensWithHerVoice_AndClosesInSilence()
         {
-            var model = new LivePortraitRigModel(5, HeadTurnRig());
+            var model = new LiveBodyRigModel(5, HeadTurnRig());
             var open = Index("ParamMouthOpenY");
             var frame = Still();
             frame.Talking = true;
@@ -236,71 +224,38 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
-        public void CropUv_ShowsHeadAndShouldersFromTheTop()
+        public void FullUv_ShowsTheWholeCanvas()
         {
-            // The head-turn rig canvas is 416 x 1512; the ribbon portrait is about 3:4.
-            var uv = LivePortraitRigModel.CropUv(416f, 1512f, 0.75f);
-            Assert.AreEqual(1f, uv.yMax, 1e-5f, "starts at the top of the canvas");
-            Assert.AreEqual(0.5f, uv.center.x, 1e-5f, "centred");
-            Assert.AreEqual(LivePortraitRigModel.CropWidthShare, uv.width, 1e-5f);
-            Assert.AreEqual(0.75f, uv.width * 416f / (uv.height * 1512f), 1e-4f, "matches the frame aspect");
-
-            // A very wide frame never reads past the canvas.
-            var wide = LivePortraitRigModel.CropUv(416f, 1512f, 5f);
-            Assert.That(wide.xMin, Is.GreaterThanOrEqualTo(0f));
-            Assert.That(wide.xMax, Is.LessThanOrEqualTo(1f));
-            Assert.That(wide.yMin, Is.GreaterThanOrEqualTo(0f));
-
-            // A very tall frame is limited by the canvas height.
-            var tall = LivePortraitRigModel.CropUv(416f, 1512f, 0.1f);
-            Assert.That(tall.yMin, Is.GreaterThanOrEqualTo(-1e-5f));
-            Assert.That(tall.height, Is.LessThanOrEqualTo(1f + 1e-5f));
-
-            Assert.AreEqual(new Rect(0f, 0f, 1f, 1f), LivePortraitRigModel.CropUv(0f, 1512f, 0.75f));
-            Assert.AreEqual(new Rect(0f, 0f, 1f, 1f), LivePortraitRigModel.CropUv(416f, 1512f, float.NaN));
+            Assert.AreEqual(new Rect(0f, 0f, 1f, 1f), LiveBodyRigModel.FullUv());
         }
 
         [Test]
-        public void FacePoint_IsTheUpperMiddleOfThePortrait_InScreenPixels()
+        public void FacePoint_IsNearTheTopOfTheFullBodyPicture()
         {
-            var face = LivePortraitRigModel.FacePoint(new Rect(100f, 50f, 300f, 400f), 1080f);
+            var face = LiveBodyRigModel.FacePoint(new Rect(100f, 50f, 300f, 400f), 1080f);
             Assert.AreEqual(250f, face.x, 1e-4f);
-            Assert.AreEqual(1080f - (50f + 400f * LivePortraitRigModel.FaceHeightShare), face.y, 1e-4f);
+            Assert.AreEqual(1080f - (50f + 400f * LiveBodyRigModel.FaceHeightShare), face.y, 1e-4f);
+            Assert.AreEqual(PortraitAnchor.DefaultHeadY, LiveBodyRigModel.FaceHeightShare, 1e-6f);
         }
 
         [Test]
         public void Excitement_FollowsHerMood_AndStaysInRange()
         {
-            Assert.Greater(LivePortraitRigModel.Excitement(Emotion.Surprised, 1f, false), LivePortraitRigModel.Excitement(Emotion.Sad, 1f, false));
-            Assert.Greater(LivePortraitRigModel.Excitement(Emotion.Happy, 1f, false), LivePortraitRigModel.Excitement(Emotion.Happy, 0f, false));
-            Assert.Greater(LivePortraitRigModel.Excitement(Emotion.Neutral, 0.5f, true), LivePortraitRigModel.Excitement(Emotion.Neutral, 0.5f, false));
+            Assert.Greater(LiveBodyRigModel.Excitement(Emotion.Surprised, 1f, false), LiveBodyRigModel.Excitement(Emotion.Sad, 1f, false));
+            Assert.Greater(LiveBodyRigModel.Excitement(Emotion.Happy, 1f, false), LiveBodyRigModel.Excitement(Emotion.Happy, 0f, false));
+            Assert.Greater(LiveBodyRigModel.Excitement(Emotion.Neutral, 0.5f, true), LiveBodyRigModel.Excitement(Emotion.Neutral, 0.5f, false));
             foreach (Emotion emotion in Enum.GetValues(typeof(Emotion)))
             {
                 foreach (var intensity in new[] { float.NaN, -3f, 0f, 0.5f, 1f, 9f })
                 {
-                    Assert.That(LivePortraitRigModel.Excitement(emotion, intensity, true), Is.InRange(0f, 1f));
-                    Assert.That(LivePortraitRigModel.Excitement(emotion, intensity, false), Is.InRange(0f, 1f));
+                    Assert.That(LiveBodyRigModel.Excitement(emotion, intensity, true), Is.InRange(0f, 1f));
+                    Assert.That(LiveBodyRigModel.Excitement(emotion, intensity, false), Is.InRange(0f, 1f));
                 }
             }
         }
 
-        [Test]
-        public void Settings_TheLiveRigIsOffByDefault_AndRoundTrips()
-        {
-            var settings = CompanionSettings.CreateDefault();
-            Assert.IsFalse(settings.LivePortraitRig);
-
-            settings.LivePortraitRig = true;
-            var json = CompanionSettingsJson.Write(settings);
-            StringAssert.Contains("\"livePortraitRig\": true", json);
-            Assert.IsTrue(CompanionSettingsJson.Parse(json, SettingsLegacyPrefs.None).LivePortraitRig);
-
-            var omitted = CompanionSettingsJson.Parse("{\"version\":1,\"providerId\":\"local\"}", SettingsLegacyPrefs.None);
-            Assert.IsFalse(omitted.LivePortraitRig);
-        }
-
-        static LivePortraitRigModel _gcModel;
-        static LivePortraitFrame _gcFrame;
+        static LiveBodyRigModel _gcModel;
+        static LiveBodyFrame _gcFrame;
 
         static void GcFrames(int frames)
         {
@@ -313,15 +268,15 @@ namespace AICompanion.Tests.EditMode
                 if (i % 400 == 0)
                     _gcModel.BeginTurn(_gcFrame.PointerX, _gcFrame.PointerY);
                 _gcModel.Tick(_gcFrame, Dt);
-                LivePortraitRigModel.CropUv(416f, 1512f, 0.75f);
-                LivePortraitRigModel.Excitement((Emotion)(i % 9), 0.7f, _gcFrame.Talking);
+                LiveBodyRigModel.FullUv();
+                LiveBodyRigModel.Excitement((Emotion)(i % 9), 0.7f, _gcFrame.Talking);
             }
         }
 
         [Test]
         public void Tick_DoesNotAllocate()
         {
-            _gcModel = new LivePortraitRigModel(19, HeadTurnRig());
+            _gcModel = new LiveBodyRigModel(19, HeadTurnRig());
             _gcFrame = Still();
             GcFrames(200);
 
@@ -329,7 +284,6 @@ namespace AICompanion.Tests.EditMode
             GcFrames(4000);
             Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.EqualTo(0), "bytes allocated over 4000 frames");
 
-            // Unity's own recorder too (static call: a using would make NUnit's Is ambiguous).
             Assert.That(() => GcFrames(1000), UnityEngine.TestTools.Constraints.ConstraintExtensions.AllocatingGCMemory(Is.Not));
         }
     }

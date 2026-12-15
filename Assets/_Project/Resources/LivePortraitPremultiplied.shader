@@ -1,4 +1,4 @@
-// JUH-320: UI shader for the live rig portrait. The p2l render texture is premultiplied alpha,
+// JUH-320: UI shader for the live rig on the full-body screen. The p2l render texture is premultiplied alpha,
 // so it blends with One / OneMinusSrcAlpha. Otherwise the same as UI/Default: stencil for the
 // portrait's rounded Mask, RectMask2D clipping, vertex colour tint.
 Shader "Happi/UI Premultiplied"

@@ -33,7 +33,7 @@ are shared and unchanged. Section 9 lists what is new.
 | P-08 | Screen-look exact-frame viewer | `Settings/SettingsPanel.Screen.cs` `BuildExactFrame`, `OpenExactFrame`, `CloseExactFrame` | Settings → Screen → "Inspect exact frame" | old panel (linked from new settings) |
 | P-09 | Mood readout | `Settings/CompanionMoodKeeper.cs` `OnGUI` | Settings → Developer → "Show mood readout"; top-left, below the debug text when that is shown | unchanged (shared) |
 | P-10 | System tray icon and menu | `Overlay/CompanionTray.cs`, `Overlay/WindowsTrayHost.cs`, `Overlay/TrayMenuState.cs` `Build` | right-click tray icon | unchanged (shared) |
-| P-11 | 2D video avatar | `Settings/VideoAvatar/VideoAvatar.cs` | Settings → Avatar → "Avatar: 2D video" | unchanged (shared) |
+| P-11 | 2D full-body screen | `Settings/VideoAvatar/LiveBodyRigView.cs` | Settings → Avatar → "Avatar: 2D video" draws `live-rig.p2lrt` | JUH-320 |
 
 ## 2. Hotkeys and mouse
 
@@ -132,7 +132,6 @@ Every change goes through `ApplyLive` → `SettingsApplicator.Apply` → `SaveSe
 | S-AV-14 | Clip sound volume slider | `ClipSoundVolume` | |
 | S-AV-15 | Avatar source: Auto / Local prefab / VRM sample / FBX sample | `AvatarSource` (`AddSourceButton`) | |
 | S-AV-16 | Show expression portrait | `ShowExpressionPortrait` | |
-| S-AV-16a | Live 2D rig in the ribbon portrait | `LivePortraitRig` (JUH-320; `live-rig.p2lrt` in the portrait folder) | new, off by default |
 | S-AV-17 | **Intimate expressions (18+)** | `IntimateExpressions`; active only with Private mode and `%APPDATA%\ProjectLeia\portraits-adult` (`IntimateExpressions.Configure`) | same condition as today |
 | S-AV-18 | Reset rotation | `AvatarMount.ResetRotation` | |
 | S-AV-19 | Look at cursor | `CursorLookAt` | |

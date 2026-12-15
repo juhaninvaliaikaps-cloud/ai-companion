@@ -1,15 +1,16 @@
-# 2D video avatar
+# 2D full-body screen
 
-An optional avatar mode that shows full-body video clips in the overlay window in place of the 3D model (JUH-99). The 3D avatar is the default and stays loaded. This mode only hides it.
+An optional avatar mode that shows Happi full-body in the overlay window in place of the 3D model (JUH-99, JUH-320). The 3D avatar is the default and stays loaded. This mode only hides it while the live rig is showing.
 
-What plays:
+What shows:
 
-- a default idle loop
-- optional idle variations, started only when the idle reaches its loop point
-- a walk loop while the desktop presence moves the window, mirrored for the other direction
-- a walk-stop, played once when the walk ends
+- `live-rig.p2lrt` from the video folder, drawn by `LiveBodyRigView` and driven by `LiveBodyRigModel` (blink, gaze, mouth, breath)
+- the same size and position sliders as before
+- her mouth on Kokoro, the app's local TTS, through the lip-sync weights
 
-Reaction clips (`happy`, `concerned`, `turn360`, `embarrassed`, `flustered`, `pout`, `wink_dance`) play once from the default idle and return to it. `turn_around_back` is followed by the held back pose `back_idle`. See [Reactions](#reactions). `walk_pivot180` is registered and not played yet.
+The pre-rendered clip player is no longer what this screen draws. The clip classes and their EditMode tests remain in the project. The expression portrait is unchanged.
+
+The sections below describe the previous clip folder. They are not what the screen plays now.
 
 ## What is verified and what is not
 
@@ -32,16 +33,16 @@ Reaction clips (`happy`, `concerned`, `turn360`, `embarrassed`, `flustered`, `po
 
 Settings (**F12**) → **Avatar**:
 
-- **Avatar: 2D video** shows the clips.
+- **Avatar: 2D video** shows `live-rig.p2lrt` from the video folder.
 - **Avatar: 3D model** shows the 3D avatar again at once. Nothing reloads.
 
 The choice is `"avatarMode": "video"` or `"3d"` in `%APPDATA%\ProjectLeia\settings.json`. Deleting that line returns to 3D.
 
 The 3D avatar stays on screen, and the Avatar tab says why, when:
 
-- the folder does not exist
-- the folder has no default idle
-- the default idle cannot be decoded, or does not load within 20 seconds
+- the video folder does not exist
+- `live-rig.p2lrt` is not in that folder
+- the rig file cannot be read or does not start
 
 A problem with any other clip never falls back to 3D. That clip is left out, a warning is logged, and she carries on with the clips that work.
 

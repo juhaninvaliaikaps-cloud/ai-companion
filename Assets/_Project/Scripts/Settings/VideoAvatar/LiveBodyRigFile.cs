@@ -3,8 +3,8 @@ using System.IO;
 
 namespace AICompanion.Settings
 {
-    /// <summary>Tracks the revision on disk independently of the renderer's lifetime.</summary>
-    public sealed class LivePortraitRigFile
+    /// <summary>Tracks the live rig file on disk independently of the renderer's lifetime.</summary>
+    public sealed class LiveBodyRigFile
     {
         FileInfo _file;
         long _length;
@@ -43,7 +43,7 @@ namespace AICompanion.Settings
                     }
                 }
             }
-            catch (IOException) { } // An export can briefly remove or lock the file.
+            catch (IOException) { }
             catch (UnauthorizedAccessException) { }
 
             changed |= exists != Exists;

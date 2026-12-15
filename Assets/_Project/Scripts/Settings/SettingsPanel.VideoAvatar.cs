@@ -12,6 +12,8 @@ namespace AICompanion.Settings
         {
             if (GetComponent<VideoAvatar>() == null)
                 gameObject.AddComponent<VideoAvatar>();
+            if (GetComponent<LiveBodyRigView>() == null)
+                gameObject.AddComponent<LiveBodyRigView>();
         }
 
     }

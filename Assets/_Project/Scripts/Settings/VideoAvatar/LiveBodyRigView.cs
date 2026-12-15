@@ -1,0 +1,464 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using AICompanion.Avatar;
+using AICompanion.Core;
+using AICompanion.Overlay;
+using AICompanion.P2lGpu;
+using AICompanion.RigMotion;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace AICompanion.Settings
+{
+    /// <summary>
+    /// JUH-320: the full-body screen. Draws <c>live-rig.p2lrt</c> from the video-avatar folder
+    /// in place of the pre-rendered clips, using the same mode, folder, size and position.
+    /// The expression portrait is not involved.
+    /// </summary>
+    /// <remarks>
+    /// Thin: reads the cursor, her voice and her mood, hands them to <see cref="LiveBodyRigModel"/>,
+    /// and copies its values into <see cref="P2lGpuAvatar"/>. Runs after LipSyncDriver (12000), so
+    /// the mouth weights are this frame's. The renderer draws in its own LateUpdate, so the
+    /// picture is one frame behind the values. Touch is not handled here: <see cref="BodyRect"/>,
+    /// <see cref="Model"/> and <see cref="Renderer"/> are the hooks for a later host.
+    /// </remarks>
+    [DefaultExecutionOrder(12100)]
+    [DisallowMultipleComponent]
+    public sealed class LiveBodyRigView : MonoBehaviour
+    {
+        /// <summary>The rig file in the video-avatar folder.</summary>
+        public const string RigFileName = "live-rig.p2lrt";
+
+        const float CheckSeconds = 2f;
+        const float HideRescanSeconds = 0.5f;
+        const int PixelWidth = 768;
+        const string MissingFolderStatus = "The video folder was not found.";
+        const string MissingRigStatus = "Put live-rig.p2lrt in the video folder.";
+        const string ShowingStatus = "Live 2D rig.";
+
+        SettingsPanel _settings;
+        VideoAvatar _video;
+        AvatarMount _mount;
+        IMouthDriver _mouth;
+        Component _mouthObject;
+        ISpeechOutput _speech;
+        Component _speechObject;
+        IAvatarAnimator _animator;
+        Component _animatorObject;
+        IScreenCursor _cursor;
+        Component _cursorObject;
+        OverlayWindow _window;
+
+        GameObject _canvasObject;
+        Canvas _canvas;
+        RectTransform _imageRect;
+        RawImage _image;
+        Material _material;
+        GameObject _rigObject;
+        P2lGpuAvatar _avatar;
+        LiveBodyRigModel _model;
+        readonly LiveBodyRigFile _source = new LiveBodyRigFile();
+        string _folder;
+        string _appData = string.Empty;
+        string _persistent = string.Empty;
+        bool _paths;
+        bool _readBlocked;
+        bool _failed;
+        float _checkIn;
+        float _rescanIn;
+        Rect _placed;
+        int _seed = Environment.TickCount;
+
+        /// <summary>The live rig is on screen this frame.</summary>
+        public bool Showing { get; private set; }
+
+        /// <summary>The picture rectangle in window pixels from the bottom-left. Empty until she is showing.</summary>
+        public Rect BodyRect => _placed;
+
+        /// <summary>The motion owner. Null until the rig has loaded.</summary>
+        public LiveBodyRigModel Model => _model;
+
+        /// <summary>The GPU renderer. Null until the rig has loaded. Its world quad stays hidden.</summary>
+        public P2lGpuAvatar Renderer => _avatar;
+
+        void LateUpdate()
+        {
+            Resolve();
+            var settings = _settings != null ? _settings.CurrentSettings : null;
+            if (!Wanted(settings))
+            {
+                Hide();
+                return;
+            }
+
+            if (_avatar == null && !StartRig())
+            {
+                Hide();
+                Note(settings, "The live rig file could not be read.");
+                return;
+            }
+
+            if (!_avatar.IsReady)
+            {
+                Fail();
+                Note(settings, "The live rig did not start.");
+                return;
+            }
+
+            if (_model == null)
+                _model = NewModel();
+
+            Drive(settings);
+            Present();
+        }
+
+        void Resolve()
+        {
+            if (_settings == null)
+                _settings = GetComponent<SettingsPanel>();
+            if (_video == null)
+                _video = GetComponent<VideoAvatar>();
+            if (_mount == null)
+                _mount = GetComponent<AvatarMount>();
+            if (_window == null)
+                _window = GetComponent<OverlayWindow>();
+            if (_mouthObject == null)
+            {
+                _mouth = GetComponent<IMouthDriver>();
+                _mouthObject = _mouth as Component;
+            }
+
+            if (_speechObject == null)
+            {
+                _speech = GetComponent<ISpeechOutput>();
+                _speechObject = _speech as Component;
+            }
+
+            if (_animatorObject == null)
+            {
+                _animator = GetComponent<IAvatarAnimator>();
+                _animatorObject = _animator as Component;
+            }
+
+            if (_cursorObject == null)
+            {
+                _cursor = GetComponent<IScreenCursor>();
+                _cursorObject = _cursor as Component;
+            }
+        }
+
+        bool Wanted(CompanionSettings settings)
+        {
+            if (settings == null || !AvatarModeNames.IsVideo(settings.AvatarMode))
+            {
+                _checkIn = 0f;
+                return false;
+            }
+
+            _checkIn -= Time.unscaledDeltaTime;
+            if (_checkIn <= 0f)
+            {
+                _checkIn = CheckSeconds;
+                EnsurePaths();
+                var folder = VideoAvatarFolders.Select(settings.VideoAvatarFolder, _appData, _persistent, Directory.Exists);
+                var path = string.IsNullOrEmpty(folder) ? null : Path.Combine(folder, RigFileName);
+                var folderChanged = !string.Equals(folder, _folder, StringComparison.Ordinal);
+                var fileChanged = _source.Refresh(path);
+                if (folderChanged || fileChanged)
+                {
+                    _folder = folder;
+                    ReleaseRig();
+                    _failed = false;
+                    _readBlocked = false;
+                }
+            }
+            else if (_readBlocked)
+                return false;
+
+            if (!_source.Exists || _failed)
+            {
+                Note(settings, string.IsNullOrEmpty(_folder) ? MissingFolderStatus : MissingRigStatus);
+                return false;
+            }
+
+            return true;
+        }
+
+        bool StartRig()
+        {
+            byte[] bytes;
+            try
+            {
+                bytes = File.ReadAllBytes(_source.FilePath);
+                _readBlocked = false;
+            }
+            catch (Exception error)
+            {
+                if (!_readBlocked)
+                    Debug.LogWarning("Live body rig: could not read " + _source.FilePath + ": " + error.Message, this);
+                _readBlocked = true;
+                return false;
+            }
+
+            _rigObject = new GameObject("Live body rig");
+            _rigObject.hideFlags = HideFlags.DontSave;
+            _rigObject.SetActive(false);
+            _rigObject.transform.SetParent(transform, false);
+            _avatar = _rigObject.AddComponent<P2lGpuAvatar>();
+            _avatar.rigBytes = bytes;
+            _avatar.runtimeBehaviors = false;
+            _avatar.displayQuad = false;
+            _avatar.pixelWidth = PixelWidth;
+            _rigObject.SetActive(true);
+            if (!_avatar.IsReady)
+            {
+                Fail();
+                return false;
+            }
+
+            if (_image == null && !EnsureUi())
+                return false;
+            return true;
+        }
+
+        LiveBodyRigModel NewModel()
+        {
+            var count = _avatar.ParameterCount;
+            var parameters = new List<RigParameterInfo>(count);
+            for (var i = 0; i < count; i++)
+            {
+                if (!_avatar.TryGetParameter(i, out var id, out var min, out var max, out var value))
+                {
+                    id = id ?? string.Empty;
+                    min = max = value = 0f;
+                }
+
+                parameters.Add(new RigParameterInfo(id, min, value, max));
+            }
+
+            var model = new LiveBodyRigModel(_seed++, parameters);
+            Debug.Log("Live body rig: " + RigFileName + " drives " + model.BoundCount + " of " + count + " parameters.", this);
+            return model;
+        }
+
+        bool EnsureUi()
+        {
+            var shader = Resources.Load<Shader>("LivePortraitPremultiplied");
+            if (shader == null || !shader.isSupported)
+            {
+                Debug.LogWarning("Live body rig: the premultiplied UI shader did not load.", this);
+                Fail();
+                return false;
+            }
+
+            _material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            _canvasObject = new GameObject("LiveBodyRigCanvas");
+            _canvasObject.transform.SetParent(transform, false);
+            _canvasObject.hideFlags = HideFlags.DontSave;
+            _canvas = _canvasObject.AddComponent<Canvas>();
+            _canvas.sortingOrder = 5;
+            var scaler = _canvasObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            scaler.scaleFactor = 1f;
+
+            var picture = new GameObject("Rig");
+            picture.transform.SetParent(_canvasObject.transform, false);
+            _imageRect = picture.AddComponent<RectTransform>();
+            _imageRect.anchorMin = new Vector2(0f, 0f);
+            _imageRect.anchorMax = new Vector2(0f, 0f);
+            _imageRect.pivot = new Vector2(0f, 0f);
+            _image = picture.AddComponent<RawImage>();
+            _image.material = _material;
+            _image.raycastTarget = false;
+            _image.uvRect = LiveBodyRigModel.FullUv();
+            _image.enabled = false;
+            EnsureCamera();
+            return true;
+        }
+
+        void EnsureCamera()
+        {
+            if (_canvas == null)
+                return;
+            var camera = Camera.main;
+            if (camera == null)
+            {
+                _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                return;
+            }
+
+            _canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            _canvas.worldCamera = camera;
+            _canvas.planeDistance = 0.6f;
+        }
+
+        void Drive(CompanionSettings settings)
+        {
+            var frame = new LiveBodyFrame();
+            frame.HasPointer = settings.CursorLookAt;
+            if (frame.HasPointer || _model.Turning)
+                Pointer(out frame.PointerX, out frame.PointerY);
+            frame.LeftHeld = LeftHeld();
+
+            var playing = _mouthObject != null && _mouth.MouthOverride > 0.01f;
+            frame.Talking = playing || (_mouthObject == null && _speechObject != null && _speech.IsSpeaking);
+            frame.Mouth = _mouthObject != null ? _mouth.Weights : default;
+            frame.MaxJawOpen = LipSyncTuning.DefaultMaxJawOpen;
+            frame.Excitement = _animatorObject != null
+                ? LiveBodyRigModel.Excitement(_animator.Emotion, _animator.EmotionIntensity, frame.Talking)
+                : LiveBodyRigModel.Excitement(Emotion.Neutral, 0f, frame.Talking);
+
+            var body = BodyArea();
+            var rect = VideoAvatarLayout.Compute(
+                body.width,
+                body.height,
+                _avatar.CanvasWidth,
+                _avatar.CanvasHeight,
+                settings.VideoAvatarSize,
+                settings.VideoAvatarOffsetX,
+                settings.VideoAvatarOffsetY);
+            rect.position += body.position;
+            var top = Screen.height - (rect.y + rect.height);
+            var face = LiveBodyRigModel.FacePoint(new Rect(rect.x, top, rect.width, rect.height), Screen.height);
+            frame.FaceX = face.x;
+            frame.FaceY = face.y;
+
+            _model.Tick(frame, Time.deltaTime);
+            var values = _model.Values;
+            for (var n = 0; n < _model.BoundCount; n++)
+            {
+                var index = _model.BoundIndex(n);
+                _avatar.SetParameter(index, values[index]);
+            }
+
+            _placed = rect;
+        }
+
+        void Present()
+        {
+            if (_image.texture != _avatar.Output)
+                _image.texture = _avatar.Output;
+            if (_imageRect.anchoredPosition.x != _placed.x || _imageRect.anchoredPosition.y != _placed.y
+                || _imageRect.sizeDelta.x != _placed.width || _imageRect.sizeDelta.y != _placed.height)
+            {
+                _imageRect.anchoredPosition = new Vector2(_placed.x, _placed.y);
+                _imageRect.sizeDelta = new Vector2(_placed.width, _placed.height);
+            }
+
+            if (!_image.enabled)
+                _image.enabled = true;
+            Showing = true;
+            KeepModelHidden();
+            var head = PortraitAnchor.VideoHead(_placed, Screen.height, PortraitAnchor.DefaultHeadX, PortraitAnchor.DefaultHeadY);
+            if (_video != null)
+                _video.NoteLiveBody(_placed, head, ShowingStatus);
+        }
+
+        void KeepModelHidden()
+        {
+            if (_mount == null)
+                return;
+            if (!_mount.ModelHidden)
+            {
+                _mount.SetModelHidden(true);
+                _rescanIn = HideRescanSeconds;
+                return;
+            }
+
+            _rescanIn -= Time.unscaledDeltaTime;
+            if (_rescanIn > 0f)
+                return;
+            _rescanIn = HideRescanSeconds;
+            _mount.ApplyModelHidden();
+        }
+
+        void Pointer(out float x, out float y)
+        {
+            if (_cursorObject != null && _cursor.TryGetUnityScreenCursor(out x, out y))
+                return;
+
+            var mouse = Input.mousePosition;
+            x = mouse.x;
+            y = mouse.y;
+        }
+
+        bool LeftHeld()
+        {
+            var chrome = _window != null ? _window.Chrome : null;
+            if (chrome != null && chrome.IsSupported)
+                return chrome.IsLeftButtonHeld();
+            return Input.GetMouseButton(0);
+        }
+
+        Rect BodyArea()
+        {
+            if (_window == null)
+                _window = GetComponent<OverlayWindow>();
+            return _window != null ? _window.BodyRect : new Rect(0f, 0f, Screen.width, Screen.height);
+        }
+
+        void Note(CompanionSettings settings, string status)
+        {
+            if (_video != null && settings != null && AvatarModeNames.IsVideo(settings.AvatarMode))
+                _video.NoteLiveStatus(status);
+        }
+
+        void Hide()
+        {
+            if (_image != null)
+                _image.enabled = false;
+            Showing = false;
+            _placed = new Rect(0f, 0f, 0f, 0f);
+            ReleaseRig();
+            if (_video != null)
+                _video.ClearLiveBody();
+            if (_mount != null && _mount.ModelHidden)
+                _mount.SetModelHidden(false);
+        }
+
+        void Fail()
+        {
+            _failed = true;
+            ReleaseRig();
+        }
+
+        void ReleaseRig()
+        {
+            _model = null;
+            _avatar = null;
+            if (_rigObject != null)
+                Destroy(_rigObject);
+            _rigObject = null;
+            if (_image != null)
+            {
+                _image.texture = null;
+                _image.enabled = false;
+            }
+
+            Showing = false;
+        }
+
+        void EnsurePaths()
+        {
+            if (_paths)
+                return;
+            _paths = true;
+            _appData = UserDataFolder.ApplicationData ?? string.Empty;
+            _persistent = UserDataFolder.PersistentDataPath ?? string.Empty;
+        }
+
+        void OnDestroy()
+        {
+            ReleaseRig();
+            if (_material != null)
+                Destroy(_material);
+            if (_canvasObject != null)
+                Destroy(_canvasObject);
+            if (_mount != null && _mount.ModelHidden)
+                _mount.SetModelHidden(false);
+            if (_video != null)
+                _video.ClearLiveBody();
+        }
+    }
+}
