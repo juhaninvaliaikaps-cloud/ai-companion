@@ -69,22 +69,26 @@ jobs:
         run: |
           set -euo pipefail
           sudo chown -R "$(id -u):$(id -g)" build
-          find build -print
-          mapfile -t exes < <(find build -type f -name '*.exe' ! -name 'UnityCrashHandler64.exe' ! -name 'UnityCrashHandler32.exe')
-          if [ "${#exes[@]}" -eq 0 ]; then
-            echo "::error::The player build wrote no .exe."
+          # Happi.exe and Happi_Data are direct children of the player folder.
+          # Executables inside Happi_Data, including StreamingAssets, are not players.
+          shopt -s nullglob
+          found=0
+          player=""
+          data=""
+          for dir in build build/*/; do
+            dir="${dir%/}"
+            if [ -f "$dir/Happi.exe" ] && [ -d "$dir/Happi_Data" ]; then
+              found=$((found + 1))
+              player="$dir/Happi.exe"
+              data="$dir/Happi_Data"
+            fi
+          done
+          if [ "$found" -ne 1 ]; then
+            echo "::error::Expected Happi.exe and Happi_Data together at the top of the build folder (found $found)."
             exit 1
           fi
-          for exe in "${exes[@]}"; do
-            base="$(basename "$exe" .exe)"
-            data="$(dirname "$exe")/${base}_Data"
-            if [ ! -d "$data" ]; then
-              echo "::error::Missing ${base}_Data next to $exe."
-              exit 1
-            fi
-            echo "Player: $exe"
-            echo "Data: $data"
-          done
+          echo "Player: $player"
+          echo "Data: $data"
 
       - name: Upload Windows player
         if: steps.license.outputs.skip != 'true'
