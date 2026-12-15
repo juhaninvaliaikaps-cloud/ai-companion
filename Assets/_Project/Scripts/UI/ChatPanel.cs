@@ -32,6 +32,11 @@ namespace AICompanion.UI
         ChatProviderRegistry _registry;
         CancellationTokenSource _cancel;
         Canvas _canvas;
+        bool _retryAvailable;
+        bool _retryIsOrdinary;
+        string _retryText = string.Empty;
+        bool _retryPrivate;
+        bool _retryAdult;
         GameObject _canvasObject;
         GameObject _panel;
         RectTransform _panelRect;
@@ -545,7 +550,7 @@ namespace AICompanion.UI
             return TrySend(text, false, false);
         }
 
-        bool TrySend(string text, bool interactionLine, bool adultLine)
+        bool TrySend(string text, bool interactionLine, bool adultLine, bool retryExistingUser = false)
         {
             if (_conversation == null || _conversation.IsBusy || string.IsNullOrWhiteSpace(text))
                 return false;
@@ -560,7 +565,7 @@ namespace AICompanion.UI
                 || text.StartsWith("/describe ", StringComparison.OrdinalIgnoreCase)))
                 return TryDescribe(text.Length > "/describe".Length ? text.Substring("/describe".Length).Trim() : string.Empty);
 
-            if (!interactionLine)
+            if (!interactionLine && !retryExistingUser)
                 AdultSceneIntent.Trigger(text);
 
             var privacy = GetComponent<IPrivacyMode>();
@@ -587,7 +592,8 @@ namespace AICompanion.UI
             _forceStrip = !interactionLine
                 && IntimateExpressions.Active
                 && !IntimateExpressions.Undressed;
-            RememberExplicit(text, privateMode);
+            if (!retryExistingUser)
+                RememberExplicit(text, privateMode);
             BindSpeech();
             if (_speech != null)
             {
@@ -620,7 +626,8 @@ namespace AICompanion.UI
                 suffix = director.SystemPromptSuffixFor(true, false, false);
                 prompt = DirectorPrompt.Append(personaPrompt, suffix);
             }
-            SessionBeforeSend(privateMode);
+            if (!retryExistingUser)
+                SessionBeforeSend(privateMode);
             // JUH-122: local models follow this reminder more than the system prompt, so it also
             // asks for landed="..." while relationship changes are on (otherwise nothing ever lands).
             _exchange.TurnReminder = PisaraSwitches.Relationship ? LandingEvents.TurnReminder : AnimationCueParser.TurnReminder;
@@ -633,7 +640,7 @@ namespace AICompanion.UI
                 PersonaMannerNow.CloudTurnRule, !string.Equals(providerId, ChatDefaults.GrokId, StringComparison.OrdinalIgnoreCase),
                 interactionLine);
             // JUH-246: offer at most one gold clash, with the per-persona cooldown.
-            if (!interactionLine)
+            if (!interactionLine && !retryExistingUser)
             {
                 var clashPersona = MemoryRuntime.PersonaId;
                 var clashTurn = TemperamentClashHistory.NextTurn(clashPersona);
@@ -651,7 +658,7 @@ namespace AICompanion.UI
             var cloudRoute = !localRoute;
             _roomActionOffered = false;
             // JUH-250: the room hears his line first (a shout wakes her in bed), so this turn's snapshot is current.
-            if (!interactionLine && !adultLine)
+            if (!interactionLine && !adultLine && !retryExistingUser)
                 HerRoomNow.Hear(text);
             var room = RoomSnapshot.ForTurn(HerRoomNow.IsOpen, HerRoomNow.Scene, Time.unscaledTime, privateMode, cloudRoute,
                 adultLine || IntimateExpressions.Active);
@@ -672,7 +679,7 @@ namespace AICompanion.UI
             // JUH-21: read the user's mood on this machine. The face reacts now, before
             // the reply, and the model gets one hint line. The reply cue replaces the face.
             // An interaction event is not the user's speech, so it must not take that path.
-            if (InteractionSignalDelivery.ScoreAsUserMood(interactionLine))
+            if (!retryExistingUser && InteractionSignalDelivery.ScoreAsUserMood(interactionLine))
             {
                 var mood = UserMoodDetector.Detect(text);
                 Debug.Log(mood.ToLogString());
@@ -709,13 +716,27 @@ namespace AICompanion.UI
             }
 
             _lastSendAdult = adultLine;
+            if (!interactionLine && !retryExistingUser)
+            {
+                _retryText = text;
+                _retryPrivate = privateMode;
+                _retryAdult = adultLine;
+                _retryIsOrdinary = true;
+                _retryAvailable = false;
+            }
+            else if (interactionLine)
+            {
+                _retryIsOrdinary = false;
+                _retryAvailable = false;
+            }
             var temperature = settings.temperature;
             var maxTokens = settings.maxTokens;
             // JUH-177: everything said in private mode is local-only, not just 18+ interactions.
             var options = new ChatTurnOptions
             {
                 LocalOnly = adultLine || privateMode,
-                OmitLocalOnly = !privateMode
+                OmitLocalOnly = !privateMode,
+                RetryExistingUser = retryExistingUser
             };
             if (localRoute)
             {
@@ -899,6 +920,9 @@ namespace AICompanion.UI
             if (!_alive)
                 return;
 
+            if (remember)
+                _retryAvailable = _retryIsOrdinary && !result.Ok;
+
             if (result.Ok)
             {
                 ApplyCue();
@@ -944,6 +968,46 @@ namespace AICompanion.UI
                 Debug.Log("Chat error: " + result.UserMessage);
 
             RefreshTranscript(true);
+        }
+
+        /// <summary>True while the last user turn failed and can be sent again.</summary>
+        public bool CanRetryLast
+        {
+            get
+            {
+                return _retryAvailable && _retryIsOrdinary && _conversation != null && !_conversation.IsBusy &&
+                    _retryText.Length > 0 &&
+                    string.Equals(_conversation.LastUserText, _retryText, StringComparison.Ordinal);
+            }
+        }
+
+        /// <summary>
+        /// Resend the last failed user turn without adding a second user message. The route
+        /// must still match the route that failed, so a private turn is never sent public.
+        /// </summary>
+        public bool RetryLastTurn()
+        {
+            if (!CanRetryLast)
+                return false;
+            var privacy = GetComponent<IPrivacyMode>();
+            var privateNow = IntimateExpressions.KeepsLocal(privacy != null && privacy.PrivateMode);
+            if (privateNow != _retryPrivate)
+            {
+                _conversation.AddSystem("Switch back to the same privacy mode to retry this message.");
+                RefreshTranscript(true);
+                return false;
+            }
+
+            if (!_conversation.RemoveLastReply())
+                return false;
+            _retryAvailable = false;
+            if (TrySend(_retryText, false, _retryAdult, true))
+                return true;
+
+            // The send stopped before it started; the user line is still there.
+            _retryAvailable = true;
+            RefreshTranscript(true);
+            return false;
         }
 
         void CancelReply()

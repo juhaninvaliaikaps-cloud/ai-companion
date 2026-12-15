@@ -16,10 +16,13 @@ Shader "Happi/P2lMesh"
         _GroupMultiply ("Group multiply", Vector) = (1, 1, 1, 0)
         _GroupScreen ("Group screen", Vector) = (0, 0, 0, 0)
         _GroupOpacity ("Group opacity", Float) = 1
+        _P2lTargetSize ("Target size", Vector) = (1, 1, 0, 0)
     }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent" "RenderType" = "Transparent" }
+        // Back faces are removed in P2lWinding when the mesh asks for culling. Cull Back here
+        // would invert under the Direct3D render-texture projection, so the pass stays double-sided.
         Cull Off
         ZWrite Off
         ZTest Always

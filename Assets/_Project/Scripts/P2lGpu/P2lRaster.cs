@@ -22,9 +22,10 @@ namespace AICompanion.P2lGpu
             var pixels = new float[width * height * 4];
             var target = new Target(width, height, pixels);
             var masks = new MaskCache();
-            var layers = new Target[8];
-            var partStack = new int[8];
+            var layers = new Target[P2lGpuSchedule.MaxGroupDepth + 1];
+            var partStack = new int[layers.Length];
             var depth = 0;
+            var skipped = 0;
             for (var i = 0; i < frame.CommandCount; i++)
             {
                 var command = frame.Commands[i];
@@ -36,10 +37,21 @@ namespace AICompanion.P2lGpu
                         partStack[depth] = -2 - command;
                         layers[depth] = new Target(width, height, new float[pixels.Length]);
                     }
+                    else
+                    {
+                        // Deeper than the layer stack: draw into the current layer. The matching
+                        // end must not close that layer, or the parent group ends early.
+                        skipped++;
+                    }
                     continue;
                 }
                 if (command == -1)
                 {
+                    if (skipped > 0)
+                    {
+                        skipped--;
+                        continue;
+                    }
                     if (depth <= 0)
                         continue;
                     DrawLayer(frame, partStack[depth], layers[depth], depth == 1 ? target : layers[depth - 1], a, b, c, d, tx, ty, masks);

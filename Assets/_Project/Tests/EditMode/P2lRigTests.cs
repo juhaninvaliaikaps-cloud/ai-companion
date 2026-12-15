@@ -133,6 +133,59 @@ namespace AICompanion.Tests.EditMode
             }
         }
 
+        [Test]
+        public void Raster_AnEighthGroupDoesNotCloseItsParent()
+        {
+            var hidden = RenderNested(drawAfterEnds: false);
+            Assert.AreEqual(0, hidden[3], "green stays in the invisible seventh group");
+
+            var shown = RenderNested(drawAfterEnds: true);
+            Assert.AreEqual(255, shown[2], "a mesh after the real ends is still drawn");
+            Assert.AreEqual(255, shown[3]);
+        }
+
+        static byte[] RenderNested(bool drawAfterEnds)
+        {
+            var depth = P2lGpuSchedule.MaxGroupDepth + 1;
+            var commands = new List<int>();
+            for (var g = 0; g < depth; g++)
+                commands.Add(-2 - g);
+            commands.Add(0);
+            commands.Add(-1);
+            commands.Add(1);
+            for (var g = 0; g < depth - 1; g++)
+                commands.Add(-1);
+            if (drawAfterEnds)
+                commands.Add(2);
+
+            var groups = new P2lGroupView[depth];
+            for (var g = 0; g < depth; g++)
+                groups[g] = new P2lGroupView();
+            groups[P2lGpuSchedule.MaxGroupDepth - 1].Opacity = 0f;
+
+            var frame = new P2lFrame
+            {
+                CanvasWidth = 4f,
+                CanvasHeight = 4f,
+                MeshCount = 3,
+                PageCount = 3,
+                PartCount = depth,
+                CommandCount = commands.Count,
+                Commands = commands.ToArray(),
+                Groups = groups,
+                Pages = new[]
+                {
+                    new P2lPageView { Width = 1, Height = 1, Rgba = new byte[] { 255, 0, 0, 255 } },
+                    new P2lPageView { Width = 1, Height = 1, Rgba = new byte[] { 0, 255, 0, 255 } },
+                    new P2lPageView { Width = 1, Height = 1, Rgba = new byte[] { 0, 0, 255, 255 } }
+                },
+                Meshes = new[] { Quad(0), Quad(1), Quad(2) }
+            };
+            var rgba = new byte[4 * 4 * 4];
+            P2lRaster.Render(frame, 4, 4, rgba, false);
+            return rgba;
+        }
+
         static P2lMeshView Mesh(int blend, float opacity)
         {
             return new P2lMeshView
@@ -147,7 +200,7 @@ namespace AICompanion.Tests.EditMode
             };
         }
 
-        static P2lMeshView Quad()
+        static P2lMeshView Quad(int page = 0)
         {
             var mesh = Mesh(P2lBlend.Normal, 1f);
             mesh.VertexCount = 4;
@@ -155,7 +208,7 @@ namespace AICompanion.Tests.EditMode
             mesh.Uvs = new[] { 0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f };
             mesh.IndexCount = 6;
             mesh.Indices = new[] { 0, 1, 2, 0, 2, 3 };
-            mesh.Page = 0;
+            mesh.Page = page;
             return mesh;
         }
     }

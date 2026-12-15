@@ -31,6 +31,21 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void Push_HoldsABareHeatLineUntilItIsComplete()
+        {
+            var filter = new CueStreamFilter();
+            var shown = filter.Push("She looks.\nheat=");
+            Assert.AreEqual("She looks.\n", shown);
+
+            shown += filter.Push("\"hot\"\n");
+            shown += filter.Flush();
+
+            StringAssert.DoesNotContain("heat", shown);
+            Assert.AreEqual("She looks.\n", filter.Text);
+            Assert.AreEqual(DesireHeat.Hot, filter.Cue.Heat);
+        }
+
+        [Test]
         public void Flush_ReleasesTheVisibleTailAndParsesTheCue()
         {
             var filter = new CueStreamFilter();

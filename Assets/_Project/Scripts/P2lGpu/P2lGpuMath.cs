@@ -36,6 +36,90 @@ namespace AICompanion.P2lGpu
     }
 
     /// <summary>
+    /// Happi/P2lPremul's store pass. URP draws UniversalForward and SRPDefaultUnlit on the
+    /// world quad by itself; this LightMode is neither, so only an explicit pass index runs it.
+    /// </summary>
+    public static class P2lDisplayPass
+    {
+        public const int Store = 1;
+        public const string StoreLightMode = "P2lToLinear";
+    }
+
+    /// <summary>
+    /// The picture stored in the linear render targets is still the runtime's gamma, premultiplied.
+    /// Happi's camera is linear and encodes sRGB as it writes the screen, so the quad has to decode
+    /// first or the colours wash out. Alpha is coverage, not a gamma channel. Decoding the
+    /// premultiplied value directly (instead of the straight colour) darkens soft edges.
+    /// The same curve is in P2lDisplay.hlsl.
+    /// </summary>
+    public static class P2lDisplay
+    {
+        public static Vector4 ToLinearPremultiplied(float r, float g, float b, float a)
+        {
+            if (a <= 0f)
+                return Vector4.zero;
+            var inv = 1f / a;
+            return new Vector4(
+                SrgbToLinear(Clamp(r * inv)) * a,
+                SrgbToLinear(Clamp(g * inv)) * a,
+                SrgbToLinear(Clamp(b * inv)) * a,
+                a);
+        }
+
+        public static float SrgbToLinear(float c)
+        {
+            if (c <= 0.04045f)
+                return c / 12.92f;
+            return (float)System.Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        static float Clamp(float c)
+        {
+            if (c <= 0f)
+                return 0f;
+            return c >= 1f ? 1f : c;
+        }
+    }
+
+    /// <summary>
+    /// Mask, backdrop and layer sampling divide by the render size. Each draw carries its own
+    /// size: a global is replaced by whichever avatar started last.
+    /// </summary>
+    public static class P2lTargetSize
+    {
+        public const string Property = "_P2lTargetSize";
+
+        public static Vector4 For(int width, int height)
+        {
+            return new Vector4(width < 1 ? 1 : width, height < 1 ? 1 : height, 0f, 0f);
+        }
+
+        public static void Apply(MaterialPropertyBlock block, int width, int height)
+        {
+            if (block == null)
+                return;
+            block.SetVector(Property, For(width, height));
+        }
+    }
+
+    /// <summary>
+    /// Which triangles to draw. Same rule as p2l_render: in canvas pixels (y down) a front face
+    /// has negative area, and culling keeps only those. The GPU upload flips Y, and the
+    /// Direct3D render-target projection flips winding again, so the mesh shader stays
+    /// Cull Off and the drop is done here.
+    /// </summary>
+    public static class P2lWinding
+    {
+        public static bool Draw(float ax, float ay, float bx, float by, float cx, float cy, bool culling)
+        {
+            var area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+            if (System.Math.Abs(area) < 1e-12f || float.IsNaN(area) || float.IsInfinity(area))
+                return false;
+            return !culling || area <= 0f;
+        }
+    }
+
+    /// <summary>
     /// Splits one frame's time into physics steps. The overlay can run at 15 fps; one 67 ms
     /// step makes hair and cloth springs overshoot, and a long hitch would throw them.
     /// </summary>

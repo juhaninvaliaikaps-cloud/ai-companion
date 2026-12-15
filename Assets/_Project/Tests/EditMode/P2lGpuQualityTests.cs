@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using AICompanion.P2lGpu;
 using AICompanion.P2lRuntime;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace AICompanion.Tests.EditMode
 {
@@ -81,6 +83,76 @@ namespace AICompanion.Tests.EditMode
                 Assert.That(step, Is.LessThanOrEqualTo(P2lUpdateSteps.MaxStep + 1e-6f), ms + " ms");
                 Assert.AreEqual(Math.Min(dt, P2lUpdateSteps.MaxSteps * P2lUpdateSteps.MaxStep), count * step, 1e-5f, ms + " ms");
             }
+        }
+
+        [Test]
+        public void Display_DecodesStraightGammaThenPremultipliesAgain()
+        {
+            Assert.AreEqual(0f, P2lDisplay.SrgbToLinear(0f), 1e-6f);
+            Assert.AreEqual(1f, P2lDisplay.SrgbToLinear(1f), 1e-6f);
+            Assert.AreEqual(0.003130805f, P2lDisplay.SrgbToLinear(0.04045f), 1e-6f);
+            Assert.AreEqual(0.21404114f, P2lDisplay.SrgbToLinear(0.5f), 1e-5f);
+
+            var edge = P2lDisplay.ToLinearPremultiplied(0.125f, 0f, 0f, 0.25f);
+            Assert.AreEqual(0.25f, edge.w, 1e-6f);
+            Assert.AreEqual(0.053510285f, edge.x, 1e-5f, "straight gamma 0.5 at alpha 0.25");
+            Assert.Greater(Math.Abs(edge.x - P2lDisplay.SrgbToLinear(0.125f)), 0.03f, "decoding the premultiplied channel darkens the edge");
+
+            var clear = P2lDisplay.ToLinearPremultiplied(0.2f, 0.2f, 0.2f, 0f);
+            Assert.AreEqual(0f, clear.x);
+            Assert.AreEqual(0f, clear.w);
+        }
+
+        [Test]
+        public void PremulStorePass_IsNotACameraPass_AndFlipsWithTheQuad()
+        {
+            var shader = Shader.Find("Happi/P2lPremul");
+            Assert.IsNotNull(shader, "Happi/P2lPremul did not import");
+            Assert.Greater(shader.passCount, P2lDisplayPass.Store);
+            var forward = shader.FindPassTagValue(0, new ShaderTagId("LightMode"));
+            Assert.AreEqual("UniversalForward", forward.name);
+            var store = shader.FindPassTagValue(P2lDisplayPass.Store, new ShaderTagId("LightMode"));
+            Assert.AreEqual(P2lDisplayPass.StoreLightMode, store.name);
+            Assert.AreNotEqual("SRPDefaultUnlit", store.name);
+            Assert.AreNotEqual("UniversalForward", store.name);
+            Assert.AreNotEqual("UniversalForwardOnly", store.name);
+
+            var source = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Resources/P2l/P2lPremul.shader"));
+            var at = source.IndexOf("Name \"ToLinear\"", StringComparison.Ordinal);
+            Assert.Greater(at, 0);
+            var pass = source.Substring(at);
+            var end = pass.IndexOf("ENDHLSL", StringComparison.Ordinal);
+            Assert.Greater(end, 0);
+            pass = pass.Substring(0, end);
+            StringAssert.Contains("_Flip", pass);
+            StringAssert.Contains("lerp(input.uv.y, 1.0 - input.uv.y, _Flip)", pass);
+        }
+
+        [Test]
+        public void TargetSize_StaysOnTheDrawThatSetIt()
+        {
+            var wide = new MaterialPropertyBlock();
+            var tall = new MaterialPropertyBlock();
+            P2lTargetSize.Apply(wide, 1024, 512);
+            P2lTargetSize.Apply(tall, 256, 768);
+            Assert.AreEqual(1024f, wide.GetVector(P2lTargetSize.Property).x);
+            Assert.AreEqual(512f, wide.GetVector(P2lTargetSize.Property).y);
+            Assert.AreEqual(256f, tall.GetVector(P2lTargetSize.Property).x);
+            Assert.AreEqual(768f, tall.GetVector(P2lTargetSize.Property).y);
+
+            P2lTargetSize.Apply(wide, 0, 0);
+            Assert.AreEqual(1f, wide.GetVector(P2lTargetSize.Property).x);
+            Assert.AreEqual(768f, tall.GetVector(P2lTargetSize.Property).y, "the other draw keeps its own size");
+        }
+
+        [Test]
+        public void Winding_DropsBackFacesOnlyWhenCullingIsOn()
+        {
+            Assert.IsTrue(P2lWinding.Draw(0f, 0f, 0f, 1f, 1f, 0f, true), "front face, negative area");
+            Assert.IsFalse(P2lWinding.Draw(0f, 0f, 1f, 0f, 0f, 1f, true), "back face");
+            Assert.IsTrue(P2lWinding.Draw(0f, 0f, 1f, 0f, 0f, 1f, false), "culling off keeps the back face");
+            Assert.IsFalse(P2lWinding.Draw(0f, 0f, 1f, 0f, 2f, 0f, true), "a flat triangle is dropped");
+            Assert.IsFalse(P2lWinding.Draw(float.NaN, 0f, 1f, 0f, 0f, 1f, false));
         }
 
         [Test]

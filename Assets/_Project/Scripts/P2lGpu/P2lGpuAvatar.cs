@@ -12,8 +12,8 @@ namespace AICompanion.P2lGpu
 {
     /// <summary>
     /// Draws one .p2lrt rig into a render texture with premultiplied alpha, then shows that
-    /// texture on a quad. The quad uses Blend One OneMinusSrcAlpha, which is what Happi's
-    /// transparent overlay camera (cleared to black with alpha 0) composites.
+    /// texture on a quad after decoding gamma to linear. The quad uses Blend One OneMinusSrcAlpha,
+    /// which is what Happi's transparent overlay camera (cleared to black with alpha 0) composites.
     /// This is not wired into avatar modes, FacePose, or lip sync.
     /// </summary>
     [DisallowMultipleComponent]
@@ -51,8 +51,11 @@ namespace AICompanion.P2lGpu
         /// </summary>
         [NonSerialized] public bool displayQuad = true;
 
-        /// <summary>JUH-320: the offscreen picture (premultiplied alpha). Null until the rig has started.</summary>
-        public Texture Output => _ready ? _color : null;
+        /// <summary>
+        /// JUH-320: the picture as linear premultiplied colour, for a host RawImage in this linear
+        /// project. Null until the rig has started. The composite targets stay gamma-premultiplied.
+        /// </summary>
+        public Texture Output => _ready ? _output : null;
 
         public bool IsReady => _ready;
 
@@ -82,10 +85,13 @@ namespace AICompanion.P2lGpu
         int _blockCount;
         Mesh[] _meshes;
         P2lGpuVertex[][] _vertices;
+        int[][] _culledIndices;
         Texture2D[] _pages;
         RenderTexture _color;
+        RenderTexture _output;
         RenderTexture _backdrop;
         RenderTexture _mask;
+        RenderTexture _unbind;
         RenderTexture[] _layers;
         int _depth;
         Mesh _quad;
@@ -96,6 +102,7 @@ namespace AICompanion.P2lGpu
         Matrix4x4 _projection;
         int _width;
         int _height;
+        Vector4 _targetSize;
         float _scale;
         bool _ready;
         bool _blocksRanOut;
@@ -180,9 +187,9 @@ namespace AICompanion.P2lGpu
                 throw new InvalidOperationException("the rig nests groups " + depth + " deep; the renderer has layers for " + P2lGpuSchedule.MaxGroupDepth + ".");
             _width = Mathf.Max(1, pixelWidth);
             _height = Mathf.Max(1, Mathf.RoundToInt(_width * _frame.CanvasHeight / _frame.CanvasWidth));
+            _targetSize = P2lTargetSize.For(_width, _height);
             _scale = Mathf.Min(_width / _frame.CanvasWidth, _height / _frame.CanvasHeight);
             _projection = GL.GetGPUProjectionMatrix(Matrix4x4.Ortho(0f, _width, 0f, _height, -1f, 1f), true);
-            Shader.SetGlobalVector("_P2lTargetSize", new Vector4(_width, _height, 0f, 0f));
             Shader.SetGlobalFloat("_P2lFlipV", 1f);
 
             _pages = new Texture2D[_frame.PageCount];
@@ -201,6 +208,7 @@ namespace AICompanion.P2lGpu
             };
             _meshes = new Mesh[_frame.MeshCount];
             _vertices = new P2lGpuVertex[_frame.MeshCount][];
+            _culledIndices = new int[_frame.MeshCount][];
             for (var i = 0; i < _frame.MeshCount; i++)
             {
                 var source = _frame.Meshes[i];
@@ -217,16 +225,22 @@ namespace AICompanion.P2lGpu
                 mesh.bounds = new Bounds(new Vector3(_width * 0.5f, _height * 0.5f, 0f), new Vector3(_width, _height, 1f));
                 _meshes[i] = mesh;
                 _vertices[i] = new P2lGpuVertex[Mathf.Max(1, source.VertexCount)];
+                if (source.Culling && source.IndexCount > 0)
+                    _culledIndices[i] = new int[source.IndexCount];
             }
 
             _color = NewTarget("P2l color");
+            _output = NewTarget("P2l output");
             _backdrop = NewTarget("P2l backdrop");
             _mask = NewTarget("P2l mask");
+            _unbind = new RenderTexture(1, 1, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear) { name = "P2l unbind" };
+            _unbind.Create();
             _layers = new RenderTexture[P2lGpuSchedule.MaxGroupDepth + 1];
             for (var i = 0; i < _layers.Length; i++)
                 _layers[i] = NewTarget("P2l layer " + i);
 
             _drawMaterial = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            _drawMaterial.SetVector(P2lTargetSize.Property, _targetSize);
             _displayMaterial = new Material(display) { hideFlags = HideFlags.HideAndDontSave };
             _displayMaterial.SetTexture("_MainTex", _color);
 
@@ -286,7 +300,37 @@ namespace AICompanion.P2lGpu
                 }
                 _meshes[i].SetVertexBufferData(buffer, 0, 0, Mathf.Max(1, count), 0,
                     MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
+                if (source.Culling)
+                    UploadCulledIndices(i, source);
             }
+        }
+
+        void UploadCulledIndices(int meshIndex, P2lMeshView source)
+        {
+            var dst = _culledIndices[meshIndex];
+            if (dst == null || source.IndexCount <= 0)
+                return;
+            var src = source.Indices;
+            var verts = source.Vertices;
+            var written = 0;
+            for (var t = 0; t + 2 < source.IndexCount; t += 3)
+            {
+                var ia = src[t];
+                var ib = src[t + 1];
+                var ic = src[t + 2];
+                if (ia < 0 || ib < 0 || ic < 0 || ia * 2 + 1 >= verts.Length || ib * 2 + 1 >= verts.Length || ic * 2 + 1 >= verts.Length)
+                    continue;
+                if (!P2lWinding.Draw(verts[ia * 2], verts[ia * 2 + 1], verts[ib * 2], verts[ib * 2 + 1], verts[ic * 2], verts[ic * 2 + 1], true))
+                    continue;
+                dst[written++] = ia;
+                dst[written++] = ib;
+                dst[written++] = ic;
+            }
+
+            var pad = written > 0 ? dst[0] : 0;
+            for (var i = written; i < source.IndexCount; i++)
+                dst[i] = pad;
+            _meshes[meshIndex].SetIndexBufferData(dst, 0, 0, source.IndexCount, MeshUpdateFlags.DontRecalculateBounds);
         }
 
         void Execute()
@@ -316,9 +360,8 @@ namespace AICompanion.P2lGpu
                     var group = _frame.Groups[op.Index];
                     if (group.MaskCount > 0)
                         DrawMasks(commands, group.Masks, group.MaskCount);
-                    var parent = Current();
-                    commands.CopyTexture(parent, _backdrop);
-                    Target(commands, parent, false);
+                    CopyBackdropFrom(commands, Current());
+                    Target(commands, Current(), false);
                     var block = NextBlock();
                     if (block == null)
                         continue;
@@ -342,7 +385,7 @@ namespace AICompanion.P2lGpu
                 }
                 else if (op.Kind == P2lGpuSchedule.CopyBackdrop)
                 {
-                    commands.CopyTexture(Current(), _backdrop);
+                    CopyBackdropFrom(commands, Current());
                 }
                 else if (op.Kind == P2lGpuSchedule.Draw)
                 {
@@ -350,7 +393,24 @@ namespace AICompanion.P2lGpu
                     DrawOne(commands, op.Index, op.Pass, true);
                 }
             }
+            // _color stays gamma-premultiplied for the blend math. Unbind it first: D3D11 will not
+            // sample a target that is still bound. The store pass writes the linear copy hosts
+            // sample as Output. Its LightMode is not one the camera draws, and _Flip is already
+            // set from flipDisplay.
+            commands.SetRenderTarget(_unbind);
+            commands.SetRenderTarget(_output);
+            commands.SetViewProjectionMatrices(Matrix4x4.identity, _projection);
+            commands.ClearRenderTarget(false, true, Color.clear);
+            commands.DrawMesh(_quad, Matrix4x4.identity, _displayMaterial, 0, P2lDisplayPass.Store);
             Graphics.ExecuteCommandBuffer(commands);
+        }
+
+        void CopyBackdropFrom(CommandBuffer commands, RenderTexture source)
+        {
+            // Name the picture being composited onto. D3D11 will not copy a render target that
+            // is still bound, and it must not be the mask target left bound by the previous draw.
+            commands.SetRenderTarget(_unbind);
+            commands.CopyTexture(source, _backdrop);
         }
 
         void Target(CommandBuffer commands, RenderTexture texture, bool clear)
@@ -413,7 +473,9 @@ namespace AICompanion.P2lGpu
                 return null;
             }
 
-            return _blocks[_blockCount++];
+            var block = _blocks[_blockCount++];
+            block.SetVector(P2lTargetSize.Property, _targetSize);
+            return block;
         }
 
         /// <summary>
@@ -511,11 +573,15 @@ namespace AICompanion.P2lGpu
                 _pages = null;
             }
             ReleaseTarget(_color);
+            ReleaseTarget(_output);
             ReleaseTarget(_backdrop);
             ReleaseTarget(_mask);
+            ReleaseTarget(_unbind);
             _color = null;
+            _output = null;
             _backdrop = null;
             _mask = null;
+            _unbind = null;
             if (_layers != null)
             {
                 for (var i = 0; i < _layers.Length; i++)

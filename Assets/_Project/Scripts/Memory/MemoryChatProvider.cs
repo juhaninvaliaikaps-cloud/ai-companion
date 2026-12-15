@@ -197,10 +197,10 @@ namespace AICompanion.Memory
                 // Local models follow the newest turn more than the system prompt (JUH-122).
                 // Earlier replies keep their citations on the local route only; the transcript stays clean.
                 if (IsLocal)
-                {
                     messages = WithHistoryCitations(messages, request.HistoryMemoryLinks, sources);
-                    messages = WithReminder(messages, InlineCiteReminder);
-                }
+                // JUH-221/287: cloud models read the system prompt less reliably than the newest turn too.
+                // The reminder is generic, so it is safe on both routes and keeps cloud replies citable.
+                messages = WithReminder(messages, InlineCiteReminder);
             }
 
             return new ChatRequest

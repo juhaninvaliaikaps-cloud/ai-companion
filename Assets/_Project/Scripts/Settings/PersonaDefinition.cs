@@ -33,6 +33,9 @@ namespace AICompanion.Settings
         public int Version = 1;
         public string Id = string.Empty;
         public string DisplayName = string.Empty;
+
+        /// <summary>JUH-296: the name shown only in menus; empty keeps DisplayName.</summary>
+        public string MenuName = string.Empty;
         public string Personality = string.Empty;
         public string SpeakingStyle = string.Empty;
         public string PiperVoiceId = string.Empty;
@@ -126,6 +129,7 @@ namespace AICompanion.Settings
                 Version = Version,
                 Id = Id,
                 DisplayName = DisplayName,
+                MenuName = MenuName,
                 Personality = Personality,
                 SpeakingStyle = SpeakingStyle,
                 PiperVoiceId = PiperVoiceId,
@@ -182,6 +186,7 @@ namespace AICompanion.Settings
                 Version = 1;
             Id = PersonaIds.Normalize(Id);
             DisplayName = CompanionPersona.SanitizeName(DisplayName);
+            MenuName = PersonaMenuNames.Clean(MenuName);
             Personality = CleanProse(Personality, MaxPersonalityLength);
             SpeakingStyle = CleanProse(SpeakingStyle, MaxSpeakingStyleLength);
             PiperVoiceId = CleanToken(PiperVoiceId, MaxPiperVoiceIdLength);
@@ -416,6 +421,8 @@ namespace AICompanion.Settings
                 persona.Id = text;
             if (TryString(json, "displayName", out text))
                 persona.DisplayName = text;
+            if (TryString(json, "menuName", out text))
+                persona.MenuName = text;
             if (TryString(json, "personality", out text) || TryString(json, "systemPrompt", out text))
                 persona.Personality = text;
             if (TryString(json, "speakingStyle", out text))
@@ -477,6 +484,7 @@ namespace AICompanion.Settings
             Number(sb, "version", source.Version);
             String(sb, "id", source.Id);
             String(sb, "displayName", source.DisplayName);
+            String(sb, "menuName", source.MenuName);
             String(sb, "personality", source.Personality);
             String(sb, "speakingStyle", source.SpeakingStyle);
             String(sb, "piperVoiceId", source.PiperVoiceId);

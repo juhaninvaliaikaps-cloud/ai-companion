@@ -18,6 +18,7 @@ namespace AICompanion.Settings
     {
         public string Id = string.Empty;
         public string Name = string.Empty;
+        public string MenuName = string.Empty;
         public string Tagline = string.Empty;
         public bool Active;
         public bool HasPicture;
@@ -61,6 +62,7 @@ namespace AICompanion.Settings
                 {
                     Id = persona.Id,
                     Name = string.IsNullOrWhiteSpace(persona.DisplayName) ? persona.Id : persona.DisplayName.Trim(),
+                    MenuName = AICompanion.Core.PersonaMenuNames.Clean(persona.MenuName),
                     Tagline = (persona.Tagline ?? string.Empty).Trim(),
                     Active = string.Equals(persona.Id, activeId ?? string.Empty, StringComparison.OrdinalIgnoreCase),
                     HasPicture = persona.HasPicture,

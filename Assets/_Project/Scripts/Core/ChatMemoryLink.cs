@@ -124,10 +124,6 @@ namespace AICompanion.Core
                 trace?.Invoke("inline: no citation span");
                 return null;
             }
-            var spoken = new HashSet<string>(StringComparer.Ordinal);
-            if (userTexts != null)
-                foreach (var text in userTexts)
-                    AddStems(text, spoken);
             var links = new List<ChatMemoryLink>();
             for (var s = 0; s < spans.Count && links.Count < 2; s++)
             {
@@ -146,22 +142,39 @@ namespace AICompanion.Core
                 }
                 var cited = Stems(_items[span.Alias - 1].Text);
                 var details = new List<string>();
-                var heard = 0;
                 foreach (Match match in Words.Matches(phrase))
                 {
                     var stem = Stem(match.Value);
                     if (stem == null || !cited.Contains(stem))
                         continue;
-                    if (spoken.Contains(stem))
-                        heard++;
-                    else if (!details.Contains(stem))
+                    if (!details.Contains(stem))
                         details.Add(stem);
                 }
                 if (details.Count == 0)
                 {
-                    trace?.Invoke($"{slot} r{span.Alias}: rejected, " + (heard > 0 ? "shared detail was said by the user this session" : "no shared distinctive detail"));
+                    trace?.Invoke($"{slot} r{span.Alias}: rejected, no shared distinctive detail");
                     continue;
                 }
+                // A detail the user said inside this request does not count as recall.
+                // Only when every shared detail was heard is the citation an echo.
+                var unheard = new List<string>();
+                foreach (var detail in details)
+                {
+                    var heard = false;
+                    if (userTexts != null)
+                    {
+                        for (var i = 0; i < userTexts.Count && !heard; i++)
+                            heard = Stems(userTexts[i]).Contains(detail);
+                    }
+                    if (!heard)
+                        unheard.Add(detail);
+                }
+                if (unheard.Count == 0)
+                {
+                    trace?.Invoke($"{slot} r{span.Alias}: rejected, every shared detail was said in this request");
+                    continue;
+                }
+                details = unheard;
                 var score = details.Count;
                 var rival = 0;
                 for (var i = 0; i < _items.Count; i++)

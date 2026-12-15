@@ -12,6 +12,7 @@ namespace AICompanion.Core
 
         public Emotion Emotion { get; }
         public float Intensity { get; }
+        public string IntensityField { get; }
         public string Gesture { get; }
         public float Direction { get; }
 
@@ -46,7 +47,7 @@ namespace AICompanion.Core
 
         public AnimationCue(Emotion emotion, float intensity, string gesture, float direction = 0f, string emotionField = null, string reaction = null,
             LandingEvent landed = LandingEvent.Neutral, string secret = null, DesireHeat heat = DesireHeat.None,
-            string memory = null, string memory2 = null)
+            string memory = null, string memory2 = null, string intensityField = null)
         {
             Landed = landed;
             Heat = heat;
@@ -55,6 +56,7 @@ namespace AICompanion.Core
             Secret = HerSecrets.SanitizeId(secret);
             Emotion = emotion;
             Intensity = ClampIntensity(intensity);
+            IntensityField = intensityField ?? string.Empty;
             Gesture = gesture ?? string.Empty;
             Direction = NormalizeDirection(direction);
             var emotionValue = EmotionNames.SanitizeField(emotionField);

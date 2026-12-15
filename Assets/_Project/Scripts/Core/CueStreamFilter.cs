@@ -40,17 +40,24 @@ namespace AICompanion.Core
                 _raw.Append(piece);
             }
 
-            return TakeNew(AnimationCueParser.VisiblePrefix(_raw.ToString()));
+            var visible = AnimationCueParser.VisiblePrefix(_raw.ToString());
+            visible = AnimationCueParser.HoldLooseCue(visible, out _);
+            return TakeNew(visible);
         }
 
         public string Flush()
         {
             var result = AnimationCueParser.Parse(_raw.ToString());
-            Cue = result.Cue;
+            var text = result.Text;
+            AnimationCue loose;
+            if (AnimationCueParser.StripLooseCue(ref text, out loose))
+                Cue = AnimationCueParser.MergeLooseCue(result.Cue, loose);
+            else
+                Cue = result.Cue;
             Status = result.Status;
-            Text = result.Text;
+            Text = text;
             RawTag = result.RawTag;
-            return TakeNew(result.Text);
+            return TakeNew(text);
         }
 
         string TakeNew(string visible)

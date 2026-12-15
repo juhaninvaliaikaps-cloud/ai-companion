@@ -488,6 +488,32 @@ namespace AICompanion.Tests.EditMode
             Assert.IsFalse(DebugInputGuard.IsBlocked(KeyCode.V));
         }
 
+        [Test]
+        public void RemoveLastReply_KeepsTheUserLine_AndRetryDoesNotAddAnother()
+        {
+            var conversation = new ChatConversation();
+            Finish(conversation, "first", "reply");
+            Assert.IsTrue(conversation.TryBeginSend("second", "persona", 0.7f, 32, out _));
+            conversation.Complete(ChatResult.Fail(ChatErrorKind.Unreachable, "Model did not respond."));
+            Assert.AreEqual(4, conversation.Lines.Count);
+
+            Assert.IsTrue(conversation.RemoveLastReply());
+            Assert.AreEqual(3, conversation.Lines.Count);
+            Assert.AreEqual("second", conversation.Lines[2].Text);
+            Assert.AreEqual(ChatLineKind.User, conversation.Lines[2].Kind);
+            Assert.AreEqual("second", conversation.LastUserText);
+
+            var retry = new ChatTurnOptions { RetryExistingUser = true };
+            Assert.IsTrue(conversation.TryBeginSend("second", "persona", 0.7f, 32, out var request, retry));
+            Assert.AreEqual(4, conversation.Lines.Count);
+            Assert.AreEqual("second", conversation.Lines[2].Text);
+            var users = 0;
+            for (var i = 0; i < conversation.Lines.Count; i++)
+                if (conversation.Lines[i].Kind == ChatLineKind.User)
+                    users++;
+            Assert.AreEqual(2, users, "the retry must not add a second copy of the user line");
+        }
+
         static void Finish(ChatConversation conversation, string user, string reply)
         {
             Assert.IsTrue(conversation.TryBeginSend(user, "persona", 0.7f, 32, out _));
@@ -503,6 +529,29 @@ namespace AICompanion.Tests.EditMode
             return text;
         }
 
+        [Test]
+        public void LooseMemoryLine_DoesNotAttachAnUnverifiedLink()
+        {
+            var conversation = new ChatConversation();
+            var exchange = new ChatExchange(conversation) { IncludeMemoryLinks = true };
+            var sources = new ChatMemorySources("memory.json");
+            sources.Add("sea", "The sea was stormy.", false, false);
+            var provider = new ScriptedProvider
+            {
+                Deltas = new[] { "The sea was stormy.\nmemory=\"the sea\"" },
+                Result = ChatResult.Success("The sea was stormy.\nmemory=\"the sea\""),
+                OnRequest = request => request.MemorySources?.Invoke(sources),
+            };
+
+            var result = exchange.Run(provider, "hi", "persona", 0.5f, 24, CancellationToken.None)
+                .GetAwaiter().GetResult();
+
+            Assert.IsTrue(result.Ok);
+            var reply = conversation.Lines[conversation.Lines.Count - 1];
+            StringAssert.DoesNotContain("memory=", reply.Text);
+            Assert.IsNull(reply.MemoryLinks);
+        }
+
         sealed class ScriptedProvider : IChatProvider
         {
             public int Calls;
@@ -510,6 +559,7 @@ namespace AICompanion.Tests.EditMode
             public string[] Deltas = new string[0];
             public ChatResult Result = ChatResult.Success("ok");
             public Exception Throw;
+            public Action<ChatRequest> OnRequest;
 
             public string ProviderId => "fake";
             public string DisplayName => "Fake";
@@ -519,6 +569,7 @@ namespace AICompanion.Tests.EditMode
             {
                 Calls++;
                 Last = request;
+                OnRequest?.Invoke(request);
                 if (Throw != null)
                     throw Throw;
                 if (onDelta != null)
