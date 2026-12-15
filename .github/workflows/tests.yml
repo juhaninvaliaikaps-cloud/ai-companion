@@ -23,10 +23,12 @@ permissions:
   actions: write
 
 # Unity Personal has one seat for CI. A second workflow must wait until this
-# one has returned it. Cancelling mid-run can skip that return.
+# one has returned it. Cancelling mid-run can skip that return. queue: max
+# keeps a waiting player build instead of dropping it when tests are queued.
 concurrency:
   group: unity-personal-license
   cancel-in-progress: false
+  queue: max
 
 jobs:
   unity-tests:
