@@ -8,7 +8,7 @@ from layer_consistency.color_space import delta_e76, histogram_palette, mean_lab
 from layer_consistency.images import present_mask
 from layer_consistency.io_layers import LayerSet
 from layer_consistency.names import PART_LAYERS
-from layer_consistency.proportions import Measurement, foreground_mask
+from layer_consistency.proportions import Measurement, figure_mask
 
 PARTS = ("hair", "eyes", "skin", "outfit")
 
@@ -49,7 +49,7 @@ def layer_part_colours(layer_set: LayerSet) -> dict[str, np.ndarray | None]:
 def palette_of(rgba: np.ndarray) -> list[tuple[np.ndarray, float]]:
     """Palette of the figure. A plain corner colour is not a paint colour."""
     lab = srgb_to_lab(rgba[:, :, :3])
-    return histogram_palette(lab, foreground_mask(rgba))
+    return histogram_palette(lab, figure_mask(rgba))
 
 
 def part_delta(left: np.ndarray | None, right: np.ndarray | None) -> float | None:

@@ -16,18 +16,17 @@ from PIL import Image
 
 from layer_consistency.color_space import lab_histogram, srgb_to_lab
 from layer_consistency.images import on_gray
-from layer_consistency.proportions import foreground_mask
+from layer_consistency.proportions import figure_mask
 
 
 def _crop_to_paint(rgba: np.ndarray) -> np.ndarray:
     """Crop to the figure and drop a plain backdrop.
 
-    `foreground_mask` is the same rule the proportion check uses: real
-    transparency, or a flat corner colour such as white paper. Backdrop
-    pixels are cleared before the gray flatten, so a JPEG of the figure
-    matches a transparent composite of the same pixels.
+    The sheet is only the border-connected corner colour, so pale paint that
+    does not touch that sheet stays. Backdrop pixels are cleared before the
+    gray flatten, so a flat picture matches a transparent composite.
     """
-    mask = foreground_mask(rgba)
+    mask = figure_mask(rgba)
     ys, xs = np.nonzero(mask)
     if ys.size == 0:
         return on_gray(rgba)

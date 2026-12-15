@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from layer_consistency.color_space import srgb_to_lab
-from layer_consistency.images import ALPHA_PRESENT, components
+from layer_consistency.images import ALPHA_PRESENT, components, reachable_from_border
 
 # Top fraction of the head used as the hair sample. The face sits below it
 # on a normal front view; 0.22 stays above the eyes on the synthetic figure
@@ -69,6 +69,58 @@ def foreground_mask(rgba: np.ndarray) -> np.ndarray:
     if float(foreground.mean()) < 0.02:
         return np.ones(alpha.shape, dtype=bool)
     return foreground
+
+
+def plain_sheet_mask(rgba: np.ndarray) -> np.ndarray:
+    """Border-connected pixels of one flat corner colour.
+
+    Empty when the picture already has transparency, or when no two corners
+    share a colour. Interior paint is kept even when it is close to that
+    colour, because only pixels that reach the border are the sheet.
+    """
+    alpha = rgba[:, :, 3]
+    height, width = alpha.shape
+    none = np.zeros(alpha.shape, dtype=bool)
+    painted = alpha >= ALPHA_PRESENT
+    if float((alpha < 250).mean()) > 0.005 and float(painted.mean()) > 0.005:
+        return none
+    if height < 2 or width < 2:
+        return none
+    corners = np.stack(
+        [rgba[0, 0, :3], rgba[0, -1, :3], rgba[-1, 0, :3], rgba[-1, -1, :3]]
+    ).astype(np.float64)
+    corner_lab = srgb_to_lab(corners.reshape(1, 4, 3))[0]
+    background = None
+    best = 1
+    for index in range(4):
+        close = [
+            corner_lab[other]
+            for other in range(4)
+            if float(np.linalg.norm(corner_lab[index] - corner_lab[other])) <= 8.0
+        ]
+        if len(close) > best:
+            best = len(close)
+            background = np.mean(np.stack(close), axis=0)
+    if background is None:
+        return none
+    lab = srgb_to_lab(rgba[:, :, :3])
+    near = np.linalg.norm(lab - background, axis=2) <= 8.0
+    return reachable_from_border(near)
+
+
+def figure_mask(rgba: np.ndarray) -> np.ndarray:
+    """Paint used for the palette and the identity embedding.
+
+    A plain sheet connected to the border is not paint. A transparent picture
+    uses its alpha. A flat picture with no shared corner colour keeps every pixel.
+    """
+    sheet = plain_sheet_mask(rgba)
+    if np.any(sheet):
+        return ~sheet
+    alpha = rgba[:, :, 3]
+    if float((alpha < 250).mean()) > 0.005:
+        return alpha >= ALPHA_PRESENT
+    return np.ones(alpha.shape, dtype=bool)
 
 
 def _smooth(values: np.ndarray, radius: int) -> np.ndarray:

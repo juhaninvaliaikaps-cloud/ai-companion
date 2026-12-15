@@ -278,6 +278,36 @@ def test_plain_backdrop_does_not_fail_palette_or_identity():
         assert drifted["sets"][0]["checks"]["identity"]["status"] == "fail"
 
 
+def test_interior_pale_paint_is_not_treated_as_the_sheet():
+    """A white patch inside the figure is paint, even on white paper."""
+    transparent = np.zeros((80, 80, 4), np.uint8)
+    transparent[20:60, 20:60] = (20, 20, 40, 255)
+    transparent[30:50, 30:50] = (250, 250, 250, 255)
+    flat = _flatten_on(transparent, (255, 255, 255))
+    assert palette_delta_e(palette_of(transparent), palette_of(flat)) < 1.0
+    assert cosine(embed(transparent), embed(flat)) > 0.99
+    without_white = transparent.copy()
+    without_white[30:50, 30:50] = 0
+    assert palette_delta_e(palette_of(flat), palette_of(without_white)) > 10.0
+
+
+def test_small_figure_on_a_large_sheet_matches_the_transparent_one():
+    """A figure under 2% of a flat sheet must not keep the paper in the comparison."""
+    transparent = np.zeros((200, 200, 4), np.uint8)
+    transparent[10:20, 10:20] = (40, 90, 160, 255)
+    flat = _flatten_on(transparent, (255, 255, 255))
+    assert palette_delta_e(palette_of(transparent), palette_of(flat)) < 1.0
+    assert cosine(embed(transparent), embed(flat)) > 0.99
+
+
+def test_sheet_is_dropped_when_the_figure_covers_one_corner():
+    transparent = np.zeros((120, 120, 4), np.uint8)
+    transparent[0:30, 0:30] = (180, 40, 40, 255)
+    flat = _flatten_on(transparent, (255, 255, 255))
+    assert palette_delta_e(palette_of(transparent), palette_of(flat)) < 1.0
+    assert cosine(embed(transparent), embed(flat)) > 0.99
+
+
 def test_report_embeds_thumbs_and_the_pass_fail_table(tmp_path: Path):
     reference = reference_image()
     result = evaluate(reference, [_layer_set(build_layers("good"), "good"), _layer_set(build_layers("drifted"), "drifted")], Config())

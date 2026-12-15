@@ -23,7 +23,7 @@ python -m pytest tools/layer-consistency/tests
 
 ## Inputs
 
-The reference is one picture, PNG or JPEG. A transparent picture is measured from its alpha. A flat picture with a plain corner colour (white paper, for example) drops that backdrop before proportions, the palette and the identity embedding. The same figure on a transparent layer composite and on a flat sheet therefore match.
+The reference is one picture, PNG or JPEG. A transparent picture is measured from its alpha. For the palette and the identity embedding, a flat picture drops only the border-connected corner colour (white paper, for example). Pale paint that does not touch that sheet stays. Proportions use a separate silhouette mask. A transparent composite and a flat sheet of the same figure therefore match, including a small figure on a large sheet.
 
 A set is either a layered PSD or a folder of PNG layers. See-through V3 names the layers `front hair`, `back hair`, `face`, `irides`, `eyewhite`, `eyelash`, `eyebrow`, `mouth`, `neck`, `topwear`, `bottomwear` and the other parts in `VALID_BODY_PARTS_V3` (up to 23). Filenames may use spaces, underscores or a trailing split index (`handwear-1`). Older tags `hairf`, `hairb` and `eyebg` are accepted.
 
