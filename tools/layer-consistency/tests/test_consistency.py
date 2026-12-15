@@ -10,7 +10,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from layer_consistency.color_space import delta_e76, srgb_to_lab
+from layer_consistency.color_space import delta_e76, palette_delta_e, srgb_to_lab
+from layer_consistency.colours import palette_of
 from layer_consistency.config import Config, ConfigError, load_config
 from layer_consistency.evaluate import evaluate
 from layer_consistency.identity import cosine, embed
@@ -238,17 +239,43 @@ def test_hidden_psd_layer_is_reported_and_not_composited(tmp_path: Path):
     assert all(layer.raw_name != "mouth" for layer in loaded.layers)
 
 
-def test_flat_white_backdrop_measures_like_the_transparent_figure():
-    transparent = reference_image()
+def _flatten_on(transparent: np.ndarray, paper: tuple[int, int, int]) -> np.ndarray:
+    """Composite a transparent figure onto an opaque sheet, as a JPEG would."""
     alpha = transparent[:, :, 3:4].astype(np.float32) / 255.0
-    rgb = transparent[:, :, :3].astype(np.float32) * alpha + 255.0 * (1.0 - alpha)
+    rgb = transparent[:, :, :3].astype(np.float32) * alpha + np.array(paper, np.float32) * (1.0 - alpha)
     flat = np.zeros_like(transparent)
     flat[:, :, :3] = np.clip(rgb + 0.5, 0, 255).astype(np.uint8)
     flat[:, :, 3] = 255
+    return flat
+
+
+def test_flat_white_backdrop_measures_like_the_transparent_figure():
+    transparent = reference_image()
+    flat = _flatten_on(transparent, (255, 255, 255))
     left = measure(transparent)
     right = measure(flat)
     for name in ("head_to_body", "eye_spacing", "eye_size", "shoulder_width", "hip_width"):
         assert left.metrics[name] == pytest.approx(right.metrics[name], rel=0.02, abs=0.01)
+
+
+def test_plain_backdrop_does_not_fail_palette_or_identity():
+    """Bugbot: a flat sheet of the same figure must match a transparent composite.
+
+    The backdrop used to stay in the palette and in the embedding, so the
+    white bin and the uncropped margin failed both checks.
+    """
+    transparent = reference_image()
+    for paper in ((255, 255, 255), (236, 228, 214)):
+        flat = _flatten_on(transparent, paper)
+        assert palette_delta_e(palette_of(transparent), palette_of(flat)) < 1.0
+        assert cosine(embed(transparent), embed(flat)) > 0.99
+        result = evaluate(flat, [_layer_set(build_layers("good"), "good")], Config())
+        assert result["sets"][0]["checks"]["colours"]["status"] == "pass"
+        assert result["sets"][0]["checks"]["identity"]["status"] == "pass"
+        assert result["sets"][0]["passed"]
+        drifted = evaluate(flat, [_layer_set(build_layers("drifted"), "drifted")], Config())
+        assert drifted["sets"][0]["checks"]["colours"]["status"] == "fail"
+        assert drifted["sets"][0]["checks"]["identity"]["status"] == "fail"
 
 
 def test_report_embeds_thumbs_and_the_pass_fail_table(tmp_path: Path):

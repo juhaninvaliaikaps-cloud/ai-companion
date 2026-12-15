@@ -23,7 +23,7 @@ python -m pytest tools/layer-consistency/tests
 
 ## Inputs
 
-The reference is one picture, PNG or JPEG. A transparent picture is measured from its alpha. A flat picture with a plain corner colour (white paper, for example) drops that backdrop first.
+The reference is one picture, PNG or JPEG. A transparent picture is measured from its alpha. A flat picture with a plain corner colour (white paper, for example) drops that backdrop before proportions, the palette and the identity embedding. The same figure on a transparent layer composite and on a flat sheet therefore match.
 
 A set is either a layered PSD or a folder of PNG layers. See-through V3 names the layers `front hair`, `back hair`, `face`, `irides`, `eyewhite`, `eyelash`, `eyebrow`, `mouth`, `neck`, `topwear`, `bottomwear` and the other parts in `VALID_BODY_PARTS_V3` (up to 23). Filenames may use spaces, underscores or a trailing split index (`handwear-1`). Older tags `hairf`, `hairb` and `eyebg` are accepted.
 
@@ -39,7 +39,7 @@ Provisional limits are in `tools/layer-consistency/thresholds.json`. The file sa
 | --- | --- | --- |
 | Colours | Mean CIE Lab of hair, eyes, skin and outfit, plus a coarse palette. CIE76 distance. | 8 for a part, 10 for the palette |
 | Proportions | Head-to-body ratio, eye spacing, eye size, shoulder width, hip width. Relative difference. | 0.10 |
-| Identity | Cosine of a CIE Lab embedding (8×8 grid plus a colour histogram), cropped to the painted figure. | 0.94 minimum |
+| Identity | Cosine of a CIE Lab embedding (8×8 grid plus a colour histogram), cropped to the figure after the plain backdrop is removed. | 0.94 minimum |
 | Structure | Required layer names, empty layers, a pale fringe on a coloured edge, an interior hole. | See the JSON file |
 | Seams | Where a lower layer continues under an upper one: a colour jump at that edge, or a hidden area much noisier than the visible part. | CIE76 12, gradient ratio 2.5 |
 

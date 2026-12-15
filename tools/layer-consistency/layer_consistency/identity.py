@@ -15,17 +15,27 @@ import numpy as np
 from PIL import Image
 
 from layer_consistency.color_space import lab_histogram, srgb_to_lab
-from layer_consistency.images import on_gray, present_mask
+from layer_consistency.images import on_gray
+from layer_consistency.proportions import foreground_mask
 
 
 def _crop_to_paint(rgba: np.ndarray) -> np.ndarray:
-    """Drop the empty margin so the backdrop does not dominate the vector."""
-    ys, xs = np.nonzero(present_mask(rgba))
+    """Crop to the figure and drop a plain backdrop.
+
+    `foreground_mask` is the same rule the proportion check uses: real
+    transparency, or a flat corner colour such as white paper. Backdrop
+    pixels are cleared before the gray flatten, so a JPEG of the figure
+    matches a transparent composite of the same pixels.
+    """
+    mask = foreground_mask(rgba)
+    ys, xs = np.nonzero(mask)
     if ys.size == 0:
         return on_gray(rgba)
     y0, y1 = int(ys.min()), int(ys.max()) + 1
     x0, x1 = int(xs.min()), int(xs.max()) + 1
-    return on_gray(rgba[y0:y1, x0:x1])
+    cropped = np.array(rgba[y0:y1, x0:x1], copy=True)
+    cropped[~mask[y0:y1, x0:x1], 3] = 0
+    return on_gray(cropped)
 
 
 def embed(rgba: np.ndarray) -> np.ndarray:
