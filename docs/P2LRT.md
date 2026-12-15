@@ -29,8 +29,10 @@ If the picture is upside down in the Windows player, turn on **Flip Vertically**
 
 Meshes can reuse the previous mask until a masked group finishes. Compositing that group replaces the shared mask texture, so the next masked mesh redraws its mask.
 
-- **Pages are premultiplied at load** (`P2lPages.Premultiply`), and each gets a full mip chain with trilinear filtering. Filtering premultiplied texels keeps a transparent neighbour's colour out of soft edges, so hair has no dark fringe, and a page drawn smaller than its size doesn't shimmer. The shader's `P2lShade` takes the premultiplied texel. The CPU `P2lRaster` still reads the straight page bytes.
-- **Group nesting has a limit.** Isolated groups nest at most `P2lGpuSchedule.MaxGroupDepth` (7) deep, one offscreen layer each. A rig that nests deeper is refused at load with an error naming its depth. If an evaluation ever goes deeper anyway, the extra group draws into its parent, and its end no longer closes the parent early.
+- **Pages are premultiplied at load** (`P2lPages.Premultiply`), and each gets a full mip chain with trilinear filtering. Filtering premultiplied texels keeps a transparent neighbour's colour out of soft edges, so hair has no dark fringe, and a page drawn smaller than its size doesn't shimmer. The shader's `P2lShade` takes the premultiplied texel. The CPU `P2lRaster` still reads the straight page bytes. Pages and the offscreen targets stay linear textures, so Unity does not decode those gamma bytes while the blends run.
+- **The screen is linear.** `P2lPremul` (`P2lDisplay`) un-premultiplies, decodes sRGB, and premultiplies again before the overlay camera encodes sRGB. That is what makes the quad match `p2l_render`. Decoding the premultiplied channel directly would darken soft edges.
+- **Group nesting has a limit.** Isolated groups nest at most `P2lGpuSchedule.MaxGroupDepth` (7) deep, one offscreen layer each. A rig that nests deeper is refused at load with an error naming its depth. If an evaluation ever goes deeper anyway, the extra group draws into its parent, and its end no longer closes the parent early. `P2lRaster` follows the same rule.
+- **Each avatar carries its own render size** on the draw (`_P2lTargetSize`). Mask, backdrop and layer UVs use that, so a second avatar with a different `pixelWidth` does not move the first one's samples.
 - **Draw budget:** when a frame needs more material blocks than the rig was sized for, the extra draws are dropped and a warning is logged once.
 - **Physics steps:** `_frame.Update` runs in steps of at most 1/30 s (`P2lUpdateSteps`). At the overlay's 15 fps that's two steps a frame. A frame longer than 4 steps (133 ms) is clamped, so a hitch doesn't throw hair and cloth.
 - **Culling** is applied when the index buffer is filled (`P2lWinding`), with the same front-face test as `p2l_render`. The mesh shader stays `Cull Off`: a GPU backface cull flips again under Direct3D's render-texture projection.
@@ -46,7 +48,7 @@ A host that shows the picture somewhere else (the ribbon chat portrait) sets the
 
 Once the rig has started, it reads:
 
-- `Output`: the premultiplied RenderTexture.
+- `Output`: the picture as linear premultiplied colour, for a uGUI RawImage in this linear project. The composite underneath it stays gamma-premultiplied.
 - `IsReady`, `CanvasWidth` and `CanvasHeight`.
 - `ParameterCount` and `TryGetParameter(index, out id, out min, out max, out default)`: the rig's own ranges.
 

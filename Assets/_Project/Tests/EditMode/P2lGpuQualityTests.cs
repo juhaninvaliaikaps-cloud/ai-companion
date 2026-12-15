@@ -84,6 +84,41 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void Display_DecodesStraightGammaThenPremultipliesAgain()
+        {
+            Assert.AreEqual(0f, P2lDisplay.SrgbToLinear(0f), 1e-6f);
+            Assert.AreEqual(1f, P2lDisplay.SrgbToLinear(1f), 1e-6f);
+            Assert.AreEqual(0.003130805f, P2lDisplay.SrgbToLinear(0.04045f), 1e-6f);
+            Assert.AreEqual(0.21404114f, P2lDisplay.SrgbToLinear(0.5f), 1e-5f);
+
+            var edge = P2lDisplay.ToLinearPremultiplied(0.125f, 0f, 0f, 0.25f);
+            Assert.AreEqual(0.25f, edge.w, 1e-6f);
+            Assert.AreEqual(0.053510285f, edge.x, 1e-5f, "straight gamma 0.5 at alpha 0.25");
+            Assert.Greater(Math.Abs(edge.x - P2lDisplay.SrgbToLinear(0.125f)), 0.03f, "decoding the premultiplied channel darkens the edge");
+
+            var clear = P2lDisplay.ToLinearPremultiplied(0.2f, 0.2f, 0.2f, 0f);
+            Assert.AreEqual(0f, clear.x);
+            Assert.AreEqual(0f, clear.w);
+        }
+
+        [Test]
+        public void TargetSize_StaysOnTheDrawThatSetIt()
+        {
+            var wide = new MaterialPropertyBlock();
+            var tall = new MaterialPropertyBlock();
+            P2lTargetSize.Apply(wide, 1024, 512);
+            P2lTargetSize.Apply(tall, 256, 768);
+            Assert.AreEqual(1024f, wide.GetVector(P2lTargetSize.Property).x);
+            Assert.AreEqual(512f, wide.GetVector(P2lTargetSize.Property).y);
+            Assert.AreEqual(256f, tall.GetVector(P2lTargetSize.Property).x);
+            Assert.AreEqual(768f, tall.GetVector(P2lTargetSize.Property).y);
+
+            P2lTargetSize.Apply(wide, 0, 0);
+            Assert.AreEqual(1f, wide.GetVector(P2lTargetSize.Property).x);
+            Assert.AreEqual(768f, tall.GetVector(P2lTargetSize.Property).y, "the other draw keeps its own size");
+        }
+
+        [Test]
         public void Winding_DropsBackFacesOnlyWhenCullingIsOn()
         {
             Assert.IsTrue(P2lWinding.Draw(0f, 0f, 0f, 1f, 1f, 0f, true), "front face, negative area");

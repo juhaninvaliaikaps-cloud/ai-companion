@@ -21,6 +21,7 @@ Shader "Happi/P2lPremul"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "P2lDisplay.hlsl"
 
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
@@ -46,9 +47,54 @@ Shader "Happi/P2lPremul"
                 return output;
             }
 
+            // Pages and the offscreen composite stay linear textures of gamma-premultiplied
+            // texels, so filtering does not fringe. The camera then encodes sRGB.
             float4 Frag(Varyings input) : SV_Target
             {
-                return SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
+                return P2lToLinearPremul(SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv));
+            }
+            ENDHLSL
+        }
+
+        // Same conversion into Output, for a host that samples the texture with a default shader.
+        Pass
+        {
+            Name "ToLinear"
+            Blend One Zero
+            ZWrite Off
+            ZTest Always
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "P2lDisplay.hlsl"
+
+            TEXTURE2D(_MainTex);
+            SAMPLER(sampler_MainTex);
+
+            struct Attributes
+            {
+                float3 positionOS : POSITION;
+                float2 uv : TEXCOORD0;
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+            };
+
+            Varyings Vert(Attributes input)
+            {
+                Varyings output;
+                output.positionCS = TransformObjectToHClip(input.positionOS);
+                output.uv = input.uv;
+                return output;
+            }
+
+            float4 Frag(Varyings input) : SV_Target
+            {
+                return P2lToLinearPremul(SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv));
             }
             ENDHLSL
         }

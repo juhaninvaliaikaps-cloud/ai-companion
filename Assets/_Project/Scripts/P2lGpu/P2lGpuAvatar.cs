@@ -12,8 +12,8 @@ namespace AICompanion.P2lGpu
 {
     /// <summary>
     /// Draws one .p2lrt rig into a render texture with premultiplied alpha, then shows that
-    /// texture on a quad. The quad uses Blend One OneMinusSrcAlpha, which is what Happi's
-    /// transparent overlay camera (cleared to black with alpha 0) composites.
+    /// texture on a quad after decoding gamma to linear. The quad uses Blend One OneMinusSrcAlpha,
+    /// which is what Happi's transparent overlay camera (cleared to black with alpha 0) composites.
     /// This is not wired into avatar modes, FacePose, or lip sync.
     /// </summary>
     [DisallowMultipleComponent]
@@ -51,8 +51,11 @@ namespace AICompanion.P2lGpu
         /// </summary>
         [NonSerialized] public bool displayQuad = true;
 
-        /// <summary>JUH-320: the offscreen picture (premultiplied alpha). Null until the rig has started.</summary>
-        public Texture Output => _ready ? _color : null;
+        /// <summary>
+        /// JUH-320: the picture as linear premultiplied colour, for a host RawImage in this linear
+        /// project. Null until the rig has started. The composite targets stay gamma-premultiplied.
+        /// </summary>
+        public Texture Output => _ready ? _output : null;
 
         public bool IsReady => _ready;
 
@@ -85,6 +88,7 @@ namespace AICompanion.P2lGpu
         int[][] _culledIndices;
         Texture2D[] _pages;
         RenderTexture _color;
+        RenderTexture _output;
         RenderTexture _backdrop;
         RenderTexture _mask;
         RenderTexture _unbind;
@@ -98,6 +102,7 @@ namespace AICompanion.P2lGpu
         Matrix4x4 _projection;
         int _width;
         int _height;
+        Vector4 _targetSize;
         float _scale;
         bool _ready;
         bool _blocksRanOut;
@@ -182,9 +187,9 @@ namespace AICompanion.P2lGpu
                 throw new InvalidOperationException("the rig nests groups " + depth + " deep; the renderer has layers for " + P2lGpuSchedule.MaxGroupDepth + ".");
             _width = Mathf.Max(1, pixelWidth);
             _height = Mathf.Max(1, Mathf.RoundToInt(_width * _frame.CanvasHeight / _frame.CanvasWidth));
+            _targetSize = P2lTargetSize.For(_width, _height);
             _scale = Mathf.Min(_width / _frame.CanvasWidth, _height / _frame.CanvasHeight);
             _projection = GL.GetGPUProjectionMatrix(Matrix4x4.Ortho(0f, _width, 0f, _height, -1f, 1f), true);
-            Shader.SetGlobalVector("_P2lTargetSize", new Vector4(_width, _height, 0f, 0f));
             Shader.SetGlobalFloat("_P2lFlipV", 1f);
 
             _pages = new Texture2D[_frame.PageCount];
@@ -225,6 +230,7 @@ namespace AICompanion.P2lGpu
             }
 
             _color = NewTarget("P2l color");
+            _output = NewTarget("P2l output");
             _backdrop = NewTarget("P2l backdrop");
             _mask = NewTarget("P2l mask");
             _unbind = new RenderTexture(1, 1, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear) { name = "P2l unbind" };
@@ -234,6 +240,7 @@ namespace AICompanion.P2lGpu
                 _layers[i] = NewTarget("P2l layer " + i);
 
             _drawMaterial = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            _drawMaterial.SetVector(P2lTargetSize.Property, _targetSize);
             _displayMaterial = new Material(display) { hideFlags = HideFlags.HideAndDontSave };
             _displayMaterial.SetTexture("_MainTex", _color);
 
@@ -386,6 +393,14 @@ namespace AICompanion.P2lGpu
                     DrawOne(commands, op.Index, op.Pass, true);
                 }
             }
+            // _color stays gamma-premultiplied for the blend math. Unbind it first: D3D11 will not
+            // sample a target that is still bound. Pass 1 writes the linear premultiplied copy
+            // hosts sample as Output, with no vertical flip.
+            commands.SetRenderTarget(_unbind);
+            commands.SetRenderTarget(_output);
+            commands.SetViewProjectionMatrices(Matrix4x4.identity, _projection);
+            commands.ClearRenderTarget(false, true, Color.clear);
+            commands.DrawMesh(_quad, Matrix4x4.identity, _displayMaterial, 0, 1);
             Graphics.ExecuteCommandBuffer(commands);
         }
 
@@ -457,7 +472,9 @@ namespace AICompanion.P2lGpu
                 return null;
             }
 
-            return _blocks[_blockCount++];
+            var block = _blocks[_blockCount++];
+            block.SetVector(P2lTargetSize.Property, _targetSize);
+            return block;
         }
 
         /// <summary>
@@ -555,10 +572,12 @@ namespace AICompanion.P2lGpu
                 _pages = null;
             }
             ReleaseTarget(_color);
+            ReleaseTarget(_output);
             ReleaseTarget(_backdrop);
             ReleaseTarget(_mask);
             ReleaseTarget(_unbind);
             _color = null;
+            _output = null;
             _backdrop = null;
             _mask = null;
             _unbind = null;

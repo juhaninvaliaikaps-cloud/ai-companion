@@ -23,6 +23,7 @@ float _AlphaBlend;
 float4 _GroupMultiply;
 float4 _GroupScreen;
 float _GroupOpacity;
+// Set on the draw's property block. A global would let a second avatar replace this one's size.
 float4 _P2lTargetSize;
 float _P2lFlipV;
 
