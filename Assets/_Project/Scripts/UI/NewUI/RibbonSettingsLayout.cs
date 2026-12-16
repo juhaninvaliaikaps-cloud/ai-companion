@@ -8,6 +8,7 @@ namespace AICompanion.NewUI
         public readonly Rect Frame;
         public readonly Rect Close;
         public readonly Rect Title;
+        public readonly Rect Back;
         public readonly Rect Body;
         public readonly Rect Status;
         public readonly Rect Pages;
@@ -50,8 +51,12 @@ namespace AICompanion.NewUI
             Status = new Rect(bodyX, height - _pad - statusHeight, bodyW, statusHeight);
             Body = new Rect(bodyX, bodyY, bodyW, Mathf.Max(1f, Status.y - bodyY - _gap));
             Close = new Rect(width - _pad - _tabHeight, _pad, _tabHeight, _tabHeight);
+            Back = new Rect(Close.x - 78f * s, _pad, 72f * s, _tabHeight);
             Title = new Rect(_pad + 13f * s, _pad - 2f * s, Close.x - _pad - 23f * s, 34f * s);
         }
+
+        public Rect HeaderTitle(bool hasBack)
+            => hasBack ? new Rect(Title.x, Title.y, Back.x - Title.x - 10f * Scale, Title.height) : Title;
 
         public Rect Tab(int i)
         {

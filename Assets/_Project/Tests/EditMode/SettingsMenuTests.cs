@@ -9,6 +9,45 @@ namespace AICompanion.Tests.EditMode
     public sealed class SettingsMenuTests
     {
         [Test]
+        public void ShortcutBackReturnsToTheExactPageAcrossTabs()
+        {
+            var trail = new SettingsPageTrail();
+            trail.Follow(SettingsPage.ChatText, SettingsPage.AiMode);
+            trail.Follow(SettingsPage.AiMode, SettingsPage.AiOllama);
+            Assert.That(trail.Back(SettingsPage.AiOllama, false, false, out var fromOllama), Is.True);
+            Assert.That(fromOllama, Is.EqualTo(SettingsPage.AiMode));
+            Assert.That(trail.Back(fromOllama, false, false, out var fromAi), Is.True);
+            Assert.That(fromAi, Is.EqualTo(SettingsPage.ChatText));
+            Assert.That(trail.Back(fromAi, false, false, out _), Is.False);
+        }
+
+        [Test]
+        public void ShortcutBackSkipsPagesHiddenByPrivacyAndDeveloperSettings()
+        {
+            var trail = new SettingsPageTrail();
+            trail.Follow(SettingsPage.AiPrivate, SettingsPage.AppDeveloper);
+            trail.Follow(SettingsPage.AppDeveloper, SettingsPage.AdultSecrets);
+            trail.Follow(SettingsPage.AdultSecrets, SettingsPage.AiChat);
+            Assert.That(trail.Back(SettingsPage.AiChat, false, false, out var page), Is.True);
+            Assert.That(page, Is.EqualTo(SettingsPage.AiPrivate));
+            trail.Follow(page, SettingsPage.AiChat);
+            trail.Clear();
+            Assert.That(trail.Peek(SettingsPage.AiChat, true, true, out _), Is.False);
+        }
+
+        [TestCase(390f, 300f)]
+        [TestCase(920f, 700f)]
+        public void SettingsHeaderReservesSpaceForBackAndClose(float width, float height)
+        {
+            var layout = new RibbonSettingsLayout(new Rect(0f, 0f, width, height), 1f);
+            var title = layout.HeaderTitle(true);
+            Assert.That(title.width, Is.GreaterThan(0f));
+            Assert.That(title.xMax, Is.LessThan(layout.Back.xMin));
+            Assert.That(layout.Back.xMax, Is.LessThan(layout.Close.xMin));
+            Assert.That(layout.HeaderTitle(false).width, Is.GreaterThan(title.width));
+        }
+
+        [Test]
         public void RibbonSettings_UsesSidebarInAWideWorkArea()
         {
             var work = new Rect(80f, 40f, 1080f, 800f);
