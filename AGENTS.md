@@ -52,6 +52,7 @@ Do not mark an issue **Done** until its pull request is merged. Jussi decides wh
 - Visual behaviour (the avatar, the overlay window) is checked by hand on the Windows PC. A green test run does not prove it.
 - Test and QA runs of the app use `--data-folder=<folder>`, so they never read or write Jussi's real profile, settings or memories.
 - Update the matching file in `docs/` when behaviour changes.
+- **No licensed third-party components** (JUH-304, Jussi, 2026-12-11). Happi uses only our own work or third-party software, models and assets under a free open licence that allows commercial use: MIT, Apache-2.0, BSD, CC0, OFL or zlib. Nothing proprietary, paid, non-commercial or otherwise restricted. Unity itself is the only exception. Check the licence before you add a package, model, voice, font, sound or picture, and list it in `THIRD_PARTY_NOTICES.md`. Anything else needs Jussi's written OK first.
 
 ## 4. Privacy and secrets
 
