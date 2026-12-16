@@ -230,6 +230,24 @@ namespace AICompanion.Memory
             return added;
         }
 
+        /// <summary>
+        /// The thread's number (1-based) when <paramref name="memoryId"/> is one of this home's threads
+        /// (<c>room-home-&lt;pack&gt;-thread-&lt;n&gt;</c>, or <c>-private</c>); otherwise 0.
+        /// </summary>
+        public static int HomeThreadNumber(string memoryId, string packId)
+        {
+            if (string.IsNullOrEmpty(memoryId) || string.IsNullOrEmpty(packId))
+                return 0;
+            var prefix = IdPrefix + HomeKeyPrefix + packId + ThreadInfix;
+            if (!memoryId.StartsWith(prefix, StringComparison.Ordinal))
+                return 0;
+            var rest = memoryId.Substring(prefix.Length);
+            if (rest.EndsWith(PrivateSuffix, StringComparison.Ordinal))
+                rest = rest.Substring(0, rest.Length - PrivateSuffix.Length);
+            int number;
+            return int.TryParse(rest, NumberStyles.None, CultureInfo.InvariantCulture, out number) && number > 0 ? number : 0;
+        }
+
         /// <summary>Moving back to her own world closes the home's open threads quietly. Returns how many.</summary>
         public static int ClearHomeThreads(MemoryStore store, string packId)
         {

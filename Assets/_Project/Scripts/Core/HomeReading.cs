@@ -71,6 +71,40 @@ namespace AICompanion.Core
         /// <summary>Set by code: the user corrected it before saving.</summary>
         public bool corrected;
 
+        /// <summary>
+        /// Set by code (JUH-279 phase 3): the numbers (1-based) of the "Going on here" threads that already turned out
+        /// while the user was away. They leave the home block and aren't seeded again when she moves in again.
+        /// </summary>
+        public List<int> resolvedThreads = new List<int>();
+
+        /// <summary>True while thread <paramref name="number"/> (1-based) hasn't turned out yet.</summary>
+        public bool ThreadOpen(int number)
+        {
+            return resolvedThreads == null || !resolvedThreads.Contains(number);
+        }
+
+        /// <summary>Marks thread <paramref name="number"/> (1-based) as turned out. False when there is no such thread or it already was.</summary>
+        public bool ResolveThread(int number)
+        {
+            if (threads == null || number < 1 || number > threads.Count || !ThreadOpen(number))
+                return false;
+            if (resolvedThreads == null)
+                resolvedThreads = new List<int>();
+            resolvedThreads.Add(number);
+            return true;
+        }
+
+        /// <summary>The threads still going on, numbered as stored; a turned-out one is null, so the numbers stay put.</summary>
+        public List<SheetThread> OpenThreads()
+        {
+            var open = new List<SheetThread>();
+            if (threads == null)
+                return open;
+            for (var i = 0; i < threads.Count; i++)
+                open.Add(ThreadOpen(i + 1) ? threads[i] : null);
+            return open;
+        }
+
         /// <summary>True when there is anything to use: a line of her life here, or the story.</summary>
         public bool HasText
         {
@@ -153,6 +187,17 @@ namespace AICompanion.Core
             personaHash = personaHash ?? string.Empty;
             readAtUtc = readAtUtc ?? string.Empty;
             readBy = readBy ?? string.Empty;
+            var resolved = new List<int>();
+            if (resolvedThreads != null)
+            {
+                foreach (var number in resolvedThreads)
+                {
+                    if (number >= 1 && number <= threads.Count && !resolved.Contains(number))
+                        resolved.Add(number);
+                }
+            }
+
+            resolvedThreads = resolved;
         }
 
         static List<string> Clean(List<string> lines, int max)
@@ -227,6 +272,7 @@ namespace AICompanion.Core
             reading.readBy = string.Empty;
             reading.keepsLocal = false;
             reading.corrected = false;
+            reading.resolvedThreads = new List<int>();
             reading.Normalize();
             return reading.HasText ? reading : null;
         }
@@ -354,9 +400,11 @@ namespace AICompanion.Core
             if (reading.threads != null && reading.threads.Count > 0)
             {
                 var texts = new List<string>();
-                foreach (var thread in reading.threads)
+                for (var i = 0; i < reading.threads.Count; i++)
                 {
-                    if (thread != null && !string.IsNullOrWhiteSpace(thread.text))
+                    // JUH-279 phase 3: a thread that already turned out isn't "going on" any more.
+                    var thread = reading.threads[i];
+                    if (thread != null && !string.IsNullOrWhiteSpace(thread.text) && reading.ThreadOpen(i + 1))
                         texts.Add(Sentence(thread.text));
                 }
 

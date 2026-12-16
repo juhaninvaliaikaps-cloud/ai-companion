@@ -152,7 +152,9 @@ namespace AICompanion.Settings
                         // As her arrival does (PisaraReadingKeeper): one of her threads first, else a moment at the home.
                         var awayEvent = WorldMemory.ResolveThread(memories, awayHours * 3600d, UnityEngine.Random.value, awayNow, awayPrivate);
                         var awayKind = "thread";
-                        if (!awayEvent.Happened)
+                        if (awayEvent.Happened)
+                            home.ThreadResolved(settings.CurrentSettings.PersonaId, awayEvent.ThreadId);
+                        else
                         {
                             awayEvent = home.AwayMoment(settings.CurrentSettings.PersonaId, memories, awayNow, awayPrivate);
                             awayKind = "home moment";
