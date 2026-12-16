@@ -129,16 +129,16 @@ namespace AICompanion.UI
             RefreshTranscript(true);
         }
 
-        public void LoadTranscript(string json)
+        public ChatHistoryReadResult LoadTranscript(string json)
         {
             if (!_started)
                 StartCompanion();
             if (_conversation == null)
-                return;
+                return ChatHistoryReadResult.Empty;
             _conversation.ClearTranscript();
             _shownWorldScene = string.Empty;
             _shownAwayText = string.Empty;
-            ChatHistoryCodec.ReadInto(json, _conversation);
+            var result = ChatHistoryCodec.ReadInto(json, _conversation);
             _sessionStartLine = 0;
             // JUH-286: a chapter carried from the transcript before (another persona's) ends here.
             _privateChapter.Reset();
@@ -146,6 +146,7 @@ namespace AICompanion.UI
             if (SessionLineFilter.AnyLocalOnly(_conversation.Lines, 0))
                 NoteSessionPrivacy(true);
             RefreshTranscript(true);
+            return result;
         }
 
         public string ExportTranscript()

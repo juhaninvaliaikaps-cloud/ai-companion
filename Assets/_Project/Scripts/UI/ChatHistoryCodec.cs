@@ -7,6 +7,56 @@ using UnityEngine;
 
 namespace AICompanion.UI
 {
+    public enum ChatHistoryReadOutcome
+    {
+        Empty = 0,
+        Complete = 1,
+        Partial = 2
+    }
+
+    /// <summary>
+    /// The result of one history read. It never carries line text: a partial read can be
+    /// reported without copying the user's private transcript into a log or a status line.
+    /// </summary>
+    public struct ChatHistoryReadResult
+    {
+        public ChatHistoryReadOutcome Outcome;
+        public int EntriesRead;
+
+        /// <summary>The zero-based index of the first entry that was not read.</summary>
+        public int StoppedAtIndex;
+        public string Reason;
+
+        public bool Complete => Outcome == ChatHistoryReadOutcome.Complete;
+
+        public static ChatHistoryReadResult Empty
+        {
+            get { return new ChatHistoryReadResult { Outcome = ChatHistoryReadOutcome.Empty, Reason = "empty file" }; }
+        }
+
+        public static ChatHistoryReadResult Partial(int entriesRead, string reason)
+        {
+            return new ChatHistoryReadResult
+            {
+                Outcome = ChatHistoryReadOutcome.Partial,
+                EntriesRead = entriesRead,
+                StoppedAtIndex = entriesRead,
+                Reason = reason ?? "unreadable entry"
+            };
+        }
+
+        public static ChatHistoryReadResult CompleteRead(int entriesRead)
+        {
+            return new ChatHistoryReadResult
+            {
+                Outcome = ChatHistoryReadOutcome.Complete,
+                EntriesRead = entriesRead,
+                StoppedAtIndex = entriesRead,
+                Reason = "end of file"
+            };
+        }
+    }
+
     /// <summary>
     /// Transcript file. Memory links store only local references and their displayed phrases.
     /// </summary>
@@ -77,10 +127,12 @@ namespace AICompanion.UI
             return sb.ToString();
         }
 
-        public static void ReadInto(string json, ChatConversation conversation)
+        public static ChatHistoryReadResult ReadInto(string json, ChatConversation conversation)
         {
-            if (conversation == null || string.IsNullOrWhiteSpace(json))
-                return;
+            if (conversation == null)
+                return ChatHistoryReadResult.Empty;
+            if (string.IsNullOrWhiteSpace(json))
+                return ChatHistoryReadResult.Empty;
 
             var i = 0;
             var count = 0;
@@ -88,15 +140,23 @@ namespace AICompanion.UI
             {
                 var roleAt = json.IndexOf("\"role\"", i, StringComparison.Ordinal);
                 if (roleAt < 0)
-                    return;
-                if (!JsonText.TryReadStringField(json.Substring(roleAt), "role", out var role))
-                    return;
+                {
+                    return IsClosed(json)
+                        ? ChatHistoryReadResult.CompleteRead(count)
+                        : ChatHistoryReadResult.Partial(count, "truncated file");
+                }
+                var roleJson = json.Substring(roleAt);
+                if (!JsonText.TryReadStringField(roleJson, "role", out var role))
+                    return ChatHistoryReadResult.Partial(count,
+                        roleJson.IndexOf('\\') >= 0 ? "role escape" : "role field");
 
                 var textAt = json.IndexOf("\"text\"", roleAt + 6, StringComparison.Ordinal);
                 if (textAt < 0)
-                    return;
-                if (!JsonText.TryReadStringField(json.Substring(textAt), "text", out var text))
-                    return;
+                    return ChatHistoryReadResult.Partial(count, "missing text field");
+                var textJson = json.Substring(textAt);
+                if (!JsonText.TryReadStringField(textJson, "text", out var text))
+                    return ChatHistoryReadResult.Partial(count,
+                        textJson.IndexOf('\\') >= 0 ? "text escape" : "text field");
 
                 var nextRole = json.IndexOf("\"role\"", textAt + 6, StringComparison.Ordinal);
                 var end = nextRole < 0 ? json.Length : nextRole;
@@ -116,6 +176,23 @@ namespace AICompanion.UI
                     count++;
                 i = textAt + 6;
             }
+
+            if (json.IndexOf("\"role\"", i, StringComparison.Ordinal) >= 0)
+                return ChatHistoryReadResult.Partial(count, "line limit");
+            return IsClosed(json)
+                ? ChatHistoryReadResult.CompleteRead(count)
+                : ChatHistoryReadResult.Partial(count, "truncated file");
+        }
+
+        /// <summary>Count entries without keeping their text.</summary>
+        public static int CountEntries(string json)
+        {
+            return ReadInto(json, new ChatConversation()).EntriesRead;
+        }
+
+        static bool IsClosed(string json)
+        {
+            return json != null && json.TrimEnd().EndsWith("]}", StringComparison.Ordinal);
         }
 
         static ChatMemoryLink[] ReadLinks(string json, int start, int end)

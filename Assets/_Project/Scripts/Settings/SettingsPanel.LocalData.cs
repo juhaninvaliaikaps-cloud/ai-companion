@@ -98,6 +98,7 @@ namespace AICompanion.Settings
             var chat = GetComponent<ChatPanel>();
             if (chat != null)
                 chat.ClearTranscript();
+            _historyStore = null;
             _historyRevision = chat != null ? chat.TranscriptRevision : 0;
             _applying = true;
             try

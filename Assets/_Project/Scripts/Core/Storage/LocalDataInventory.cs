@@ -253,7 +253,12 @@ namespace AICompanion.Core
             var name = Normalize(fileName);
             if (name == "chat-history.json")
                 return true;
-            return name.StartsWith("chat-history-", StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.Ordinal);
+            if (name.StartsWith("chat-history-", StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.Ordinal))
+                return true;
+            // JUH-295: encrypted backups made before a shrinking save.
+            return name.StartsWith("chat-history", StringComparison.Ordinal)
+                && name.IndexOf(".json.", StringComparison.Ordinal) > 0
+                && name.EndsWith(".bak", StringComparison.Ordinal);
         }
     }
 }
