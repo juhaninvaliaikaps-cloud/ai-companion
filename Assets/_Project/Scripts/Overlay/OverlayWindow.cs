@@ -49,6 +49,9 @@ namespace AICompanion.Overlay
         bool _resolutionApplied;
         bool _chromeApplied;
         bool _dragging;
+        bool _externalDrag;
+        bool _externalPointer;
+        bool _pointerBlocked;
         bool _yawDrag;
         bool _handDrag;
         bool _handLeading;
@@ -225,6 +228,58 @@ namespace AICompanion.Overlay
         /// <summary>True while the user drags the window. Desktop presence pauses then.</summary>
         public bool IsDragging => _dragging;
 
+        /// <summary>JUH-265: the prototype hand owns the pointer this frame.</summary>
+        public bool ExternalPointerActive => _externalPointer;
+
+        /// <summary>JUH-265: the hand prototype blocks click-through only while it owns the pointer.</summary>
+        public void SetExternalPointerActive(bool active)
+        {
+            _externalPointer = active;
+        }
+
+        /// <summary>JUH-265: prevents click-through while the hand or its gesture needs the pointer.</summary>
+        public void SetPointerBlocked(bool blocked)
+        {
+            _pointerBlocked = blocked;
+            if (blocked && _chrome != null)
+                _chrome.SetClickThrough(false);
+        }
+
+        /// <summary>JUH-265: starts a window drag at the cursor offset captured by the hand press.</summary>
+        public bool BeginExternalDrag()
+        {
+            if (_dragging || _chrome == null)
+                return false;
+            if (!_chrome.TryGetWindowPosition(out var origin) || !_chrome.TryGetScreenCursor(out var cursor))
+                return false;
+            _dragging = true;
+            _externalDrag = true;
+            _externalPointer = true;
+            _drag = new WindowDrag(origin, cursor);
+            return true;
+        }
+
+        /// <summary>JUH-265: moves the window with the cursor, keeping the press-time offset.</summary>
+        public void MoveExternalDrag()
+        {
+            if (!_externalDrag || !_dragging || _chrome == null)
+                return;
+            if (_chrome.TryGetScreenCursor(out var cursor))
+                _chrome.MoveWindow(_drag.PositionFor(cursor), EffectiveTopmost);
+        }
+
+        /// <summary>JUH-265: ends the hand drag and restores the ordinary window/pointer state.</summary>
+        public void EndExternalDrag()
+        {
+            if (!_externalDrag)
+                return;
+            _externalDrag = false;
+            _dragging = false;
+            _externalPointer = false;
+            RememberAnchor();
+        }
+
+
         public void StartCompanion()
         {
             if (_started)
@@ -333,20 +388,20 @@ namespace AICompanion.Overlay
                 }
             }
 
-            if (UpdateHandDrag(leftDown, leftHeld, unityScreen, onSilhouette, overUi))
+            if (!_externalPointer && UpdateHandDrag(leftDown, leftHeld, unityScreen, onSilhouette, overUi))
             {
                 _clickThrough = false;
                 _chrome.SetClickThrough(false);
                 return;
             }
 
-            if (!_dragging && !_yawDrag && WindowDragGate.ShouldStart(leftDown, onSilhouette, overPanel, overOtherUi) && _chrome.TryGetWindowPosition(out var origin) && _chrome.TryGetScreenCursor(out var cursor))
+            if (!_externalPointer && !_dragging && !_yawDrag && WindowDragGate.ShouldStart(leftDown, onSilhouette, overPanel, overOtherUi) && _chrome.TryGetWindowPosition(out var origin) && _chrome.TryGetScreenCursor(out var cursor))
             {
                 _dragging = true;
                 _drag = new WindowDrag(origin, cursor);
             }
 
-            if (_dragging)
+            if (_dragging && !_externalDrag)
             {
                 if (leftHeld && _chrome.TryGetScreenCursor(out screenCursor))
                     _chrome.MoveWindow(_drag.PositionFor(screenCursor), EffectiveTopmost);
@@ -368,7 +423,8 @@ namespace AICompanion.Overlay
                     AdjustZoom(scroll, unityScreen);
             }
 
-            _clickThrough = OverlayClickThroughPolicy.ShouldClickThrough(_clickThroughMode, overUi, onSilhouette, _dragging || _yawDrag);
+            _clickThrough = !_pointerBlocked
+                && OverlayClickThroughPolicy.ShouldClickThrough(_clickThroughMode, overUi, onSilhouette, _dragging || _yawDrag);
             _chrome.SetClickThrough(_clickThrough);
             QueueAlphaSample(inside, outsideSlack, pixel);
 
