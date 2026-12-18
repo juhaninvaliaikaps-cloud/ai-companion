@@ -7,11 +7,17 @@ using UnityEngine.UI;
 
 namespace AICompanion.Overlay
 {
+    public interface ILiveBodyGrab
+    {
+        bool BeginGrab(Vector2 screen);
+        void MoveGrab(Vector2 screen, bool held);
+    }
+
     /// <summary>
     /// Borderless transparent window, topmost toggle, drag, and click-through.
     /// A point is on the avatar only when the framebuffer pixel under the cursor is
     /// opaque. Scroll over that pixel zooms the camera. Ctrl+scroll scales the avatar.
-    /// The window stays at 480×720 until she would be clipped, then the transparent
+    /// The window stays at 480Ã—720 until she would be clipped, then the transparent
     /// window grows. Chat and labels stay at their normal pixel size. Win32 runs only
     /// in the Windows player. In the editor this still clears the camera, limits the
     /// frame rate, frames the avatar, and updates the debug label.
@@ -90,6 +96,8 @@ namespace AICompanion.Overlay
         Vector2Int _pendingSample = new Vector2Int(-1, -1);
         Vector2Int _sampledPixel = new Vector2Int(int.MinValue, int.MinValue);
         Texture2D _pixel;
+        ILiveBodyGrab _liveGrab;
+        bool _grabbing;
         RenderTexture _liveAvatarSurface;
         Rect _liveAvatarRect;
 
@@ -229,8 +237,13 @@ namespace AICompanion.Overlay
         public bool IsDragging => _dragging;
 
         /// <summary>Supplies the drawn 2D rig surface for click-through and body hits.</summary>
-        public void SetLiveAvatarSurface(RenderTexture surface, Rect windowRect)
+        public void SetLiveAvatarSurface(RenderTexture surface, Rect windowRect, ILiveBodyGrab grab = null)
         {
+            if (_liveGrab != grab)
+            {
+                _liveGrab = grab;
+                _grabbing = false;
+            }
             if (_liveAvatarSurface == surface && _liveAvatarRect == windowRect)
                 return;
             _liveAvatarSurface = surface;
@@ -297,8 +310,21 @@ namespace AICompanion.Overlay
 
             // A click can arrive before the first hover sample, especially just after moving
             // the pointer onto the rig. The rig texture can be sampled at the click position.
-            if (rightDown && inside && !overUi && _liveAvatarSurface != null)
+            if ((leftDown || rightDown) && inside && !overUi && _liveAvatarSurface != null)
                 onSilhouette = !IsOverDecoration(unityScreen) && ReadFramebufferAlpha(pixel) >= opaqueAlphaThreshold;
+
+            // Capture a grab before the window drag, including movement outside the silhouette.
+            if (!_grabbing && leftDown && onSilhouette && !overUi && _liveGrab != null)
+                _grabbing = _liveGrab.BeginGrab(unityScreen);
+            if (_grabbing)
+            {
+                _liveGrab.MoveGrab(unityScreen, leftHeld);
+                _grabbing = leftHeld;
+                _clickThrough = false;
+                _chrome.SetClickThrough(false);
+                _hasSample = false;
+                return;
+            }
 
             bool toggle = AvatarRotateMode.ShouldToggle(rightDown, onSilhouette, overUi);
             // JUH-104/JUH-101: with the new UI on, right-click opens the wheel or a body touch

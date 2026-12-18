@@ -54,6 +54,44 @@ namespace AICompanion.Tests.EditMode
             };
         }
 
+        [TestCase(-1)]
+        [TestCase(1)]
+        public void HandDrag_FollowsOutsideCanvasAndReleases(int side)
+        {
+            var grab = new LiveBodyGrab();
+            var rect = new Rect(50, 10, 208, 756);
+            var point = rect.center + new Vector2(side * 75, -15);
+            Assert.IsFalse(grab.Begin(rect, point, true, false));
+            Assert.IsTrue(grab.Begin(rect, point, true, true));
+            Assert.IsFalse(grab.Head);
+            var outside = point + new Vector2(side * 500, 300);
+            grab.Move(outside, true);
+            for (int i = 0; i < 90; i++) grab.Tick(Dt);
+            Assert.AreEqual(side, grab.Side);
+            Assert.Greater(grab.Palm.x, 208f);
+            Assert.Less(grab.Palm.y, 338f);
+            Assert.LessOrEqual(Vector2.Distance(grab.Palm, new Vector2(106, 338)), 454.1f);
+            Assert.IsFalse(float.IsNaN(grab.Elbow.x));
+            grab.Move(outside, false);
+            for (int i = 0; i < 90; i++) grab.Tick(Dt);
+            Assert.AreEqual(0, grab.Side);
+            Assert.IsFalse(grab.Held);
+        }
+
+        [Test]
+        public void OnlyHeadAndHandsCaptureTheWindowDrag()
+        {
+            var grab = new LiveBodyGrab();
+            var rect = new Rect(0, 0, 416, 1512);
+            Assert.IsFalse(grab.Begin(rect, rect.center, true, true));
+            Assert.IsFalse(grab.Begin(rect, new Vector2(200, 980), true, true));
+            Assert.IsFalse(grab.Begin(rect, new Vector2(200, 1360), false, true));
+            Assert.IsTrue(grab.Begin(rect, new Vector2(200, 1360), true, true));
+            Assert.IsTrue(grab.Head);
+            grab.Move(Vector2.zero, false);
+            Assert.IsFalse(grab.Held);
+        }
+
         [Test]
         public void Viseme_IsReadBackFromLipSyncWeights()
         {
@@ -63,7 +101,7 @@ namespace AICompanion.Tests.EditMode
             foreach (var viseme in new[] { MouthViseme.A, MouthViseme.U, MouthViseme.E, MouthViseme.O })
             {
                 var weights = LipSyncMath.Shape(0.8f, viseme, tuning);
-                Assert.AreEqual(viseme, MouthMotion.VisemeFrom(weights), viseme + " → " + weights.A + "/" + weights.U + "/" + weights.E + "/" + weights.O);
+                Assert.AreEqual(viseme, MouthMotion.VisemeFrom(weights), viseme + " â†’ " + weights.A + "/" + weights.U + "/" + weights.E + "/" + weights.O);
             }
 
             Assert.AreEqual(MouthViseme.Rest, MouthMotion.VisemeFrom(LipSyncMath.Shape(0f, MouthViseme.O, tuning)));
@@ -104,7 +142,7 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
-        public void CtrlDrag_TurnsTheHead_ReleaseEasesBack()
+        public void HeadDrag_TurnsTheHead_ReleaseEasesBack()
         {
             var model = new LiveBodyRigModel(11, HeadTurnRig());
             for (var i = 0; i < 60; i++)

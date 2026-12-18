@@ -8,6 +8,10 @@ What shows:
 - the same size and position sliders as before
 - her mouth on Kokoro, the app's local TTS, through the lip-sync weights
 
+Hold the left mouse button on Happi’s head and drag to turn it. Grab either hand the same way to bend the elbow and reach. Release to return to idle. Drag the torso or legs to move the window. The overlay checks the painted pixel before capturing a grab and keeps it until release, even outside her outline.
+
+Hand placement is calibrated to Happi’s frontal 416 × 1512 canvas. Place the 1024 × 1536 JUH-316 hand-study sheet beside the rig as `live-rig.arms.png` for the separate shoulder, forearm and closed grip artwork. Without the sheet the shader reuses the painted arm with an open hand. The sheet is local and is loaded when the rig starts. Reload after adding it. The arm solver adapts the two-link reach in `together/hand.js`. Leading her into a walk is outside this implementation.
+
 The full-body rig animates independently of the desktop pointer. The expression portrait continues to use its own images. The desktop scene has no 3D avatar or placeholder. The clip classes and their EditMode tests remain in the project.
 
 The sections below describe the previous clip folder. They are not what the screen plays now.
@@ -24,14 +28,14 @@ The sections below describe the previous clip folder. They are not what the scre
 | Outline that slips (mask clipping) | Jussi, Windows build of e4e5657, 2026-11-12, with the reliable sync log. **Pairs drift:** walk runs 80.0%, 82.1%, 94.7% in step, with 14.8% to 17.2% of frames one frame off and 2.8% to 3.1% more than one; one idle run 89.2% in step, other idle runs 99.6 to 100%; walk-stop and the reactions 100%. **Packed: one decoder, so no drift is possible.** Every run was counted, with at most 1 frame skipped. The speed nudge did not keep the walk pair in step. Use the packed clips |
 | A walk cue from the chat model in 2D mode | Automated test from the reply text to the walk clip. **Not seen working in a player:** the local model wrote no cue tag (see the next row). |
 | Reaction clips `happy`, `concerned`, `turn360` | Jussi, Windows build of e4e5657: played once and returned to the idle (sync log). |
-| Reaction clips `embarrassed`, `flustered`, `pout`, `wink_dance`, and `turn_around_back` → `back_idle`; `idle_breeze` variations | Jussi, Windows build of 1d5d498, 2026-11-12, packed clips: all 13 clips play, `decoders=1`, at most 1 frame skipped; every test button works; variations play on their own. |
+| Reaction clips `embarrassed`, `flustered`, `pout`, `wink_dance`, and `turn_around_back` â†’ `back_idle`; `idle_breeze` variations | Jussi, Windows build of 1d5d498, 2026-11-12, packed clips: all 13 clips play, `decoders=1`, at most 1 frame skipped; every test button works; variations play on their own. |
 | AI-triggered reactions | **Not working in the player on 1d5d498:** every reply logged `Cue emotion: (none)` and `AnimationDirector: no cue -> neutral`; the local model (Rocinante-X-12B) wrote no cue tag. Changed after that: the tag goes first, a reminder on each turn, a more tolerant parser, the `reaction` attribute, the reaction list in the prompt, the raw tag in `Player.log`, and a short wait for a busy avatar. Automated tests only. **Not run in a player.** |
 | Clip sound | Automated tests of the rules and the manifest field. The audio tool's ffmpeg commands were run on the six voice clips (video stream bit-identical, all frames kept). **Not heard in a player.** |
 | Movement speed against the feet, 10 minute run | **Not run in a player.** Use the [Windows checklist](#windows-checklist) |
 
 ## Turn it on and off
 
-Settings (**F12**) → **Avatar**:
+Settings (**F12**) â†’ **Avatar**:
 
 - The body is the live rig. There is no 3D model mode. The sample humanoid is on the tag `archive-3d-avatar`.
 - **Avatar: 2D video** in older settings is the same screen. A saved `"avatarMode": "3d"` is ignored.
@@ -102,7 +106,7 @@ Put a file named `video-avatar.json` in the clip folder to list the clips yourse
 | `moveStart`, `moveEnd` | Walk and walk-stop. Seconds into the clip between which her feet carry her. The window stands still outside it. `moveEnd` 0 means the end of the clip. | `0`, clip end |
 | `moveRamp` | Seconds to reach full speed after `moveStart` and to lose it before `moveEnd`. | `0.25` |
 | `hold` | A pose that follows a reaction. Seconds she holds it before facing front again, at a loop point. `-1` holds it until another reaction or the `dress` cue. | `12` |
-| `after` | On a reaction: the name of a looping reaction clip played after it as a held pose, for example `"turn_around_back"` → `"back_idle"`. On the walk-stop: `idle` if the clip ends facing front in the idle pose, so the default idle may follow. Leave it out to hold the last frame. | hold |
+| `after` | On a reaction: the name of a looping reaction clip played after it as a held pose, for example `"turn_around_back"` â†’ `"back_idle"`. On the walk-stop: `idle` if the clip ends facing front in the idle pose, so the default idle may follow. Leave it out to hold the last frame. | hold |
 | `sound` | `true` plays the clip's own sound track, with **Play clip sounds** on. See [Sound](#sound). | `false` |
 | `adult` | `true` keeps this reaction out of the prompt and reaction lookup unless the 18+ gate (Private mode + Intimate expressions + `portraits-adult`) is open. | `false` |
 | `weight` | Idle variation only. How often it is picked against the others. | `1` |
@@ -160,7 +164,7 @@ Copy-Item "$repo\tools\video-avatar\leia-keyed.video-avatar.json" (Join-Path $ds
 Get-ChildItem $dst | Select-Object Name, Length
 ```
 
-Then, in the app: **F12** → **Avatar** → **Avatar: 2D video**, set **Video folder** to the path printed by `$dst`, and press **Reload video**.
+Then, in the app: **F12** â†’ **Avatar** â†’ **Avatar: 2D video**, set **Video folder** to the path printed by `$dst`, and press **Reload video**.
 
 Expected files in the folder: a `.sbs.mp4` for each name in `$clips`, and `video-avatar.json`. Copying again over an earlier folder replaces its `video-avatar.json` with the new one, which is what adds new clips.
 
@@ -177,7 +181,7 @@ Copy-Item "$repo\tools\video-avatar\leia-keyed-pairs.video-avatar.json" (Join-Pa
 
 ## What the delivered clips are, measured
 
-Measured from the files in `keyd\` on 2026-11-11. All four are 768×1344, 24 fps, 124 frames, 5.17 s, H.264, no audio, and each mask matches its picture in size, rate and length.
+Measured from the files in `keyd\` on 2026-11-11. All four are 768Ã—1344, 24 fps, 124 frames, 5.17 s, H.264, no audio, and each mask matches its picture in size, rate and length.
 
 | Clip | What it shows | Jump from last frame to first, against a normal frame step |
 | --- | --- | --- |
@@ -192,10 +196,10 @@ Clip-to-clip changes:
 
 | Change | Jump | Reading |
 | --- | --- | --- |
-| `idle` last → `idle_breeze` first, and back | 1.58 | the same hitch as the idle's own loop |
-| `walk` last → `walk_stop` first | 1.67 | fine: both are the side-on standing pose |
-| `walk_stop` last → `idle` first | 1.67 | the same hitch as the idle's own loop |
-| `idle` → `walk` first | 11.9 | **a hard cut from front to side.** There is no keyed turn clip. |
+| `idle` last â†’ `idle_breeze` first, and back | 1.58 | the same hitch as the idle's own loop |
+| `walk` last â†’ `walk_stop` first | 1.67 | fine: both are the side-on standing pose |
+| `walk_stop` last â†’ `idle` first | 1.67 | the same hitch as the idle's own loop |
+| `idle` â†’ `walk` first | 11.9 | **a hard cut from front to side.** There is no keyed turn clip. |
 
 Consequences:
 
@@ -214,7 +218,7 @@ A walk toward the screen edge she stands at ends at once. A walk away from it st
 
 A reaction is a play-once clip with the role `reaction`. Without a manifest, any clip whose name is not an idle, a walk or a stop is a reaction.
 
-- **Asked for by the reply.** The cue tag can name a reaction: `<animation emotion="sad" reaction="pout" />`. While the 2D avatar plays, the system prompt lists the reactions in the loaded folder, so a new clip is offered as soon as it is in the folder and the manifest. The list leaves out a pose held after another reaction (`back_idle`) and walk turns (`walk_pivot180`). A model that writes the reaction as the emotion (`emotion="pout"`) gets it too, when that word is a listed reaction. So does one that writes it as the gesture (`gesture="pout"`, `gesture="wink_dance"`), which is what Rocinante-X-12B did in the 2026-11-12 player test: before this, only its walk played. A word that is the start of exactly one listed name counts as that name (`turn_around` → `turn_around_back`, `wink` → `wink_dance`). `walk` and `stop` are never reactions.
+- **Asked for by the reply.** The cue tag can name a reaction: `<animation emotion="sad" reaction="pout" />`. While the 2D avatar plays, the system prompt lists the reactions in the loaded folder, so a new clip is offered as soon as it is in the folder and the manifest. The list leaves out a pose held after another reaction (`back_idle`) and walk turns (`walk_pivot180`). A model that writes the reaction as the emotion (`emotion="pout"`) gets it too, when that word is a listed reaction. So does one that writes it as the gesture (`gesture="pout"`, `gesture="wink_dance"`), which is what Rocinante-X-12B did in the 2026-11-12 player test: before this, only its walk played. A word that is the start of exactly one listed name counts as that name (`turn_around` â†’ `turn_around_back`, `wink` â†’ `wink_dance`). `walk` and `stop` are never reactions.
 - **From an emotion.** When the avatar's emotion changes to one that has a clip of the same name: `happy`, `sad`, `surprised`, `thinking`, `embarrassed`, `shy`, `flustered`, `concerned`. The emotion is the one the 3D face already uses. The same emotion twice in a row plays once. A reaction the reply named always wins over one from an emotion change.
 - **Test buttons.** The Avatar tab has a **Test** button for each delivered reaction.
 - **From where.** It starts from the default idle. Asked for while she walks, stops, holds a pose, or plays a variation or another reaction, it waits up to 5 seconds and plays when she is back on the default idle. A newer request replaces a waiting one. After 5 seconds it is dropped.
@@ -222,7 +226,7 @@ A reaction is a play-once clip with the role `reaction`. Without a manifest, any
 - **How.** The clip is loaded when it is asked for, starts as soon as it has a picture, without waiting for the idle's loop point, and is unloaded after. A walk interrupts it.
 - **The delivered clips, measured.** `happy`, `concerned` and `turn360` are 124 frames at 24 fps, start in the idle's first pose and end close to it. The cut from any idle frame into them is 0.6 to 2.6 on the scale where a normal idle frame step is 0.14 and the idle's own loop jump is 1.6. So expect a small jump at the start and at the end, about as large as the idle's loop jump. **Not seen in a player.**
 - **New on 2026-11-12, measured on the packed files.** `embarrassed`, `flustered`, `pout` (124 frames) and `wink_dance` (243 frames, 10 s; she turns around mid-dance) start and end close to the idle pose. The jump into them and back is 0.4 to 2.3 on the same scale, about the idle's own loop jump.
-- **A held pose after a reaction: `turn_around_back` → `back_idle`.** `turn_around_back` (158 frames) starts in the idle pose and ends with her back turned, looking over her shoulder. `back_idle` loops that pose: its start matches the turn's end (0.78) and it loops almost cleanly (0.42). The manifest plays the turn, then holds `back_idle` for `hold` seconds (12), then she faces front at a loop point. **There is no clip that turns her back to the front, so facing front is a hard cut** (11 on the same scale, like the cut from the idle into the walk). A walk, the Up arrow or **Test: back to the front idle** ends the pose at once, also with that cut. Without a manifest `turn_around_back` returns straight to the idle, with the same cut, and `back_idle` is a plain reaction. A keyed turn-to-front clip would remove the cut.
+- **A held pose after a reaction: `turn_around_back` â†’ `back_idle`.** `turn_around_back` (158 frames) starts in the idle pose and ends with her back turned, looking over her shoulder. `back_idle` loops that pose: its start matches the turn's end (0.78) and it loops almost cleanly (0.42). The manifest plays the turn, then holds `back_idle` for `hold` seconds (12), then she faces front at a loop point. **There is no clip that turns her back to the front, so facing front is a hard cut** (11 on the same scale, like the cut from the idle into the walk). A walk, the Up arrow or **Test: back to the front idle** ends the pose at once, also with that cut. Without a manifest `turn_around_back` returns straight to the idle, with the same cut, and `back_idle` is a plain reaction. A keyed turn-to-front clip would remove the cut.
 - **Not used yet: `walk_pivot180`.** It starts in the walk's first pose facing left and ends in the mirrored walk pose facing right: a change of direction during a walk. Using it needs the window to hold its direction until the pivot ends, which is not built. Today a change of direction flips the walk clip at once. By file name it is registered as a reaction, so it is not mistaken for a second walk loop.
 - There is no emotion detection from the reply's words and no lasting mood state (that is JUH-103). If the chat model writes no `<animation>` tag, no reaction plays, as with walking.
 
@@ -232,7 +236,7 @@ Walking uses the existing desktop presence. The animation director's walk cues, 
 
 - **Start.** The walk clip starts at once and interrupts an idle or a variation.
 - **Direction.** The clip faces left. Walking right draws it mirrored.
-- **Speed.** While a walk clip is loaded, the presence moves at `speed × height of the clip on screen`, so she covers the same ground per step at any size. The speed follows the clip: zero before `moveStart`, full in between, zero after `moveEnd`. Without a walk clip the window moves at the 3D speed and the idle slides with it, as before.
+- **Speed.** While a walk clip is loaded, the presence moves at `speed Ã— height of the clip on screen`, so she covers the same ground per step at any size. The speed follows the clip: zero before `moveStart`, full in between, zero after `moveEnd`. Without a walk clip the window moves at the 3D speed and the idle slides with it, as before.
 - **Stop.** The presence keeps walking until the walk loop reaches its loop point, then through the steps of the walk-stop (`moveEnd`), and then stands. The walk-stop plays once.
 - **After the stop.** A side idle if the folder has one. Otherwise the walk-stop's last frame is held, unless the manifest says `"after": "idle"`.
 - **A new walk during the stop** cancels the stop in the presence and the walk clip starts again. The presence is the only thing that moves the window, so there is one direction at a time.
@@ -286,7 +290,7 @@ Only the clip on screen sounds. A clip with sound logs `VideoAvatar: clip sound 
 
 ### The packed clips have no sound: adding it
 
-Keying wrote the `.sbs.mp4` files without an audio track (checked with ffprobe: video only, all 14). The original Comfy clips have one: stereo AAC, 32 kHz, the same length as the video. The six "voice" sources have real sound (mean −19 to −28 dB): `embarrassed`, `flustered`, `pout`, `wink_dance`, `turn_around_back`, `back_idle`. The other sources are silent (−91 dB), except `walk`, which has a loud track of unknown content, left off.
+Keying wrote the `.sbs.mp4` files without an audio track (checked with ffprobe: video only, all 14). The original Comfy clips have one: stereo AAC, 32 kHz, the same length as the video. The six "voice" sources have real sound (mean âˆ’19 to âˆ’28 dB): `embarrassed`, `flustered`, `pout`, `wink_dance`, `turn_around_back`, `back_idle`. The other sources are silent (âˆ’91 dB), except `walk`, which has a loud track of unknown content, left off.
 
 `tools/video-avatar/add-clip-audio.ps1` finds each clip's source through its `NAME.key.json` and writes a new `NAME.sbs.mp4` with the packed video copied unchanged and the source's audio track added. It needs ffmpeg on PATH (`winget install ffmpeg`). Nothing in `keyd` or the source folders is changed, and it refuses to write into `keyd`.
 
@@ -308,8 +312,8 @@ On the Avatar tab, in 2D video mode:
 | Control | Range | Meaning |
 | --- | --- | --- |
 | Video size | 20% to 100% | 100% is the largest size at which the default idle fits inside the window with its own aspect ratio. No clip is ever stretched. |
-| Video left or right | −50% to 50% | Sideways shift as a share of the window width. |
-| Video up or down | −30% to 30% | Vertical shift as a share of the window height. |
+| Video left or right | âˆ’50% to 50% | Sideways shift as a share of the window width. |
+| Video up or down | âˆ’30% to 30% | Vertical shift as a share of the window height. |
 | Reset video size and position | | Back to 100%, centred, on the bottom edge. |
 
 These apply to every clip. The default idle decides how large the character is. Every other clip is drawn at the same height times its own `scale`, with its own aspect ratio, centred on the same point, then moved by its own `offsetX` and `offsetY`. That is how clips with different framing keep one character size and one ground line.
@@ -337,7 +341,7 @@ To make her larger than the window allows, raise **Size** on the Overlay tab.
 - An AI walk cue of a few seconds lasts longer in 2D mode, because the stop waits for the walk loop and the walk-stop.
 - **Walks and reactions need the chat model to write the cue tag.** The path from a reply's tag to the walk clip or a reaction is the same for every model and has tests. In the player logs from 2026-11-11 and 2026-11-12 the local model (Rocinante-X-12B) wrote no tag in any reply. It wrote roleplay narration (*her cheeks flush*) instead. Three things worked against it: the tag was asked for at the end of the reply, after the narration; the chat history the model sees never shows a tag, because tags are taken out of the transcript on purpose (so it does not copy the last emotion); and a tag without the closing slash, with unquoted values, or with an unknown emotion word was thrown away. Now the instruction asks for the tag first, each request adds a one-line reminder to the newest user message (the model sees it, the transcript and memory do not), and the parser reads those sloppy forms. Whether this model follows it is **not yet seen in a player**. `Cue tag:` lines in Player.log show what arrives.
 - At a screen edge the walk-stop plays its steps on the spot.
-- Rotate, zoom and Ctrl+scroll still act on the hidden 3D model.
+- The live body has no 3D turntable.
 - While she only stands, the overlay drops to 15 fps after a few seconds without the pointer, and the idle is shown at that rate. Variations, walking and clip changes run at the full rate.
 
 ## Build and test in PowerShell

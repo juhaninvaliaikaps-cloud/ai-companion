@@ -23,7 +23,7 @@ namespace AICompanion.Settings
     /// <summary>
     /// JUH-320: the live 2D rig on the full-body screen, without Unity objects. Owns the
     /// motion system (<see cref="RigMotionSystem"/>), the rig's parameter map and an optional
-    /// Ctrl+drag head turn. <see cref="LiveBodyRigView"/> feeds it one frame at a time and copies
+    /// direct head turn. <see cref="LiveBodyRigView"/> feeds it one frame at a time and copies
     /// <see cref="Values"/> into the renderer. Nothing here allocates after construction.
     /// </summary>
     public sealed class LiveBodyRigModel
@@ -69,7 +69,7 @@ namespace AICompanion.Settings
 
         public bool Turning => _turn.IsTurning;
 
-        /// <summary>The button went down on her body with Ctrl held. A plain drag still moves the window.</summary>
+        /// <summary>The left button went down on her head.</summary>
         public void BeginTurn(float pointerX, float pointerY)
         {
             _turn = default;
