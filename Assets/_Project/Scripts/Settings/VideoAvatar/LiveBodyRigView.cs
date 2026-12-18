@@ -179,6 +179,8 @@ namespace AICompanion.Settings
                 {
                     _folder = folder;
                     ReleaseRig();
+                    if (_video != null)
+                        _video.ClearLiveBody();
                     _failed = false;
                     _readBlocked = false;
                 }
