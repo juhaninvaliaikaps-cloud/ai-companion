@@ -10,7 +10,19 @@ What shows:
 
 Hold the left mouse button on Happi’s head and drag to turn it. Grab either hand the same way to bend the elbow and reach. Release to return to idle. Drag the torso or legs to move the window. The overlay checks the painted pixel before capturing a grab and keeps it until release, even outside her outline.
 
-Hand placement is calibrated to Happi’s frontal 416 × 1512 canvas. Place the 1024 × 1536 JUH-316 hand-study sheet beside the rig as `live-rig.arms.png` for the separate shoulder, forearm and closed grip artwork. Without the sheet the shader reuses the painted arm with an open hand. The sheet is local and is loaded when the rig starts. Reload after adding it. The arm solver adapts the two-link reach in `together/hand.js`. Leading her into a walk is outside this implementation.
+Hand placement is calibrated to Happi’s frontal 416 × 1512 canvas. Place the 1024 × 1536 JUH-316 hand-study sheet beside the rig as `live-rig.arms.png` for the separate shoulder, forearm and closed grip artwork. Without the sheet the shader reuses the painted arm with an open hand. The sheet is local and is loaded when the rig starts. Reload after adding it. The arm solver adapts the two-link reach in `together/hand.js`. With the JUH-326 desktop walk installed, the local preview takes over during a grab and through the closing step.
+
+### Hand-led walk on Windows
+
+Pull a hand sideways. The first 73 drawing units of outward travel are a reach. Beyond 170 units from her centre, she pivots to profile and starts stepping. Keep pulling to lead her across the desktop. Bring the held hand near her centre or release to close the stride. Pull across her body to finish the current step, pivot and lead the other way. The original controller also accepts a head drag. The window follows foot travel and keeps her body in the work area.
+
+The Windows player needs the local **neck-turn/Happi-Body.html** from JUH-316, the original frontal rig, and Node.js installed in Program Files (tested with Node 22). After building, run this from the checkout with your player folder and the original local study path.
+
+```powershell
+./tools/hand-walk/install.ps1 -Player E:/qa/juh326/windows-player -Study E:/qa/juh316/neck-turn/Happi-Body.html
+```
+
+The installer verifies the approved file and installs the pinned MIT canvas dependency next to the executable. Installation requires npm registry access. No artwork is checked in. The helper loads only the matching study, omits its web UI and receives only grab coordinates, part and timing over local pipes. It draws transparent frames using the original 120 Hz solver, with hair rows grouped in four-pixel strips. Render rate depends on CPU speed. During the grab her face comes from the preview, so lip sync and custom rig appearance resume on returning to the live rig. The expression portrait stays separate. Without this optional local installation the player supports frontal grabs only. Reinstall after replacing the build folder.
 
 The full-body rig animates independently of the desktop pointer. The expression portrait continues to use its own images. The desktop scene has no 3D avatar or placeholder. The clip classes and their EditMode tests remain in the project.
 
@@ -181,7 +193,7 @@ Copy-Item "$repo\tools\video-avatar\leia-keyed-pairs.video-avatar.json" (Join-Pa
 
 ## What the delivered clips are, measured
 
-Measured from the files in `keyd\` on 2026-11-11. All four are 768Ã—1344, 24 fps, 124 frames, 5.17 s, H.264, no audio, and each mask matches its picture in size, rate and length.
+Measured from the files in `keyd\` on 2026-11-11. All four are 768×1344, 24 fps, 124 frames, 5.17 s, H.264, no audio, and each mask matches its picture in size, rate and length.
 
 | Clip | What it shows | Jump from last frame to first, against a normal frame step |
 | --- | --- | --- |
@@ -236,7 +248,7 @@ Walking uses the existing desktop presence. The animation director's walk cues, 
 
 - **Start.** The walk clip starts at once and interrupts an idle or a variation.
 - **Direction.** The clip faces left. Walking right draws it mirrored.
-- **Speed.** While a walk clip is loaded, the presence moves at `speed Ã— height of the clip on screen`, so she covers the same ground per step at any size. The speed follows the clip: zero before `moveStart`, full in between, zero after `moveEnd`. Without a walk clip the window moves at the 3D speed and the idle slides with it, as before.
+- **Speed.** While a walk clip is loaded, the presence moves at `speed × height of the clip on screen`, so she covers the same ground per step at any size. The speed follows the clip: zero before `moveStart`, full in between, zero after `moveEnd`. Without a walk clip the window moves at the 3D speed and the idle slides with it, as before.
 - **Stop.** The presence keeps walking until the walk loop reaches its loop point, then through the steps of the walk-stop (`moveEnd`), and then stands. The walk-stop plays once.
 - **After the stop.** A side idle if the folder has one. Otherwise the walk-stop's last frame is held, unless the manifest says `"after": "idle"`.
 - **A new walk during the stop** cancels the stop in the presence and the walk clip starts again. The presence is the only thing that moves the window, so there is one direction at a time.

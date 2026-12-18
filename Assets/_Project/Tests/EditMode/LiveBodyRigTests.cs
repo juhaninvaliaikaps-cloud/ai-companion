@@ -56,6 +56,42 @@ namespace AICompanion.Tests.EditMode
 
         [TestCase(-1)]
         [TestCase(1)]
+        public void HandWalk_PreservesGripAndTracksRelativeToMovingWindow(int side)
+        {
+            var walk = new HandWalk();
+            var body = new Rect(300, 10, 198, 687);
+            var grip = new Vector2(97 * side, 473);
+            var mouse = new Vector2(399 + side * 73, 350);
+            walk.Start(body, mouse, side, grip);
+            Assert.AreEqual(grip, walk.Goal);
+            walk.Move(body, mouse + new Vector2(side * 150, 75), true);
+            Assert.AreEqual(297 * side, walk.Goal.x, .01f);
+            Assert.AreEqual(97 * side, walk.LimitedX(body, side > 0 ? 500 : -300, 0, 1000));
+            Assert.AreEqual(373, walk.Goal.y, .01f);
+            walk.Move(body, mouse + new Vector2(side * 30, 75), true);
+            Assert.AreEqual(137 * side, walk.Goal.x, .01f);
+            walk.Move(body, mouse, false);
+            Assert.AreEqual(0, walk.Part);
+            Assert.AreEqual(body.center.x, HandWalk.Stage(body).center.x);
+            Assert.AreEqual(720f, HandWalk.Stage(body).height);
+        }
+
+        [Test]
+        public void HandWalk_UsesMovingHandsAndKeepsBodyInsideWorkArea()
+        {
+            var front = new Vector2(200, 300);
+            var back = new Vector2(-60, 400);
+            Assert.AreEqual(-1, HandWalk.Hit(front, front, back, -1));
+            Assert.AreEqual(1, HandWalk.Hit(back, front, back, -1));
+            Assert.AreEqual(0, HandWalk.Hit(new Vector2(0, 300), front, back, -1));
+            var body = new Rect(300, 10, 200, 720);
+            Assert.AreEqual(20, HandWalk.Travel(238, .75f, body, 480, 0, 1000));
+            Assert.AreEqual(-10, HandWalk.Travel(-238, .75f, body, -290, 0, 1000));
+            Assert.AreEqual(-90, HandWalk.Travel(-120, .75f, body, 0, 0, 1000));
+        }
+
+        [TestCase(-1)]
+        [TestCase(1)]
         public void HandDrag_FollowsOutsideCanvasAndReleases(int side)
         {
             var grab = new LiveBodyGrab();
@@ -101,7 +137,7 @@ namespace AICompanion.Tests.EditMode
             foreach (var viseme in new[] { MouthViseme.A, MouthViseme.U, MouthViseme.E, MouthViseme.O })
             {
                 var weights = LipSyncMath.Shape(0.8f, viseme, tuning);
-                Assert.AreEqual(viseme, MouthMotion.VisemeFrom(weights), viseme + " â†’ " + weights.A + "/" + weights.U + "/" + weights.E + "/" + weights.O);
+                Assert.AreEqual(viseme, MouthMotion.VisemeFrom(weights), viseme + " -> " + weights.A + "/" + weights.U + "/" + weights.E + "/" + weights.O);
             }
 
             Assert.AreEqual(MouthViseme.Rest, MouthMotion.VisemeFrom(LipSyncMath.Shape(0f, MouthViseme.O, tuning)));
