@@ -359,6 +359,8 @@ namespace AICompanion.Settings
 
             if (!_image.enabled)
                 _image.enabled = true;
+            if (_window != null)
+                _window.SetLiveAvatarSurface(_avatar.Output as RenderTexture, _placed);
             EnsureCamera();
             Showing = true;
             if (_presence != null)
@@ -418,6 +420,8 @@ namespace AICompanion.Settings
 
         void ReleaseRig()
         {
+            if (_window != null)
+                _window.SetLiveAvatarSurface(null, default);
             _model = null;
             _avatar = null;
             if (_rigObject != null)

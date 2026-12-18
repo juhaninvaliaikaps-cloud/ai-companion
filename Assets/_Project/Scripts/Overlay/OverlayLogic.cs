@@ -252,6 +252,20 @@ namespace AICompanion.Overlay
 
     public static class OverlayPointerMath
     {
+        /// <summary>Maps a window pixel to the matching pixel in a bottom-left anchored rig texture.</summary>
+        public static bool TrySurfacePixel(Rect surface, Vector2Int windowPixel, int width, int height, out Vector2Int pixel)
+        {
+            pixel = default;
+            if (width <= 0 || height <= 0 || surface.width <= 0f || surface.height <= 0f
+                || !surface.Contains((Vector2)windowPixel))
+                return false;
+
+            var x = (windowPixel.x - surface.xMin) / surface.width;
+            var y = (windowPixel.y - surface.yMin) / surface.height;
+            pixel = new Vector2Int(Mathf.Min((int)(x * width), width - 1), Mathf.Min((int)(y * height), height - 1));
+            return true;
+        }
+
         public static Vector2 ToUnityScreen(int clientX, int clientY, int clientWidth, int clientHeight, int unityWidth, int unityHeight)
         {
             if (clientWidth <= 0 || clientHeight <= 0 || unityWidth <= 0 || unityHeight <= 0)

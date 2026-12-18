@@ -90,6 +90,9 @@ namespace AICompanion.Overlay
         Vector2Int _pendingSample = new Vector2Int(-1, -1);
         Vector2Int _sampledPixel = new Vector2Int(int.MinValue, int.MinValue);
         Texture2D _pixel;
+        RenderTexture _liveAvatarSurface;
+        Rect _liveAvatarRect;
+
         WaitForEndOfFrame _endOfFrame;
         MaterialPropertyBlock _tintBlock;
         PointerEventData _pointer;
@@ -224,6 +227,17 @@ namespace AICompanion.Overlay
 
         /// <summary>True while the user drags the window. Desktop presence pauses then.</summary>
         public bool IsDragging => _dragging;
+
+        /// <summary>Supplies the drawn 2D rig surface for click-through and body hits.</summary>
+        public void SetLiveAvatarSurface(RenderTexture surface, Rect windowRect)
+        {
+            if (_liveAvatarSurface == surface && _liveAvatarRect == windowRect)
+                return;
+            _liveAvatarSurface = surface;
+            _liveAvatarRect = windowRect;
+            _hasSample = false;
+            _onSilhouette = false;
+        }
 
         public void StartCompanion()
         {
@@ -1102,13 +1116,24 @@ namespace AICompanion.Overlay
 
         float ReadFramebufferAlpha(Vector2Int pixel)
         {
+            var surface = _liveAvatarSurface;
+            if (surface != null && !OverlayPointerMath.TrySurfacePixel(_liveAvatarRect, pixel,
+                surface.width, surface.height, out pixel))
+                return 0f;
+
             if (_pixel == null)
                 _pixel = new Texture2D(1, 1, TextureFormat.RGBA32, false);
 
             var previous = RenderTexture.active;
-            RenderTexture.active = null;
-            _pixel.ReadPixels(new Rect(pixel.x, pixel.y, 1f, 1f), 0, 0, false);
-            RenderTexture.active = previous;
+            try
+            {
+                RenderTexture.active = surface;
+                _pixel.ReadPixels(new Rect(pixel.x, pixel.y, 1f, 1f), 0, 0, false);
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+            }
 
             var data = _pixel.GetRawTextureData<Color32>();
             return data.Length > 0 ? data[0].a / 255f : 0f;
