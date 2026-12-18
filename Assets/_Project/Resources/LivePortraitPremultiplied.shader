@@ -111,8 +111,10 @@ Shader "Happi/UI Premultiplied"
                 float down = max(1, length(palm - elbow));
                 float wrist = max(1, down - min(48, down * .4));
                 // Remove only the hanging arm. Keep the shoulder seam and the hip contour.
-                float edge = 86 - 7 * smoothstep(478, 555, p.y) + 52 * smoothstep(530, 710, p.y);
-                edge += 2 * smoothstep(710, 790, p.y) - 22 * smoothstep(772, 844, p.y);
+                float edge = 82 - 5 * smoothstep(464, 528, p.y);
+                edge += 25 * saturate((p.y - 540) / 80);
+                edge += 29 * saturate((p.y - 620) / 90);
+                edge -= 3 * smoothstep(734, 762, p.y) + 15 * smoothstep(769, 845, p.y);
                 float cut = smoothstep(342, 397, p.y) * (1 - step(852, p.y)) * smoothstep(edge-1, edge+1, p.x);
                 float4 arm;
                 if (_ArmState.z > .5)
@@ -138,7 +140,7 @@ Shader "Happi/UI Premultiplied"
                     if (abs(b.x) < 26 && b.y > -10 && fore.y < 850 && fore.x > 86 + 42 * t)
                         arm = overLayer(lower, arm);
                 }
-                return lerp(body, overLayer(arm, body * (1 - cut)), smoothstep(0,.65,_ArmState.y));
+                return lerp(body, overLayer(arm, body * (1 - cut)), smoothstep(0,.22,_ArmState.y));
             }
 
             fixed4 frag(v2f i) : SV_Target
