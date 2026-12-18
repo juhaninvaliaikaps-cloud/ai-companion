@@ -28,16 +28,11 @@ namespace AICompanion.Settings
     /// </summary>
     public sealed class LiveBodyRigModel
     {
-        const float ReactionSeconds = 0.9f;
-        internal static readonly string[] Reactions = { "happy", "concerned", "surprised" };
-
         readonly RigMotionSystem _motion;
         readonly RigParameterMap _map;
         readonly float[] _values;
         readonly int[] _bound;
         DragTurnGesture _turn;
-        float _reactionPitch;
-        float _reactionRemaining;
 
         public LiveBodyRigModel(int seed, IList<RigParameterInfo> rigParameters)
         {
@@ -73,36 +68,6 @@ namespace AICompanion.Settings
         public int BoundIndex(int n) => _bound[n];
 
         public bool Turning => _turn.IsTurning;
-        public bool SupportsHeadReaction => _map.IsBound(RigParam.AngleY);
-
-        public bool TryReact(string name)
-        {
-            if (!SupportsHeadReaction || _turn.IsTurning)
-                return false;
-
-            switch (AnimationCueParser.SanitizeGesture(name))
-            {
-                case "happy":
-                case "pat_head":
-                case "stroke_hair":
-                    _reactionPitch = -9f;
-                    break;
-                case "concerned":
-                case "touch_shoulder":
-                    _reactionPitch = -5f;
-                    break;
-                case "surprised":
-                case "cup_cheek":
-                case "touch_face":
-                    _reactionPitch = 9f;
-                    break;
-                default:
-                    return false;
-            }
-
-            _reactionRemaining = ReactionSeconds;
-            return true;
-        }
 
         /// <summary>The button went down on her body with Ctrl held. A plain drag still moves the window.</summary>
         public void BeginTurn(float pointerX, float pointerY)
@@ -122,18 +87,6 @@ namespace AICompanion.Settings
                 Excitement = frame.Excitement
             };
             input.SetDrag(_turn);
-            if (_reactionRemaining > 0f)
-            {
-                _reactionRemaining = Mathf.Max(0f, _reactionRemaining - deltaTime);
-                if (!input.TurnDragActive && _reactionRemaining > 0f)
-                {
-                    // Send the gesture through the existing head spring and the rig's range map.
-                    var weight = Mathf.Min(Mathf.Clamp01((ReactionSeconds - _reactionRemaining) / 0.15f),
-                        Mathf.Clamp01(_reactionRemaining / 0.35f));
-                    input.TurnDragActive = true;
-                    input.TurnDragY = _reactionPitch * weight / RigMotionSystem.DragPitchPerPixel;
-                }
-            }
             input.SetMouth(frame.Mouth, frame.MaxJawOpen);
             _map.Apply(_motion.Update(input, deltaTime), _values);
         }

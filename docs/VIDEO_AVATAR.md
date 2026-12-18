@@ -10,8 +10,6 @@ What shows:
 
 The full-body rig animates independently of the desktop pointer. The expression portrait continues to use its own images. The desktop scene has no 3D avatar or placeholder. The clip classes and their EditMode tests remain in the project.
 
-On a rig with head pitch, head pats, hair strokes, face touches, and shoulder touches can move the head. The rig also accepts `happy`, `concerned`, and `surprised` reaction cues, which can be tried under **Developer → Live 2D rig tests**. Those reactions use the head controls. Actions that need separate hand, limb, or pose animation require authored motion for the rig.
-
 The sections below describe the previous clip folder. They are not what the screen plays now.
 
 ## What is verified and what is not

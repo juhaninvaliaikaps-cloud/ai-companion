@@ -207,30 +207,6 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
-        public void SupportedInteractionMovesTheHeadAndReturnsToIdle()
-        {
-            var model = new LiveBodyRigModel(7, HeadTurnRig());
-            Assert.IsFalse(model.TryReact("hold_hand"));
-            Assert.IsTrue(model.TryReact("pat_head"));
-            var pitchIndex = Index("ParamAngleY");
-            var lowestPitch = 0f;
-            for (var i = 0; i < 50; i++)
-            {
-                model.Tick(Still(), Dt);
-                lowestPitch = Mathf.Min(lowestPitch, model.Values[pitchIndex]);
-            }
-            Assert.Less(lowestPitch, -4f);
-            for (var i = 0; i < 150; i++)
-                model.Tick(Still(), Dt);
-            Assert.AreEqual(0f, model.Motion.HeadTarget.Pitch);
-            Assert.That(model.Values[pitchIndex], Is.InRange(-1f, 1f));
-
-            var limited = HeadTurnRig();
-            limited.RemoveAt(pitchIndex);
-            Assert.IsFalse(new LiveBodyRigModel(7, limited).TryReact("pat_head"));
-        }
-
-        [Test]
         public void Mouth_OpensWithHerVoice_AndClosesInSilence()
         {
             var model = new LiveBodyRigModel(5, HeadTurnRig());

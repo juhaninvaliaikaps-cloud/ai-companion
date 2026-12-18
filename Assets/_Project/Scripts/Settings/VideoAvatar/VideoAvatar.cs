@@ -220,7 +220,10 @@ namespace AICompanion.Settings
             if (_state != VideoAvatarState.Playing && !_liveBody)
                 return false;
             if (_liveBody && _state != VideoAvatarState.Playing)
-                return _liveView != null && _liveView.Model != null && _liveView.Model.TryReact(interactionId);
+            {
+                var known = interactionId == null ? string.Empty : interactionId.Trim();
+                return AvatarInteractionCatalog.Find(known) != null;
+            }
 
             var id = interactionId == null ? string.Empty : interactionId.Trim().ToLowerInvariant();
             if (TryReaction(id))
@@ -445,8 +448,6 @@ namespace AICompanion.Settings
                 return AvatarReactionResult.Started;
             }
 
-            if (_liveBody && _liveView != null && _liveView.Model != null)
-                return _liveView.Model.TryReact(name) ? AvatarReactionResult.Started : AvatarReactionResult.Refused;
             if (_director == null || _state != VideoAvatarState.Playing)
                 return AvatarReactionResult.Refused;
             var result = _director.Request(name, true);
@@ -1073,8 +1074,6 @@ namespace AICompanion.Settings
         /// <summary>The live rig is showing in this screen. The portrait anchor and the chat box read the same rect as a clip.</summary>
         public void NoteLiveBody(Rect body, Vector2 head, string status)
         {
-            if (!_liveBody && _liveView != null && _liveView.Model != null && _liveView.Model.SupportsHeadReaction)
-                AvatarReactionCatalog.Set(LiveBodyRigModel.Reactions);
             _bodyRect = body;
             _portraitHead = head;
             _portraitHeadKnown = body.height > 0f;
@@ -1095,7 +1094,6 @@ namespace AICompanion.Settings
             if (!_liveBody)
                 return;
             _liveBody = false;
-            AvatarReactionCatalog.Clear();
             _portraitHeadKnown = false;
             _bodyRect = new Rect(0f, 0f, 0f, 0f);
         }

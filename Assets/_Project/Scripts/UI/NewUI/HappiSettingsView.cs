@@ -1748,16 +1748,6 @@ namespace AICompanion.NewUI
         /// <summary>The 2D video test buttons, on the Developer tab (JUH-121).</summary>
         void BuildVideoTests()
         {
-            if (GetComponent<LiveBodyRigView>() != null)
-            {
-                Section("Live 2D rig tests");
-                Button("Test: happy", () => VideoReactionTest("happy"));
-                Button("Test: concerned", () => VideoReactionTest("concerned"));
-                Button("Test: surprised", () => VideoReactionTest("surprised"));
-                Note("These reactions use the rig's head motion.");
-                return;
-            }
-
             Section("2D video tests");
             if (!AvatarModeNames.IsVideo(S.AvatarMode))
             {
@@ -1812,19 +1802,15 @@ namespace AICompanion.NewUI
 
         void VideoReactionTest(string name)
         {
-            var player = GetComponent<VideoAvatar>();
-            if (player == null)
+            VideoTest(a =>
             {
-                _settings.SetStatusMessage(VideoAvatarPresenter.NotPlaying);
-                return;
-            }
-
-            var result = player.RequestReaction(name);
-            Debug.Log("Avatar reaction test: " + name + " -> " + result);
-            var status = VideoAvatarPresenter.ReactionStatus(result, name, VideoAvatarDirector.PendingSeconds);
-            if (status.Length > 0)
-                _settings.SetStatusMessage(status);
-            _rebuild = true;
+                var result = a.RequestReaction(name);
+                Debug.Log("Video test: " + name + " -> " + result);
+                var status = VideoAvatarPresenter.ReactionStatus(result, name, VideoAvatarDirector.PendingSeconds);
+                if (status.Length > 0)
+                    _settings.SetStatusMessage(status);
+                _rebuild = true;
+            });
         }
 
         // ---- Chat: the chat box and its history ----------------------------------------------
