@@ -7,11 +7,17 @@ using UnityEngine.UI;
 
 namespace AICompanion.Overlay
 {
+    public interface ILiveBodyGrab
+    {
+        bool BeginGrab(Vector2 screen);
+        void MoveGrab(Vector2 screen, bool held);
+    }
+
     /// <summary>
     /// Borderless transparent window, topmost toggle, drag, and click-through.
     /// A point is on the avatar only when the framebuffer pixel under the cursor is
     /// opaque. Scroll over that pixel zooms the camera. Ctrl+scroll scales the avatar.
-    /// The window stays at 480×720 until she would be clipped, then the transparent
+    /// The window stays at 480Ã—720 until she would be clipped, then the transparent
     /// window grows. Chat and labels stay at their normal pixel size. Win32 runs only
     /// in the Windows player. In the editor this still clears the camera, limits the
     /// frame rate, frames the avatar, and updates the debug label.
@@ -90,6 +96,11 @@ namespace AICompanion.Overlay
         Vector2Int _pendingSample = new Vector2Int(-1, -1);
         Vector2Int _sampledPixel = new Vector2Int(int.MinValue, int.MinValue);
         Texture2D _pixel;
+        ILiveBodyGrab _liveGrab;
+        bool _grabbing;
+        RenderTexture _liveAvatarSurface;
+        Rect _liveAvatarRect;
+
         WaitForEndOfFrame _endOfFrame;
         MaterialPropertyBlock _tintBlock;
         PointerEventData _pointer;
@@ -225,6 +236,22 @@ namespace AICompanion.Overlay
         /// <summary>True while the user drags the window. Desktop presence pauses then.</summary>
         public bool IsDragging => _dragging;
 
+        /// <summary>Supplies the drawn 2D rig surface for click-through and body hits.</summary>
+        public void SetLiveAvatarSurface(RenderTexture surface, Rect windowRect, ILiveBodyGrab grab = null)
+        {
+            if (_liveGrab != grab)
+            {
+                _liveGrab = grab;
+                _grabbing = false;
+            }
+            if (_liveAvatarSurface == surface && _liveAvatarRect == windowRect)
+                return;
+            _liveAvatarSurface = surface;
+            _liveAvatarRect = windowRect;
+            _hasSample = false;
+            _onSilhouette = false;
+        }
+
         public void StartCompanion()
         {
             if (_started)
@@ -272,7 +299,7 @@ namespace AICompanion.Overlay
             bool leftDown = leftHeld && !_leftWasHeld;
             _leftWasHeld = leftHeld;
             bool rightHeld = RightHeld();
-            bool rightDown = rightHeld && !_rightWasHeld;
+            bool rightDown = (rightHeld && !_rightWasHeld) || Input.GetMouseButtonDown(1);
             _rightWasHeld = rightHeld;
             bool middleHeld = MiddleHeld();
             bool middleDown = middleHeld && !_middleWasHeld;
@@ -281,11 +308,31 @@ namespace AICompanion.Overlay
             if (_turntable == null)
                 _turntable = GetComponent<IAvatarTurntable>();
 
+            // A click can arrive before the first hover sample, especially just after moving
+            // the pointer onto the rig. The rig texture can be sampled at the click position.
+            if ((leftDown || rightDown) && inside && !overUi && _liveAvatarSurface != null)
+                onSilhouette = !IsOverDecoration(unityScreen) && ReadFramebufferAlpha(pixel) >= opaqueAlphaThreshold;
+
+            // Capture a grab before the window drag, including movement outside the silhouette.
+            if (!_grabbing && leftDown && onSilhouette && !overUi && _liveGrab != null)
+                _grabbing = _liveGrab.BeginGrab(unityScreen);
+            if (_grabbing)
+            {
+                _liveGrab.MoveGrab(unityScreen, leftHeld);
+                _grabbing = leftHeld;
+                _clickThrough = false;
+                _chrome.SetClickThrough(false);
+                _hasSample = false;
+                return;
+            }
+
             bool toggle = AvatarRotateMode.ShouldToggle(rightDown, onSilhouette, overUi);
             // JUH-104/JUH-101: with the new UI on, right-click opens the wheel or a body touch
             // menu. Rotate mode is no longer used with the 2D portrait. Without a handler this
             // is always false.
             if (toggle && !_rotating && AvatarContextMenu.TryOpen(unityScreen))
+                toggle = false;
+            if (_liveAvatarSurface != null)
                 toggle = false;
             _rotating = AvatarRotateMode.Next(_rotating, toggle, Input.GetKeyDown(KeyCode.Escape));
             bool resetKey = Input.GetKeyDown(KeyCode.R) && !DebugInputGuard.IsBlocked(KeyCode.R);
@@ -1102,13 +1149,24 @@ namespace AICompanion.Overlay
 
         float ReadFramebufferAlpha(Vector2Int pixel)
         {
+            var surface = _liveAvatarSurface;
+            if (surface != null && !OverlayPointerMath.TrySurfacePixel(_liveAvatarRect, pixel,
+                surface.width, surface.height, out pixel))
+                return 0f;
+
             if (_pixel == null)
                 _pixel = new Texture2D(1, 1, TextureFormat.RGBA32, false);
 
             var previous = RenderTexture.active;
-            RenderTexture.active = null;
-            _pixel.ReadPixels(new Rect(pixel.x, pixel.y, 1f, 1f), 0, 0, false);
-            RenderTexture.active = previous;
+            try
+            {
+                RenderTexture.active = surface;
+                _pixel.ReadPixels(new Rect(pixel.x, pixel.y, 1f, 1f), 0, 0, false);
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+            }
 
             var data = _pixel.GetRawTextureData<Color32>();
             return data.Length > 0 ? data[0].a / 255f : 0f;

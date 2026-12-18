@@ -11,6 +11,18 @@ namespace AICompanion.Tests.EditMode
     public class OverlayLogicTests
     {
         [Test]
+        public void AvatarSurfaceHitUsesTheTexturePixelInsideTheDrawnBody()
+        {
+            var body = new Rect(100f, 20f, 80f, 240f);
+            Assert.IsTrue(OverlayPointerMath.TrySurfacePixel(body, new Vector2Int(100, 20), 160, 480, out var first));
+            Assert.AreEqual(Vector2Int.zero, first);
+            Assert.IsTrue(OverlayPointerMath.TrySurfacePixel(body, new Vector2Int(140, 200), 160, 480, out var inside));
+            Assert.AreEqual(new Vector2Int(80, 360), inside);
+            Assert.IsFalse(OverlayPointerMath.TrySurfacePixel(body, new Vector2Int(180, 200), 160, 480, out _));
+            Assert.IsFalse(OverlayPointerMath.TrySurfacePixel(body, new Vector2Int(140, 260), 160, 480, out _));
+        }
+
+        [Test]
         public void ShouldClickThrough_WhenNothingIsUnderTheCursor()
         {
             Assert.IsTrue(ClickThroughDecision.ShouldClickThrough(false, false, false));

@@ -781,11 +781,10 @@ namespace AICompanion.Settings
         {
             var fallback = new Vector2(Screen.width * 0.62f, Screen.height * 0.34f);
 
-            // In 2D mode the hidden 3D model still animates, and its head bone wanders around
-            // the window. Beside the video avatar's head the portrait keeps one place.
+            // Use the full-body view's head when there is no active 3D model.
             var videoHead = fallback;
             var videoKnown = _video != null && _video.TryGetPortraitHead(out videoHead);
-            switch (PortraitAnchor.Source(_mount != null && _mount.ModelHidden, videoKnown))
+            switch (PortraitAnchor.Source(_mount == null || _mount.ModelHidden, videoKnown))
             {
                 case PortraitAnchorSource.Video:
                     return videoHead;

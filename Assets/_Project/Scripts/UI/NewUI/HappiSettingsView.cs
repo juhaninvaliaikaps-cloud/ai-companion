@@ -716,7 +716,7 @@ namespace AICompanion.NewUI
 
                 case SettingsPage.LookAvatar: BuildLook(); break;
                 case SettingsPage.LookVideo: BuildVideoPage(); break;
-                case SettingsPage.Look3d: BuildLook3d(); break;
+                case SettingsPage.Look3d: BuildPortraitSettings(); break;
                 case SettingsPage.LookWindow: BuildWindow(); break;
                 case SettingsPage.ChatReplies: BuildChat(); break;
                 case SettingsPage.ChatText: BuildChatText(); break;
@@ -1699,7 +1699,7 @@ namespace AICompanion.NewUI
             Section("Avatar");
             Note("The body is the live rig. A saved mode (" + S.AvatarMode + ") and model source (" + S.AvatarSource + ") are not used.");
             Button("Size and position", () => TryOpenPage(SettingsPage.LookVideo));
-            Button("Portrait and gaze", () => TryOpenPage(SettingsPage.Look3d));
+            Button("Expression portrait", () => TryOpenPage(SettingsPage.Look3d));
         }
 
         /// <summary>JUH-182: Look → 2D video.</summary>
@@ -1708,16 +1708,12 @@ namespace AICompanion.NewUI
             BuildVideo();
         }
 
-        /// <summary>JUH-182: Look → 3D model.</summary>
-        void BuildLook3d()
+        /// <summary>The expression portrait is configured independently of the full-body rig.</summary>
+        void BuildPortraitSettings()
         {
             Section("Expression portrait");
             Toggle("Show expression portrait", S.ShowExpressionPortrait, v => Change(s => s.ShowExpressionPortrait = v));
             Note("Images load from the persona folder, or %APPDATA%\\ProjectLeia\\portraits.");
-            Section("Movement");
-            Button("Reset rotation", () => { _settings.ResetAvatarRotation(); _rebuild = true; });
-            Toggle("Look at cursor", S.CursorLookAt, v => Change(s => s.CursorLookAt = v));
-            Note("Eyes and head follow the desktop cursor, and ease back when it is still or far away.");
         }
 
         void BuildVideo()

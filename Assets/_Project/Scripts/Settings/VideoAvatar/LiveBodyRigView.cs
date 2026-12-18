@@ -20,18 +20,16 @@ namespace AICompanion.Settings
     /// Thin: reads the cursor, her voice and her mood, hands them to <see cref="LiveBodyRigModel"/>,
     /// and copies its values into <see cref="P2lGpuAvatar"/>. Runs after LipSyncDriver (12000), so
     /// the mouth weights are this frame's. The renderer draws in its own LateUpdate, so the
-    /// picture is one frame behind the values. Touch is not handled here: <see cref="BodyRect"/>,
-    /// <see cref="Model"/> and <see cref="Renderer"/> are the hooks for a later host.
+    /// picture is one frame behind the values.
     /// </remarks>
     [DefaultExecutionOrder(12100)]
     [DisallowMultipleComponent]
-    public sealed class LiveBodyRigView : MonoBehaviour
+    public sealed class LiveBodyRigView : MonoBehaviour, ILiveBodyGrab
     {
         /// <summary>The rig file in the video-avatar folder.</summary>
-        public const string RigFileName = "live-rig.p2lrt";
+        public const string RigFileName = LiveBodyRigFile.FileName;
 
         const float CheckSeconds = 2f;
-        const float HideRescanSeconds = 0.5f;
         const int PixelWidth = 768;
         const string MissingFolderStatus = "The video folder was not found.";
         const string MissingRigStatus = "Put live-rig.p2lrt in the video folder.";
@@ -39,15 +37,17 @@ namespace AICompanion.Settings
 
         SettingsPanel _settings;
         VideoAvatar _video;
-        AvatarMount _mount;
         IMouthDriver _mouth;
         Component _mouthObject;
         ISpeechOutput _speech;
         Component _speechObject;
         IAvatarAnimator _animator;
         Component _animatorObject;
-        IScreenCursor _cursor;
-        Component _cursorObject;
+        LiveBodyGrab _grab;
+        Texture2D _arms;
+        static readonly int ArmSheet = Shader.PropertyToID("_ArmSheet");
+        static readonly int ArmPose = Shader.PropertyToID("_ArmPose");
+        static readonly int ArmState = Shader.PropertyToID("_ArmState");
         OverlayWindow _window;
         DesktopPresence _presence;
 
@@ -67,7 +67,6 @@ namespace AICompanion.Settings
         bool _readBlocked;
         bool _failed;
         float _checkIn;
-        float _rescanIn;
         Rect _placed;
         int _seed = Environment.TickCount;
 
@@ -129,8 +128,6 @@ namespace AICompanion.Settings
                 _settings = GetComponent<SettingsPanel>();
             if (_video == null)
                 _video = GetComponent<VideoAvatar>();
-            if (_mount == null)
-                _mount = GetComponent<AvatarMount>();
             if (_window == null)
                 _window = GetComponent<OverlayWindow>();
             if (_presence == null)
@@ -153,11 +150,6 @@ namespace AICompanion.Settings
                 _animatorObject = _animator as Component;
             }
 
-            if (_cursorObject == null)
-            {
-                _cursor = GetComponent<IScreenCursor>();
-                _cursorObject = _cursor as Component;
-            }
         }
 
         bool Wanted(CompanionSettings settings)
@@ -174,7 +166,10 @@ namespace AICompanion.Settings
                 _checkIn = CheckSeconds;
                 EnsurePaths();
                 var folder = VideoAvatarFolders.Select(settings.VideoAvatarFolder, _appData, _persistent, Directory.Exists);
-                var path = string.IsNullOrEmpty(folder) ? null : Path.Combine(folder, RigFileName);
+                var legacyFolder = string.IsNullOrWhiteSpace(settings.VideoAvatarFolder)
+                    ? PortraitFolders.Primary(_appData, _persistent)
+                    : null;
+                var path = LiveBodyRigFile.SelectPath(folder, legacyFolder, File.Exists);
                 var folderChanged = !string.Equals(folder, _folder, StringComparison.Ordinal);
                 var fileChanged = _source.Refresh(path);
                 if (folderChanged || fileChanged)
@@ -249,8 +244,30 @@ namespace AICompanion.Settings
                 parameters.Add(new RigParameterInfo(id, min, value, max));
             }
 
+            _grab = new LiveBodyGrab();
+            if (_avatar.CanvasWidth == LiveBodyGrab.Width && _avatar.CanvasHeight == LiveBodyGrab.Height)
+            {
+                var path = Path.ChangeExtension(_source.FilePath, ".arms.png");
+                if (File.Exists(path))
+                {
+                    _arms = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                    try
+                    {
+                        if (!_arms.LoadImage(File.ReadAllBytes(path), true) || _arms.width != 1024 || _arms.height != 1536)
+                            throw new InvalidDataException("Expected the 1024 x 1536 Happi arm sheet.");
+                        _material.SetTexture(ArmSheet, _arms);
+                    }
+                    catch (Exception error)
+                    {
+                        Debug.LogWarning("Live body arms: " + error.Message, this);
+                        Destroy(_arms);
+                        _arms = null;
+                    }
+                }
+            }
+
             var model = new LiveBodyRigModel(_seed++, parameters);
-            Debug.Log("Live body rig: " + RigFileName + " drives " + model.BoundCount + " of " + count + " parameters.", this);
+            Debug.Log("Live body rig: " + _source.FilePath + " drives " + model.BoundCount + " of " + count + " parameters.", this);
             return model;
         }
 
@@ -311,10 +328,12 @@ namespace AICompanion.Settings
         void Drive(CompanionSettings settings)
         {
             var frame = new LiveBodyFrame();
-            frame.HasPointer = settings.CursorLookAt;
-            if (frame.HasPointer || _model.Turning)
-                Pointer(out frame.PointerX, out frame.PointerY);
-            frame.LeftHeld = LeftHeld();
+            if (_model.Turning)
+            {
+                frame.PointerX = _grab.Pointer.x;
+                frame.PointerY = _grab.Pointer.y;
+                frame.LeftHeld = _grab.Head && _grab.Held;
+            }
 
             var playing = _mouthObject != null && _mouth.MouthOverride > 0.01f;
             frame.Talking = playing || (_mouthObject == null && _speechObject != null && _speech.IsSpeaking);
@@ -334,11 +353,7 @@ namespace AICompanion.Settings
                 settings.VideoAvatarOffsetX,
                 settings.VideoAvatarOffsetY);
             rect.position += body.position;
-            var top = Screen.height - (rect.y + rect.height);
-            var face = LiveBodyRigModel.FacePoint(new Rect(rect.x, top, rect.width, rect.height), Screen.height);
-            frame.FaceX = face.x;
-            frame.FaceY = face.y;
-
+            _grab.Tick(Time.unscaledDeltaTime);
             _model.Tick(frame, Time.deltaTime);
             var values = _model.Values;
             for (var n = 0; n < _model.BoundCount; n++)
@@ -354,18 +369,30 @@ namespace AICompanion.Settings
         {
             if (_image.texture != _avatar.Output)
                 _image.texture = _avatar.Output;
-            if (_imageRect.anchoredPosition.x != _placed.x || _imageRect.anchoredPosition.y != _placed.y
-                || _imageRect.sizeDelta.x != _placed.width || _imageRect.sizeDelta.y != _placed.height)
+            var picture = _placed;
+            bool extended = _grab.Side != 0;
+            if (extended)
             {
-                _imageRect.anchoredPosition = new Vector2(_placed.x, _placed.y);
-                _imageRect.sizeDelta = new Vector2(_placed.width, _placed.height);
+                picture.x -= picture.width;
+                picture.width *= 3f;
+                _material.SetVector(ArmPose, new Vector4(_grab.Elbow.x, _grab.Elbow.y, _grab.Palm.x, _grab.Palm.y));
+            }
+            _material.SetVector(ArmState, new Vector4(_grab.Side, _grab.Grip, _arms != null ? 1f : 0f, 0f));
+            var uv = extended ? new Rect(-1f, 0f, 3f, 1f) : LiveBodyRigModel.FullUv();
+            if (_image.uvRect != uv)
+                _image.uvRect = uv;
+            if (_imageRect.anchoredPosition != picture.position || _imageRect.sizeDelta != picture.size)
+            {
+                _imageRect.anchoredPosition = picture.position;
+                _imageRect.sizeDelta = picture.size;
             }
 
             if (!_image.enabled)
                 _image.enabled = true;
+            if (_window != null)
+                _window.SetLiveAvatarSurface(_avatar.Output as RenderTexture, _placed, this);
             EnsureCamera();
             Showing = true;
-            KeepModelHidden();
             if (_presence != null)
                 _presence.SetFootOffset(0f);
             var head = PortraitAnchor.VideoHead(_placed, Screen.height, PortraitAnchor.DefaultHeadX, PortraitAnchor.DefaultHeadY);
@@ -373,41 +400,18 @@ namespace AICompanion.Settings
                 _video.NoteLiveBody(_placed, head, ShowingStatus);
         }
 
-        void KeepModelHidden()
+        public bool BeginGrab(Vector2 screen)
         {
-            if (_mount == null)
-                return;
-            if (!_mount.ModelHidden)
-            {
-                _mount.SetModelHidden(true);
-                _rescanIn = HideRescanSeconds;
-                return;
-            }
-
-            _rescanIn -= Time.unscaledDeltaTime;
-            if (_rescanIn > 0f)
-                return;
-            _rescanIn = HideRescanSeconds;
-            _mount.ApplyModelHidden();
+            if (!Showing || _model == null || !_grab.Begin(_placed, screen,
+                _model.Map.IsBound(RigParam.AngleX) || _model.Map.IsBound(RigParam.AngleY),
+                _avatar.CanvasWidth == LiveBodyGrab.Width && _avatar.CanvasHeight == LiveBodyGrab.Height))
+                return false;
+            if (_grab.Head)
+                _model.BeginTurn(screen.x, screen.y);
+            return true;
         }
 
-        void Pointer(out float x, out float y)
-        {
-            if (_cursorObject != null && _cursor.TryGetUnityScreenCursor(out x, out y))
-                return;
-
-            var mouse = Input.mousePosition;
-            x = mouse.x;
-            y = mouse.y;
-        }
-
-        bool LeftHeld()
-        {
-            var chrome = _window != null ? _window.Chrome : null;
-            if (chrome != null && chrome.IsSupported)
-                return chrome.IsLeftButtonHeld();
-            return Input.GetMouseButton(0);
-        }
+        public void MoveGrab(Vector2 screen, bool held) => _grab.Move(screen, held);
 
         Rect BodyArea()
         {
@@ -431,8 +435,6 @@ namespace AICompanion.Settings
             ReleaseRig();
             if (_video != null)
                 _video.ClearLiveBody();
-            if (_mount != null && _mount.ModelHidden)
-                _mount.SetModelHidden(false);
         }
 
         void Fail()
@@ -443,6 +445,12 @@ namespace AICompanion.Settings
 
         void ReleaseRig()
         {
+            if (_window != null)
+                _window.SetLiveAvatarSurface(null, default);
+            if (_arms != null)
+                Destroy(_arms);
+            _arms = null;
+            _grab = null;
             _model = null;
             _avatar = null;
             if (_rigObject != null)
@@ -473,8 +481,6 @@ namespace AICompanion.Settings
                 Destroy(_material);
             if (_canvasObject != null)
                 Destroy(_canvasObject);
-            if (_mount != null && _mount.ModelHidden)
-                _mount.SetModelHidden(false);
             if (_video != null)
                 _video.ClearLiveBody();
         }
