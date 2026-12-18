@@ -10,14 +10,9 @@ namespace AICompanion.Settings
     /// <summary>One frame of what the full-body live rig reads. Screen pixels with y up.</summary>
     public struct LiveBodyFrame
     {
-        public bool HasPointer;
         public float PointerX;
         public float PointerY;
         public bool LeftHeld;
-
-        /// <summary>Her face on screen: the point the cursor offset is measured from.</summary>
-        public float FaceX;
-        public float FaceY;
 
         public bool Talking;
         public MouthWeights Mouth;
@@ -33,9 +28,6 @@ namespace AICompanion.Settings
     /// </summary>
     public sealed class LiveBodyRigModel
     {
-        /// <summary>Her face sits this far down the full-body picture, as a share of its height. Matches the video screen's head anchor.</summary>
-        public const float FaceHeightShare = 0.15f;
-
         readonly RigMotionSystem _motion;
         readonly RigParameterMap _map;
         readonly float[] _values;
@@ -91,26 +83,12 @@ namespace AICompanion.Settings
 
             var input = new RigMotionInput
             {
-                HasCursor = frame.HasPointer,
-                CursorDeltaX = frame.PointerX - frame.FaceX,
-                CursorDeltaY = frame.PointerY - frame.FaceY,
                 Talking = frame.Talking,
                 Excitement = frame.Excitement
             };
             input.SetDrag(_turn);
             input.SetMouth(frame.Mouth, frame.MaxJawOpen);
             _map.Apply(_motion.Update(input, deltaTime), _values);
-        }
-
-        /// <summary>
-        /// Her face on screen, from the body rect (window pixels from the top-left) to screen
-        /// pixels with y up. The head is near the top of the full-body picture.
-        /// </summary>
-        public static Vector2 FacePoint(Rect shownTopLeft, float screenHeight)
-        {
-            return new Vector2(
-                shownTopLeft.x + shownTopLeft.width * 0.5f,
-                screenHeight - (shownTopLeft.y + shownTopLeft.height * FaceHeightShare));
         }
 
         /// <summary>The full-body screen shows the whole rig canvas.</summary>

@@ -48,9 +48,6 @@ namespace AICompanion.Tests.EditMode
         {
             return new LiveBodyFrame
             {
-                HasPointer = true,
-                FaceX = 500f,
-                FaceY = 400f,
                 PointerX = 500f + dx,
                 PointerY = 400f + dy,
                 MaxJawOpen = LipSyncTuning.DefaultMaxJawOpen,
@@ -87,30 +84,23 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
-        public void Model_TurnsTowardTheCursor_AndStaysInTheRigsRanges()
+        public void PassivePointerMotion_DoesNotChangeThePose()
         {
-            var model = new LiveBodyRigModel(3, HeadTurnRig());
             var rig = HeadTurnRig();
-            var maxX = 0f;
+            var model = new LiveBodyRigModel(3, rig);
+            var reference = new LiveBodyRigModel(3, rig);
             for (var i = 0; i < 90; i++)
             {
-                model.Tick(Still(400f, 0f), Dt);
-                maxX = Mathf.Max(maxX, model.Values[Index("ParamAngleX")]);
+                model.Tick(Still(i % 2 == 0 ? 400f : -400f, i - 45f), Dt);
+                reference.Tick(Still(), Dt);
+                Assert.AreEqual(0f, model.Motion.HeadTarget.Yaw);
+                Assert.AreEqual(0f, model.Motion.HeadTarget.Pitch);
                 for (var p = 0; p < rig.Count; p++)
+                {
+                    Assert.AreEqual(reference.Values[p], model.Values[p], rig[p].Id);
                     Assert.That(model.Values[p], Is.InRange(rig[p].Min, rig[p].Max), rig[p].Id);
+                }
             }
-
-            Assert.Greater(maxX, 5f, "cursor to screen-right turns her to screen-right (+AngleX)");
-
-            model = new LiveBodyRigModel(3, HeadTurnRig());
-            var minX = 0f;
-            for (var i = 0; i < 90; i++)
-            {
-                model.Tick(Still(-400f, 0f), Dt);
-                minX = Mathf.Min(minX, model.Values[Index("ParamAngleX")]);
-            }
-
-            Assert.Less(minX, -5f);
         }
 
         [Test]
@@ -129,7 +119,6 @@ namespace AICompanion.Tests.EditMode
             for (var i = 0; i < 60; i++)
             {
                 frame.PointerX = 500f + Math.Min(i, 30) * 8f;
-                frame.FaceX = frame.PointerX;
                 model.Tick(frame, Dt);
             }
 
@@ -141,7 +130,7 @@ namespace AICompanion.Tests.EditMode
             Assert.IsFalse(model.Turning);
             for (var i = 0; i < 120; i++)
                 model.Tick(frame, Dt);
-            Assert.Less(Math.Abs(model.Values[x] - rest), 3f, "after release she eases back to the cursor");
+            Assert.Less(Math.Abs(model.Values[x] - rest), 3f, "after release she eases back to idle");
         }
 
         [Test]
@@ -201,11 +190,10 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
-        public void CursorLookOff_IgnoresPassiveGazeButAllowsCtrlDrag()
+        public void DragReleaseReturnsTheTargetToIdle()
         {
             var model = new LiveBodyRigModel(7, HeadTurnRig());
             var frame = Still(240f, 0f);
-            frame.HasPointer = false;
             model.Tick(frame, Dt);
             Assert.AreEqual(0f, model.Motion.HeadTarget.Yaw);
 
@@ -216,9 +204,6 @@ namespace AICompanion.Tests.EditMode
             frame.LeftHeld = false;
             model.Tick(frame, Dt);
             Assert.AreEqual(0f, model.Motion.HeadTarget.Yaw);
-            frame.HasPointer = true;
-            model.Tick(frame, Dt);
-            Assert.Less(model.Motion.HeadTarget.Yaw, -5f);
         }
 
         [Test]
@@ -244,15 +229,6 @@ namespace AICompanion.Tests.EditMode
         public void FullUv_ShowsTheWholeCanvas()
         {
             Assert.AreEqual(new Rect(0f, 0f, 1f, 1f), LiveBodyRigModel.FullUv());
-        }
-
-        [Test]
-        public void FacePoint_IsNearTheTopOfTheFullBodyPicture()
-        {
-            var face = LiveBodyRigModel.FacePoint(new Rect(100f, 50f, 300f, 400f), 1080f);
-            Assert.AreEqual(250f, face.x, 1e-4f);
-            Assert.AreEqual(1080f - (50f + 400f * LiveBodyRigModel.FaceHeightShare), face.y, 1e-4f);
-            Assert.AreEqual(PortraitAnchor.DefaultHeadY, LiveBodyRigModel.FaceHeightShare, 1e-6f);
         }
 
         [Test]

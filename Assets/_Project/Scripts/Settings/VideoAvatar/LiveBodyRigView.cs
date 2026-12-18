@@ -31,7 +31,6 @@ namespace AICompanion.Settings
         public const string RigFileName = LiveBodyRigFile.FileName;
 
         const float CheckSeconds = 2f;
-        const float HideRescanSeconds = 0.5f;
         const int PixelWidth = 768;
         const string MissingFolderStatus = "The video folder was not found.";
         const string MissingRigStatus = "Put live-rig.p2lrt in the video folder.";
@@ -39,7 +38,6 @@ namespace AICompanion.Settings
 
         SettingsPanel _settings;
         VideoAvatar _video;
-        AvatarMount _mount;
         IMouthDriver _mouth;
         Component _mouthObject;
         ISpeechOutput _speech;
@@ -67,7 +65,6 @@ namespace AICompanion.Settings
         bool _readBlocked;
         bool _failed;
         float _checkIn;
-        float _rescanIn;
         Rect _placed;
         int _seed = Environment.TickCount;
 
@@ -129,8 +126,6 @@ namespace AICompanion.Settings
                 _settings = GetComponent<SettingsPanel>();
             if (_video == null)
                 _video = GetComponent<VideoAvatar>();
-            if (_mount == null)
-                _mount = GetComponent<AvatarMount>();
             if (_window == null)
                 _window = GetComponent<OverlayWindow>();
             if (_presence == null)
@@ -314,10 +309,11 @@ namespace AICompanion.Settings
         void Drive(CompanionSettings settings)
         {
             var frame = new LiveBodyFrame();
-            frame.HasPointer = settings.CursorLookAt;
-            if (frame.HasPointer || _model.Turning)
+            if (_model.Turning)
+            {
                 Pointer(out frame.PointerX, out frame.PointerY);
-            frame.LeftHeld = LeftHeld();
+                frame.LeftHeld = LeftHeld();
+            }
 
             var playing = _mouthObject != null && _mouth.MouthOverride > 0.01f;
             frame.Talking = playing || (_mouthObject == null && _speechObject != null && _speech.IsSpeaking);
@@ -337,11 +333,6 @@ namespace AICompanion.Settings
                 settings.VideoAvatarOffsetX,
                 settings.VideoAvatarOffsetY);
             rect.position += body.position;
-            var top = Screen.height - (rect.y + rect.height);
-            var face = LiveBodyRigModel.FacePoint(new Rect(rect.x, top, rect.width, rect.height), Screen.height);
-            frame.FaceX = face.x;
-            frame.FaceY = face.y;
-
             _model.Tick(frame, Time.deltaTime);
             var values = _model.Values;
             for (var n = 0; n < _model.BoundCount; n++)
@@ -368,30 +359,11 @@ namespace AICompanion.Settings
                 _image.enabled = true;
             EnsureCamera();
             Showing = true;
-            KeepModelHidden();
             if (_presence != null)
                 _presence.SetFootOffset(0f);
             var head = PortraitAnchor.VideoHead(_placed, Screen.height, PortraitAnchor.DefaultHeadX, PortraitAnchor.DefaultHeadY);
             if (_video != null)
                 _video.NoteLiveBody(_placed, head, ShowingStatus);
-        }
-
-        void KeepModelHidden()
-        {
-            if (_mount == null)
-                return;
-            if (!_mount.ModelHidden)
-            {
-                _mount.SetModelHidden(true);
-                _rescanIn = HideRescanSeconds;
-                return;
-            }
-
-            _rescanIn -= Time.unscaledDeltaTime;
-            if (_rescanIn > 0f)
-                return;
-            _rescanIn = HideRescanSeconds;
-            _mount.ApplyModelHidden();
         }
 
         void Pointer(out float x, out float y)
@@ -434,8 +406,6 @@ namespace AICompanion.Settings
             ReleaseRig();
             if (_video != null)
                 _video.ClearLiveBody();
-            if (_mount != null && _mount.ModelHidden)
-                _mount.SetModelHidden(false);
         }
 
         void Fail()
@@ -476,8 +446,6 @@ namespace AICompanion.Settings
                 Destroy(_material);
             if (_canvasObject != null)
                 Destroy(_canvasObject);
-            if (_mount != null && _mount.ModelHidden)
-                _mount.SetModelHidden(false);
             if (_video != null)
                 _video.ClearLiveBody();
         }

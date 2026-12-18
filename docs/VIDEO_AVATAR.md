@@ -4,11 +4,11 @@ The live 2D rig shows Happi full-body in the overlay window (JUH-320).
 
 What shows:
 
-- `live-rig.p2lrt` from the video folder, drawn by `LiveBodyRigView` and driven by `LiveBodyRigModel` (blink, gaze, mouth, breath)
+- `live-rig.p2lrt` from the video folder, drawn by `LiveBodyRigView` and driven by `LiveBodyRigModel` (blink, idle movement, mouth and breath where the rig supports them)
 - the same size and position sliders as before
 - her mouth on Kokoro, the app's local TTS, through the lip-sync weights
 
-The pre-rendered clip player is no longer what this screen draws. The clip classes and their EditMode tests remain in the project. The expression portrait is unchanged.
+The full-body rig animates independently of the desktop pointer. The expression portrait continues to use its own images. The desktop scene has no 3D avatar or placeholder. The clip classes and their EditMode tests remain in the project.
 
 The sections below describe the previous clip folder. They are not what the screen plays now.
 
