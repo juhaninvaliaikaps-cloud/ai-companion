@@ -286,7 +286,7 @@ namespace AICompanion.Overlay
             bool leftDown = leftHeld && !_leftWasHeld;
             _leftWasHeld = leftHeld;
             bool rightHeld = RightHeld();
-            bool rightDown = rightHeld && !_rightWasHeld;
+            bool rightDown = (rightHeld && !_rightWasHeld) || Input.GetMouseButtonDown(1);
             _rightWasHeld = rightHeld;
             bool middleHeld = MiddleHeld();
             bool middleDown = middleHeld && !_middleWasHeld;
@@ -295,11 +295,18 @@ namespace AICompanion.Overlay
             if (_turntable == null)
                 _turntable = GetComponent<IAvatarTurntable>();
 
+            // A click can arrive before the first hover sample, especially just after moving
+            // the pointer onto the rig. The rig texture can be sampled at the click position.
+            if (rightDown && inside && !overUi && _liveAvatarSurface != null)
+                onSilhouette = !IsOverDecoration(unityScreen) && ReadFramebufferAlpha(pixel) >= opaqueAlphaThreshold;
+
             bool toggle = AvatarRotateMode.ShouldToggle(rightDown, onSilhouette, overUi);
             // JUH-104/JUH-101: with the new UI on, right-click opens the wheel or a body touch
             // menu. Rotate mode is no longer used with the 2D portrait. Without a handler this
             // is always false.
             if (toggle && !_rotating && AvatarContextMenu.TryOpen(unityScreen))
+                toggle = false;
+            if (_liveAvatarSurface != null)
                 toggle = false;
             _rotating = AvatarRotateMode.Next(_rotating, toggle, Input.GetKeyDown(KeyCode.Escape));
             bool resetKey = Input.GetKeyDown(KeyCode.R) && !DebugInputGuard.IsBlocked(KeyCode.R);
