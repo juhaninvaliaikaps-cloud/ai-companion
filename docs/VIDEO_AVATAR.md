@@ -1,6 +1,6 @@
 # 2D full-body screen
 
-An optional avatar mode that shows Happi full-body in the overlay window in place of the 3D model (JUH-99, JUH-320). The 3D avatar is the default and stays loaded. This mode only hides it while the live rig is showing.
+The live 2D rig shows Happi full-body in the overlay window (JUH-320).
 
 What shows:
 
@@ -36,15 +36,7 @@ Settings (**F12**) → **Avatar**:
 - The body is the live rig. There is no 3D model mode. The sample humanoid is on the tag `archive-3d-avatar`.
 - **Avatar: 2D video** in older settings is the same screen. A saved `"avatarMode": "3d"` is ignored.
 
-The choice is `"avatarMode": "video"` or `"3d"` in `%APPDATA%\ProjectLeia\settings.json`. Deleting that line returns to 3D.
-
-The 3D avatar stays on screen, and the Avatar tab says why, when:
-
-- the video folder does not exist
-- `live-rig.p2lrt` is not in that folder
-- the rig file cannot be read or does not start
-
-A problem with any other clip never falls back to 3D. That clip is left out, a warning is logged, and she carries on with the clips that work.
+Place `live-rig.p2lrt` in the folder shown under **Video folder**. When the setting is empty, the default is `%APPDATA%\ProjectLeia\video-avatar\`. If that folder has no rig, Happi also checks `%APPDATA%\ProjectLeia\portraits\live-rig.p2lrt`, where the earlier portrait preview installed it. This lookup uses the active data folder and leaves the file in place. The Avatar tab reports missing files and load errors.
 
 ## Clip folder
 

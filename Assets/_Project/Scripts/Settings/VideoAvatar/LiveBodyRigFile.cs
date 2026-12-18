@@ -6,6 +6,8 @@ namespace AICompanion.Settings
     /// <summary>Tracks the live rig file on disk independently of the renderer's lifetime.</summary>
     public sealed class LiveBodyRigFile
     {
+        public const string FileName = "live-rig.p2lrt";
+
         FileInfo _file;
         long _length;
         DateTime _written;
@@ -13,6 +15,17 @@ namespace AICompanion.Settings
 
         public string FilePath { get; private set; }
         public bool Exists { get; private set; }
+
+        /// <summary>Finds the body rig, including files installed by the earlier portrait preview.</summary>
+        public static string SelectPath(string videoFolder, string legacyPortraitFolder, Func<string, bool> fileExists)
+        {
+            var videoPath = string.IsNullOrEmpty(videoFolder) ? null : Path.Combine(videoFolder, FileName);
+            if (string.IsNullOrEmpty(legacyPortraitFolder) || (videoPath != null && fileExists(videoPath)))
+                return videoPath;
+
+            var legacyPath = Path.Combine(legacyPortraitFolder, FileName);
+            return fileExists(legacyPath) ? legacyPath : videoPath;
+        }
 
         /// <summary>True when the host must discard the previous rig or failed load.</summary>
         public bool Refresh(string path)

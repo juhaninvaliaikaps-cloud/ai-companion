@@ -28,7 +28,7 @@ namespace AICompanion.Settings
     public sealed class LiveBodyRigView : MonoBehaviour
     {
         /// <summary>The rig file in the video-avatar folder.</summary>
-        public const string RigFileName = "live-rig.p2lrt";
+        public const string RigFileName = LiveBodyRigFile.FileName;
 
         const float CheckSeconds = 2f;
         const float HideRescanSeconds = 0.5f;
@@ -174,7 +174,10 @@ namespace AICompanion.Settings
                 _checkIn = CheckSeconds;
                 EnsurePaths();
                 var folder = VideoAvatarFolders.Select(settings.VideoAvatarFolder, _appData, _persistent, Directory.Exists);
-                var path = string.IsNullOrEmpty(folder) ? null : Path.Combine(folder, RigFileName);
+                var legacyFolder = string.IsNullOrWhiteSpace(settings.VideoAvatarFolder)
+                    ? PortraitFolders.Primary(_appData, _persistent)
+                    : null;
+                var path = LiveBodyRigFile.SelectPath(folder, legacyFolder, File.Exists);
                 var folderChanged = !string.Equals(folder, _folder, StringComparison.Ordinal);
                 var fileChanged = _source.Refresh(path);
                 if (folderChanged || fileChanged)
@@ -250,7 +253,7 @@ namespace AICompanion.Settings
             }
 
             var model = new LiveBodyRigModel(_seed++, parameters);
-            Debug.Log("Live body rig: " + RigFileName + " drives " + model.BoundCount + " of " + count + " parameters.", this);
+            Debug.Log("Live body rig: " + _source.FilePath + " drives " + model.BoundCount + " of " + count + " parameters.", this);
             return model;
         }
 

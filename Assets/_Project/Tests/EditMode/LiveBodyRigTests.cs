@@ -145,6 +145,23 @@ namespace AICompanion.Tests.EditMode
         }
 
         [Test]
+        public void RigFile_UsesLegacyPortraitRigUntilTheDefaultVideoRigExists()
+        {
+            var portraitFolder = Path.Combine("Profile", "portraits");
+            var videoFolder = Path.Combine("Profile", "video-avatar");
+            var portraitRig = Path.Combine(portraitFolder, LiveBodyRigFile.FileName);
+            var videoRig = Path.Combine(videoFolder, LiveBodyRigFile.FileName);
+            var files = new HashSet<string> { portraitRig };
+
+            Assert.AreEqual(portraitRig, LiveBodyRigFile.SelectPath(null, portraitFolder, files.Contains));
+            Assert.AreEqual(portraitRig, LiveBodyRigFile.SelectPath(videoFolder, portraitFolder, files.Contains));
+            // An explicit video folder suppresses the legacy lookup.
+            Assert.AreEqual(videoRig, LiveBodyRigFile.SelectPath(videoFolder, null, files.Contains));
+            files.Add(videoRig);
+            Assert.AreEqual(videoRig, LiveBodyRigFile.SelectPath(videoFolder, portraitFolder, files.Contains));
+        }
+
+        [Test]
         public void RigFile_DetectsReplacementRemovalAndReturnAtTheSamePath()
         {
             var file = new LiveBodyRigFile();
