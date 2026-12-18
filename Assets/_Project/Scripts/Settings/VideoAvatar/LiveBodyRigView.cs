@@ -45,6 +45,14 @@ namespace AICompanion.Settings
         Component _animatorObject;
         LiveBodyGrab _grab;
         Texture2D _arms;
+        WalkRenderer _renderer;
+        HandWalk _walk;
+        Texture2D _frame;
+        RenderTexture _stage;
+        bool _leading, _stageVisible;
+        float _elapsed, _lastTravel, _fraction, _wait;
+        public bool Walking => _stageVisible;
+        public int Steps => _renderer == null ? 0 : (int)_renderer.Pose[7];
         static readonly int ArmSheet = Shader.PropertyToID("_ArmSheet");
         static readonly int ArmPose = Shader.PropertyToID("_ArmPose");
         static readonly int ArmState = Shader.PropertyToID("_ArmState");
@@ -247,6 +255,25 @@ namespace AICompanion.Settings
             _grab = new LiveBodyGrab();
             if (_avatar.CanvasWidth == LiveBodyGrab.Width && _avatar.CanvasHeight == LiveBodyGrab.Height)
             {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+                try
+                {
+                    _renderer = WalkRenderer.Open(Path.Combine(Application.dataPath, "..", "HandWalk"));
+                    if (_renderer != null)
+                    {
+                        _walk = new HandWalk();
+                        _frame = new Texture2D(HandWalk.Width, HandWalk.Height, TextureFormat.RGBA32, false);
+                        _stage = new RenderTexture(HandWalk.Width, HandWalk.Height, 0, RenderTextureFormat.ARGB32);
+                        _stage.Create();
+                        Debug.Log("Hand walk: local JUH-316 renderer started.", this);
+                    }
+                }
+                catch (Exception e)
+                {
+                    CloseWalk();
+                    Debug.LogWarning("Hand walk unavailable: " + e.Message, this);
+                }
+#endif
                 var path = Path.ChangeExtension(_source.FilePath, ".arms.png");
                 if (File.Exists(path))
                 {
@@ -367,17 +394,19 @@ namespace AICompanion.Settings
 
         void Present()
         {
-            if (_image.texture != _avatar.Output)
-                _image.texture = _avatar.Output;
-            var picture = _placed;
-            bool extended = _grab.Side != 0;
+            UpdateWalk();
+            var surface = _stageVisible ? _stage : _avatar.Output as RenderTexture;
+            if (_image.texture != surface)
+                _image.texture = surface;
+            var picture = _stageVisible ? HandWalk.Stage(_placed) : _placed;
+            bool extended = !_stageVisible && _grab.Side != 0;
             if (extended)
             {
                 picture.x -= picture.width;
                 picture.width *= 3f;
                 _material.SetVector(ArmPose, new Vector4(_grab.Elbow.x, _grab.Elbow.y, _grab.Palm.x, _grab.Palm.y));
             }
-            _material.SetVector(ArmState, new Vector4(_grab.Side, _grab.Grip, _arms != null ? 1f : 0f, 0f));
+            _material.SetVector(ArmState, new Vector4(extended ? _grab.Side : 0, _grab.Grip, _arms != null ? 1f : 0f, 0f));
             var uv = extended ? new Rect(-1f, 0f, 3f, 1f) : LiveBodyRigModel.FullUv();
             if (_image.uvRect != uv)
                 _image.uvRect = uv;
@@ -390,7 +419,7 @@ namespace AICompanion.Settings
             if (!_image.enabled)
                 _image.enabled = true;
             if (_window != null)
-                _window.SetLiveAvatarSurface(_avatar.Output as RenderTexture, _placed, this);
+                _window.SetLiveAvatarSurface(surface, _stageVisible ? picture : _placed, this);
             EnsureCamera();
             Showing = true;
             if (_presence != null)
@@ -402,16 +431,88 @@ namespace AICompanion.Settings
 
         public bool BeginGrab(Vector2 screen)
         {
+            if (_stageVisible)
+                return _walk.Regrab(_placed, screen, _renderer.Pose);
             if (!Showing || _model == null || !_grab.Begin(_placed, screen,
                 _model.Map.IsBound(RigParam.AngleX) || _model.Map.IsBound(RigParam.AngleY),
                 _avatar.CanvasWidth == LiveBodyGrab.Width && _avatar.CanvasHeight == LiveBodyGrab.Height))
                 return false;
+            if (_renderer != null)
+            {
+                _walk.Start(_placed, screen, _grab.Head ? 2 : _grab.Side,
+                    _grab.Head ? Vector2.zero : new Vector2(97 * _grab.Side, 473));
+                _leading = true;
+            }
             if (_grab.Head)
                 _model.BeginTurn(screen.x, screen.y);
             return true;
         }
 
-        public void MoveGrab(Vector2 screen, bool held) => _grab.Move(screen, held);
+        public void MoveGrab(Vector2 screen, bool held)
+        {
+            if (_leading) _walk.Move(_placed, screen, held);
+            _grab.Move(screen, held);
+        }
+
+        void UpdateWalk()
+        {
+            if (!_leading) return;
+            _elapsed += Time.unscaledDeltaTime;
+            _wait += Time.unscaledDeltaTime;
+            if (_renderer.Failed || _wait > 5f)
+            {
+                Debug.LogWarning("Hand walk unavailable. Returning to the live rig.", this);
+                CloseWalk();
+                return;
+            }
+
+            if (_renderer.Receive(_frame))
+            {
+                _wait = 0;
+                var pose = _renderer.Pose;
+                float travel = pose[0] - _lastTravel;
+                _lastTravel = pose[0];
+                var chrome = _window.Chrome;
+                if (travel != 0 && chrome.TryGetWindowPosition(out var origin)
+                    && chrome.TryGetWorkArea(out int left, out _, out int right, out _))
+                {
+                    float change = travel + _fraction;
+                    int dx = HandWalk.Travel(change, _walk.Scale, _placed, origin.x, left, right);
+                    _fraction = Mathf.Clamp(change - dx / _walk.Scale, -1f, 1f);
+                    if (dx != 0)
+                    {
+                        chrome.MoveWindow(origin + new Vector2Int(dx, 0), _window.EffectiveTopmost);
+                        if (_walk.Part != 0) _walk.Move(_placed, _grab.Pointer - new Vector2(dx, 0), true);
+                    }
+                }
+                if (pose[1] > 0 && _walk.Part == 0)
+                {
+                    _stageVisible = _leading = false;
+                    _elapsed = 0;
+                    return;
+                }
+                Graphics.Blit(_frame, _stage, new Vector2(1,-1), new Vector2(0,1));
+                _stageVisible = true;
+            }
+            if (_renderer.Request(_walk, _elapsed))
+                _elapsed = 0;
+        }
+
+        void CloseWalk()
+        {
+            _renderer?.Dispose();
+            _renderer = null;
+            _leading = _stageVisible = false;
+            _elapsed = _lastTravel = _fraction = _wait = 0;
+            if (_frame != null) Destroy(_frame);
+            if (_stage != null)
+            {
+                _stage.Release();
+                Destroy(_stage);
+            }
+            _frame = null;
+            _stage = null;
+        }
 
         Rect BodyArea()
         {
@@ -447,6 +548,7 @@ namespace AICompanion.Settings
         {
             if (_window != null)
                 _window.SetLiveAvatarSurface(null, default);
+            CloseWalk();
             if (_arms != null)
                 Destroy(_arms);
             _arms = null;
