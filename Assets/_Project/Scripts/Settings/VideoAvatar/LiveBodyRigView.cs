@@ -395,6 +395,8 @@ namespace AICompanion.Settings
         void Present()
         {
             UpdateWalk();
+            int order = _stageVisible ? 68 : 5;
+            if (_canvas.sortingOrder != order) _canvas.sortingOrder = order;
             var surface = _stageVisible ? _stage : _avatar.Output as RenderTexture;
             if (_image.texture != surface)
                 _image.texture = surface;
@@ -466,22 +468,26 @@ namespace AICompanion.Settings
                 return;
             }
 
+            var chrome = _window.Chrome;
+            Vector2Int origin = default;
+            int left = 0, right = 0;
+            bool located = chrome != null && chrome.TryGetWindowPosition(out origin)
+                && chrome.TryGetWorkArea(out left, out _, out right, out _);
             if (_renderer.Receive(_frame))
             {
                 _wait = 0;
                 var pose = _renderer.Pose;
                 float travel = pose[0] - _lastTravel;
                 _lastTravel = pose[0];
-                var chrome = _window.Chrome;
-                if (travel != 0 && chrome.TryGetWindowPosition(out var origin)
-                    && chrome.TryGetWorkArea(out int left, out _, out int right, out _))
+                if (travel != 0 && located)
                 {
                     float change = travel + _fraction;
                     int dx = HandWalk.Travel(change, _walk.Scale, _placed, origin.x, left, right);
                     _fraction = Mathf.Clamp(change - dx / _walk.Scale, -1f, 1f);
                     if (dx != 0)
                     {
-                        chrome.MoveWindow(origin + new Vector2Int(dx, 0), _window.EffectiveTopmost);
+                        origin.x += dx;
+                        chrome.MoveWindow(origin, _window.EffectiveTopmost);
                         if (_walk.Part != 0) _walk.Move(_placed, _grab.Pointer - new Vector2(dx, 0), true);
                     }
                 }
@@ -494,7 +500,8 @@ namespace AICompanion.Settings
                 Graphics.Blit(_frame, _stage, new Vector2(1,-1), new Vector2(0,1));
                 _stageVisible = true;
             }
-            if (_renderer.Request(_walk, _elapsed))
+            float x = located ? _walk.LimitedX(_placed, origin.x, left, right) : _walk.Goal.x;
+            if (_renderer.Request(_walk, x, _elapsed))
                 _elapsed = 0;
         }
 

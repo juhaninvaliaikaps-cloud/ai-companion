@@ -10,6 +10,8 @@ namespace AICompanion.Settings
     public sealed class HandWalk
     {
         public const int Width = 736, Height = 960;
+        // Match the source painting's hairline and soles to the full-body rig.
+        const float BodyHeight = 916f, Top = 10f;
         public int Part { get; private set; }
         public Vector2 Goal { get; private set; }
         public float Scale { get; private set; }
@@ -17,16 +19,18 @@ namespace AICompanion.Settings
 
         public static Rect Stage(Rect body)
         {
-            float width = body.height * Width / Height;
-            return new Rect(body.center.x - width * .5f, body.y, width, body.height);
+            float scale = body.height / BodyHeight;
+            float width = scale * Width;
+            float y = body.yMax + (36f - Top) * scale - Height * scale;
+            return new Rect(body.center.x - width * .5f, y, width, Height * scale);
         }
 
         Vector2 Local(Rect body, Vector2 screen) =>
-            new Vector2(screen.x - body.center.x, body.yMax - screen.y) / Scale - new Vector2(0, 36);
+            new Vector2(screen.x - body.center.x, body.yMax - screen.y) / Scale - new Vector2(0, Top);
 
         public void Start(Rect body, Vector2 screen, int part, Vector2 hand)
         {
-            Scale = body.height / Height;
+            Scale = body.height / BodyHeight;
             Part = part;
             Goal = hand;
             _offset = hand - Local(body, screen);
@@ -36,6 +40,15 @@ namespace AICompanion.Settings
         {
             Goal = Local(body, screen) + _offset;
             if (!held) Part = 0;
+        }
+
+        // A closing step consumes half a stride. Slow the request before the
+        // work-area boundary so the trailing foot can come alongside.
+        public float LimitedX(Rect body, int windowX, int left, int right)
+        {
+            if (Part == 2) return Goal.x;
+            float room = Goal.x < 0 ? windowX + body.xMin - left : right - windowX - body.xMax;
+            return Mathf.Clamp(Goal.x, -Mathf.Max(97, room / Scale), Mathf.Max(97, room / Scale));
         }
 
         public static int Hit(Vector2 point, Vector2 front, Vector2 back, int direction)
@@ -101,11 +114,11 @@ namespace AICompanion.Settings
             new Thread(Run) { IsBackground = true, Name = "Happi walk" }.Start();
         }
 
-        public bool Request(HandWalk input, float seconds)
+        public bool Request(HandWalk input, float x, float seconds)
         {
             if (_busy || _closed) return false;
             _input[0] = input.Part;
-            _input[1] = input.Goal.x;
+            _input[1] = x;
             _input[2] = input.Goal.y;
             _input[3] = seconds;
             _busy = true;
@@ -165,6 +178,7 @@ namespace AICompanion.Settings
             try { if (!_process.HasExited) _process.Kill(); }
             catch (InvalidOperationException) { }
             _process.Dispose();
+            _request.Dispose();
         }
     }
 }

@@ -59,19 +59,21 @@ namespace AICompanion.Tests.EditMode
         public void HandWalk_PreservesGripAndTracksRelativeToMovingWindow(int side)
         {
             var walk = new HandWalk();
-            var body = new Rect(300, 10, 198, 720);
+            var body = new Rect(300, 10, 198, 687);
             var grip = new Vector2(97 * side, 473);
             var mouse = new Vector2(399 + side * 73, 350);
             walk.Start(body, mouse, side, grip);
             Assert.AreEqual(grip, walk.Goal);
             walk.Move(body, mouse + new Vector2(side * 150, 75), true);
             Assert.AreEqual(297 * side, walk.Goal.x, .01f);
+            Assert.AreEqual(97 * side, walk.LimitedX(body, side > 0 ? 500 : -300, 0, 1000));
             Assert.AreEqual(373, walk.Goal.y, .01f);
             walk.Move(body, mouse + new Vector2(side * 30, 75), true);
             Assert.AreEqual(137 * side, walk.Goal.x, .01f);
             walk.Move(body, mouse, false);
             Assert.AreEqual(0, walk.Part);
-            Assert.AreEqual(body.center, HandWalk.Stage(body).center);
+            Assert.AreEqual(body.center.x, HandWalk.Stage(body).center.x);
+            Assert.AreEqual(720f, HandWalk.Stage(body).height);
         }
 
         [Test]
@@ -135,7 +137,7 @@ namespace AICompanion.Tests.EditMode
             foreach (var viseme in new[] { MouthViseme.A, MouthViseme.U, MouthViseme.E, MouthViseme.O })
             {
                 var weights = LipSyncMath.Shape(0.8f, viseme, tuning);
-                Assert.AreEqual(viseme, MouthMotion.VisemeFrom(weights), viseme + " Ã¢â€ â€™ " + weights.A + "/" + weights.U + "/" + weights.E + "/" + weights.O);
+                Assert.AreEqual(viseme, MouthMotion.VisemeFrom(weights), viseme + " -> " + weights.A + "/" + weights.U + "/" + weights.E + "/" + weights.O);
             }
 
             Assert.AreEqual(MouthViseme.Rest, MouthMotion.VisemeFrom(LipSyncMath.Shape(0f, MouthViseme.O, tuning)));

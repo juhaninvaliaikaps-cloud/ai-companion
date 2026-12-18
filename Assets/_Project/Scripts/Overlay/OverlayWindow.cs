@@ -17,7 +17,7 @@ namespace AICompanion.Overlay
     /// Borderless transparent window, topmost toggle, drag, and click-through.
     /// A point is on the avatar only when the framebuffer pixel under the cursor is
     /// opaque. Scroll over that pixel zooms the camera. Ctrl+scroll scales the avatar.
-    /// The window stays at 480Ã—720 until she would be clipped, then the transparent
+    /// The window stays at 480 x 720 until she would be clipped, then the transparent
     /// window grows. Chat and labels stay at their normal pixel size. Win32 runs only
     /// in the Windows player. In the editor this still clears the camera, limits the
     /// frame rate, frames the avatar, and updates the debug label.
@@ -318,6 +318,8 @@ namespace AICompanion.Overlay
                 _grabbing = _liveGrab.BeginGrab(unityScreen);
             if (_grabbing)
             {
+                _idleFor = 0f;
+                ApplyFrameRate(activeFrameRate);
                 _liveGrab.MoveGrab(unityScreen, leftHeld);
                 _grabbing = leftHeld;
                 _clickThrough = false;
